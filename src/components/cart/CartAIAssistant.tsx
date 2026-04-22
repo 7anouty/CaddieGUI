@@ -3,6 +3,7 @@ import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Dimensions,
   KeyboardAvoidingView,
@@ -31,6 +32,7 @@ import Animated, {
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 export default function CartAIAssistant() {
+  const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const [isOpen, setIsOpen] = useState(false);
@@ -90,8 +92,8 @@ export default function CartAIAssistant() {
                 <Feather name={"sparkles" as any} size={18} color="white" />
               </View>
               <View>
-                <Text style={[styles.headerTitle, { color: theme.ink }]}>L'Assistant Caddie</Text>
-                <Text style={[styles.headerSubtitle, { color: theme.brand }]}>En ligne • Prêt à vous aider</Text>
+                <Text style={[styles.headerTitle, { color: theme.ink }]}>{t("cart.aiTitle")}</Text>
+                <Text style={[styles.headerSubtitle, { color: theme.brand }]}>{t("cart.aiSubtitle")}</Text>
               </View>
             </View>
             <TouchableOpacity onPress={toggleAssistant} style={styles.closeButton}>
@@ -102,9 +104,9 @@ export default function CartAIAssistant() {
           <ScrollView style={styles.chatArea} contentContainerStyle={styles.chatContent}>
             <Animated.View entering={FadeIn.delay(200)} style={[styles.messageBubble, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}>
               <Text style={[styles.messageText, { color: theme.ink }]}>
-                Bonjour ! Je suis votre assistant personnel. Je peux analyser votre panier, vous suggérer des recettes ou vérifier les allergènes.
+                {t("cart.aiGreeting")}
               </Text>
-              <Text style={[styles.messageTime, { color: theme.muted }]}>Maintenant</Text>
+              <Text style={[styles.messageTime, { color: theme.muted }]}>{t("cart.aiNow")}</Text>
             </Animated.View>
 
           </ScrollView>
@@ -112,7 +114,7 @@ export default function CartAIAssistant() {
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={20}>
             <View style={[styles.inputContainer, { borderTopColor: theme.border }]}>
               <TextInput
-                placeholder="Posez-moi une question..."
+                placeholder={t("cart.aiPlaceholder")}
                 placeholderTextColor={theme.muted}
                 style={[styles.input, { color: theme.ink, backgroundColor: theme.surfaceElevated }]}
               />

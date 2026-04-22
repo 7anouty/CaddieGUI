@@ -53,7 +53,7 @@ export default function ScanCouponScreen() {
       setError("");
     } else {
       setMatched(null);
-      setError("Code invalide ou déjà utilisé.");
+      setError(t("cashier.couponInvalid"));
     }
   };
 
@@ -78,10 +78,10 @@ export default function ScanCouponScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert("Déconnexion", "Voulez-vous fermer la session caissier?", [
-      { text: "Annuler", style: "cancel" },
+    Alert.alert(t("cashier.signOutTitle"), t("cashier.signOutDesc"), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: "Se déconnecter",
+        text: t("cashier.signOutConfirm"),
         style: "destructive",
         onPress: async () => {
           Vibration.vibrate(100);
@@ -136,7 +136,7 @@ export default function ScanCouponScreen() {
             textTransform: "uppercase",
           }}
         >
-          APPLIQUER UN COUPON
+          {t("cashier.applyCoupon").toUpperCase()}
         </Text>
         <TouchableOpacity
           onPress={handleSignOut}
@@ -187,7 +187,7 @@ export default function ScanCouponScreen() {
                   textAlign: "center",
                 }}
               >
-                Code promotionnel
+                {t("cashier.promoCode")}
               </Text>
               <Text
                 style={{
@@ -199,7 +199,7 @@ export default function ScanCouponScreen() {
                   maxWidth: 480,
                 }}
               >
-                Saisissez un code pour bénéficier d'une réduction
+                {t("cashier.promoCodeDesc")}
               </Text>
             </View>
           )}
@@ -215,7 +215,7 @@ export default function ScanCouponScreen() {
                 marginLeft: 4,
               }}
             >
-              Code du coupon
+              {t("cashier.couponCodeLabel")}
             </Text>
             <View style={{ flexDirection: "row", gap: 14 }}>
               <TextInput
@@ -342,7 +342,7 @@ export default function ScanCouponScreen() {
                       letterSpacing: 1,
                     }}
                   >
-                    VALIDE ✓
+                    {t("cashier.valid")}
                   </Text>
                 </View>
                 <Text
@@ -366,7 +366,7 @@ export default function ScanCouponScreen() {
                       fontWeight: "600",
                     }}
                   >
-                    Expire le{" "}
+                    {t("cashier.expiresOn")}{" "}
                     {new Date(matched.expiresAt).toLocaleDateString("fr-FR", {
                       day: "numeric",
                       month: "long",
@@ -408,7 +408,7 @@ export default function ScanCouponScreen() {
                         fontSize: 17,
                       }}
                     >
-                      APPLIQUER MAINTENANT
+                      {t("cashier.applyNow").toUpperCase()}
                     </Text>
                   </LinearGradient>
                 </TouchableOpacity>
@@ -431,7 +431,7 @@ export default function ScanCouponScreen() {
                     marginLeft: 4,
                   }}
                 >
-                  Coupons disponibles ({availableCoupons.length})
+                  {t("cashier.availableCoupons", { count: availableCoupons.length })}
                 </Text>
                 <View
                   style={{ flex: 1, height: 1, backgroundColor: theme.border }}
@@ -531,7 +531,7 @@ export default function ScanCouponScreen() {
                   textAlign: "center",
                 }}
               >
-                Aucun coupon disponible pour ce client
+                {t("cashier.noCouponsClient")}
               </Text>
             </View>
           )}
@@ -545,7 +545,7 @@ export default function ScanCouponScreen() {
             <Text
               style={{ color: theme.muted, fontSize: 15, fontWeight: "700" }}
             >
-              Retour à la caisse
+              {t("cashier.backToCaisse")}
             </Text>
           </TouchableOpacity>
         </View>

@@ -3,6 +3,7 @@ import { Product } from "@/src/data/products";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import {
     Animated,
     Image,
@@ -34,6 +35,7 @@ export default function ProductOverlay({
     matchingAllergens = [],
     onAddAnyway,
 }: ProductOverlayProps) {
+    const { t } = useTranslation();
     const { theme, isDark } = useTheme();
     const slideAnim = useRef(new Animated.Value(300)).current;
     const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -139,10 +141,10 @@ export default function ProductOverlay({
                         <Feather name="alert-triangle" size={16} color={C.white} />
                         <View style={{ flex: 1 }}>
                             <Text style={styles.warningTitle}>
-                                Allergene detecte !
+                                {t("cart.allergenDetected")}
                             </Text>
                             <Text style={styles.warningText}>
-                                Contient : {displayAllergens.join(", ")}
+                                {t("cart.containsAllergens", { allergens: displayAllergens.join(", ") })}
                             </Text>
                         </View>
                     </View>
@@ -209,7 +211,7 @@ export default function ProductOverlay({
                             >
                                 <Feather name="check-circle" size={16} color={C.brand} />
                                 <Text style={[styles.badgeText, { color: C.brand }]}>
-                                    Safe
+                                    {t("cart.allergenSafe")}
                                 </Text>
                             </View>
                         )}
@@ -222,7 +224,7 @@ export default function ProductOverlay({
                             >
                                 <Feather name="alert-circle" size={16} color={C.danger} />
                                 <Text style={[styles.badgeText, { color: C.danger }]}>
-                                    Alerte
+                                    {t("cart.allergenAlert")}
                                 </Text>
                             </View>
                         )}
@@ -235,7 +237,7 @@ export default function ProductOverlay({
                             >
                                 <Feather name="help-circle" size={16} color={C.gold} />
                                 <Text style={[styles.badgeText, { color: C.gold }]}>
-                                    N/A
+                                    {t("cart.allergenNA")}
                                 </Text>
                             </View>
                         )}
@@ -256,7 +258,7 @@ export default function ProductOverlay({
                             >
                                 <Feather name="x" size={16} color={theme.ink} />
                                 <Text style={[styles.actionText, { color: theme.ink }]}>
-                                    Annuler
+                                    {t("common.cancel")}
                                 </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
@@ -268,7 +270,7 @@ export default function ProductOverlay({
                             >
                                 <Feather name="alert-triangle" size={16} color={C.white} />
                                 <Text style={[styles.actionText, { color: C.white }]}>
-                                    Ajouter quand meme
+                                    {t("cart.addAnyway")}
                                 </Text>
                             </TouchableOpacity>
                         </>
@@ -279,7 +281,7 @@ export default function ProductOverlay({
                         >
                             <Feather name="shopping-cart" size={16} color={C.white} />
                             <Text style={[styles.actionText, { color: C.white }]}>
-                                Ajouter au panier
+                                {t("cart.addToCart")}
                             </Text>
                         </TouchableOpacity>
                     )}

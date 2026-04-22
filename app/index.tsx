@@ -217,12 +217,20 @@ export default function IndexScreen() {
       // --- LOGIC ADDED HERE ---
       let targetUser;
       if (userId === "1234567890") {
-        // Manually grant access for this specific ID
+        // Manually grant access for this specific ID (Client)
         targetUser = {
           id: "1234567890",
           prenom: "Test",
           nom: "Master",
           role: "client",
+        };
+      } else if (userId === "9876543210") {
+        // Manually grant access for this specific ID (Cashier)
+        targetUser = {
+          id: "9876543210",
+          prenom: "Caisse",
+          nom: "Admin",
+          role: "employe",
         };
       } else {
         // Normal backend lookup
@@ -243,7 +251,8 @@ export default function IndexScreen() {
         setConnectedUser({ name: userName, id: userId });
 
         setTimeout(() => {
-          router.replace("/(cart)" as any);
+          const route = (targetUser as any).role === "employe" ? "/(cashier)" : "/(cart)";
+          router.replace(route as any);
         }, 2000);
       } else {
         Alert.alert(t("common.error"), t("landing.userNotFound"));

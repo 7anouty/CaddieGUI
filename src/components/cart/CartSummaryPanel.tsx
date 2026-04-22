@@ -5,6 +5,7 @@ import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Animated,
   Image,
@@ -27,6 +28,7 @@ export default function CartSummaryPanel({
   onDecrement,
   onRemove,
 }: CartSummaryPanelProps) {
+  const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const router = useRouter();
@@ -142,7 +144,7 @@ export default function CartSummaryPanel({
                 <Text
                   style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}
                 >
-                  Mon Panier
+                  {t("cart.myCart")}
                 </Text>
                 <Text
                   style={{
@@ -151,7 +153,7 @@ export default function CartSummaryPanel({
                     fontWeight: "600",
                   }}
                 >
-                  {totalItems} article{totalItems !== 1 ? "s" : ""}
+                  {t("cart.productsCount", { count: totalItems })}
                 </Text>
               </View>
             </View>
@@ -192,7 +194,7 @@ export default function CartSummaryPanel({
                   textAlign: "center",
                 }}
               >
-                Votre panier est vide
+                {t("cart.emptyTitle")}
               </Text>
               <Text
                 style={{
@@ -203,7 +205,7 @@ export default function CartSummaryPanel({
                   lineHeight: 16,
                 }}
               >
-                Ajoutez des produits pour commencer
+                {t("cart.emptyDesc")}
               </Text>
             </View>
           ) : (
@@ -414,7 +416,7 @@ export default function CartSummaryPanel({
                   fontWeight: "600",
                 }}
               >
-                Ajouter un code promo
+                {t("cart.addPromoCode")}
               </Text>
             </View>
             <Feather
@@ -448,7 +450,7 @@ export default function CartSummaryPanel({
                     flex: 1,
                   }}
                 >
-                  Vous économisez {savings.toLocaleString("fr-FR")} DA sur cette course ! 🎉
+                  {t("cart.savingsMessage", { savings: savings.toLocaleString("fr-FR") })}
                 </Text>
               </View>
             )}
@@ -459,7 +461,7 @@ export default function CartSummaryPanel({
               <Text
                 style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}
               >
-                Sous-total
+                {t("cashier.receiptSubtotal")}
               </Text>
               <Text
                 style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
@@ -482,7 +484,7 @@ export default function CartSummaryPanel({
                     fontWeight: "600",
                   }}
                 >
-                  Économies
+                  {t("cart.savings")}
                 </Text>
                 <Text
                   style={{
@@ -531,7 +533,7 @@ export default function CartSummaryPanel({
                     fontWeight: "700",
                   }}
                 >
-                  TOTAL
+                  {t("cart.total").toUpperCase()}
                 </Text>
                 <Text
                   style={{ color: C.white, fontSize: 24, fontWeight: "900" }}

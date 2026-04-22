@@ -68,7 +68,7 @@ export default function ReceiptScreen() {
             marginBottom: 12,
           }}
         >
-          Reçu introuvable
+          {t("cashier.receiptNotFound")}
         </Text>
         <Text
           style={{
@@ -79,7 +79,7 @@ export default function ReceiptScreen() {
             marginBottom: 32,
           }}
         >
-          Impossible de charger les détails de cette transaction
+          {t("cashier.receiptNotFoundDesc")}
         </Text>
         <TouchableOpacity
           onPress={() => router.replace("/(cashier)" as any)}
@@ -91,7 +91,7 @@ export default function ReceiptScreen() {
           }}
         >
           <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 16 }}>
-            Retour à la caisse
+            {t("cashier.backToCaisse")}
           </Text>
         </TouchableOpacity>
       </SafeAreaView>
@@ -109,10 +109,10 @@ export default function ReceiptScreen() {
   });
 
   const handleSignOut = () => {
-    Alert.alert("Déconnexion", "Voulez-vous fermer la session caissier?", [
-      { text: "Annuler", style: "cancel" },
+    Alert.alert(t("cashier.signOutTitle"), t("cashier.signOutDesc"), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: "Se déconnecter",
+        text: t("cashier.signOutConfirm"),
         style: "destructive",
         onPress: async () => {
           Vibration.vibrate(100);
@@ -195,7 +195,7 @@ export default function ReceiptScreen() {
                   letterSpacing: 1,
                 }}
               >
-                Transaction Validée
+                {t("cashier.transactionValidated")}
               </Text>
               <Text
                 style={{
@@ -246,16 +246,16 @@ export default function ReceiptScreen() {
             }}
           >
             {[
-              { icon: "user" as const, label: "Client", value: clientName },
+              { icon: "user" as const, label: t("cashier.receiptClient"), value: clientName },
               {
                 icon: "credit-card" as const,
-                label: "Mode de paiement",
+                label: t("checkout.paymentMethod"),
                 value: record.methodePaiement,
               },
               {
                 icon: "layers" as const,
-                label: "Source",
-                value: record.source ? "Caddie Intelligent" : "Caisse Direct",
+                label: t("cashier.receiptSource"),
+                value: record.source ? t("cashier.smartCaddie") : t("cashier.directCaisse"),
               },
             ].map((row, i, arr) => (
               <View
@@ -327,7 +327,7 @@ export default function ReceiptScreen() {
                   textTransform: "uppercase",
                 }}
               >
-                Articles achetés ({record.items.length})
+                {t("cashier.purchasedArticlesCount", { count: record.items.length })}
               </Text>
             </View>
             <ScrollView style={{ maxHeight: isTablet ? 360 : 280 }}>
@@ -400,14 +400,14 @@ export default function ReceiptScreen() {
           >
             {[
               {
-                label: "Sous-total",
+                label: t("cashier.receiptSubtotal"),
                 value: `${record.sousTotal.toLocaleString("fr-FR")} DA`,
                 muted: true,
               },
               ...(record.reduction > 0
                 ? [
                     {
-                      label: `Réduction ${record.codeCoupon ? `(${record.codeCoupon})` : ""}`,
+                      label: `${t("cashier.receiptDiscount")} ${record.codeCoupon ? `(${record.codeCoupon})` : ""}`,
                       value: `-${record.reduction.toLocaleString("fr-FR")} DA`,
                       red: true,
                     },
@@ -416,7 +416,7 @@ export default function ReceiptScreen() {
               ...(record.tip > 0
                 ? [
                     {
-                      label: "Pourboire",
+                      label: t("cashier.receiptTip"),
                       value: `+${record.tip.toLocaleString("fr-FR")} DA`,
                       brand: true,
                     },
@@ -471,7 +471,7 @@ export default function ReceiptScreen() {
               <Text
                 style={{ color: theme.ink, fontSize: 20, fontWeight: "900" }}
               >
-                TOTAL PAYÉ
+                {t("cashier.totalPaid").toUpperCase()}
               </Text>
               <Text
                 style={{
@@ -520,7 +520,7 @@ export default function ReceiptScreen() {
                 <Text
                   style={{ color: theme.ink, fontSize: 17, fontWeight: "800" }}
                 >
-                  +{record.pointsGagnes.toLocaleString("fr-FR")} points fidélité
+                  {t("cashier.loyaltyPointsEarned", { points: record.pointsGagnes.toLocaleString("fr-FR") })}
                 </Text>
                 <Text
                   style={{
@@ -530,7 +530,7 @@ export default function ReceiptScreen() {
                     fontWeight: "600",
                   }}
                 >
-                  Crédités sur le compte client
+                  {t("cashier.pointsCredited")}
                 </Text>
               </View>
             </LinearGradient>
@@ -570,7 +570,7 @@ export default function ReceiptScreen() {
                     letterSpacing: 0.5,
                   }}
                 >
-                  NOUVELLE VENTE
+                  {t("cashier.newSale").toUpperCase()}
                 </Text>
               </LinearGradient>
             </TouchableOpacity>
@@ -582,7 +582,7 @@ export default function ReceiptScreen() {
               <Text
                 style={{ color: theme.muted, fontSize: 15, fontWeight: "700" }}
               >
-                Retour à l'accueil
+                {t("common.backToHome")}
               </Text>
             </TouchableOpacity>
           </View>

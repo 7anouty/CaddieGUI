@@ -6,6 +6,7 @@ import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Animated,
   Dimensions,
@@ -29,6 +30,7 @@ interface RecommendationCarouselProps {
 export default function RecommendationCarousel({
   recommendedIds = RECOMMENDED_IDS,
 }: RecommendationCarouselProps) {
+  const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { addToCart, getQuantity, incrementItem } = useCart();
 
@@ -245,7 +247,7 @@ export default function RecommendationCarousel({
               flex: 1,
             }}
           >
-            Recommandé pour vous
+            {t("cart.recommended").toUpperCase()}
           </Text>
 
           <View
@@ -399,7 +401,7 @@ export default function RecommendationCarousel({
                   <Text
                     style={{ color: C.white, fontSize: 12, fontWeight: "800" }}
                   >
-                    Ajouter
+                    {t("cart.add")}
                   </Text>
                 </TouchableOpacity>
               ) : (

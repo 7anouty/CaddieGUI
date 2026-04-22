@@ -117,7 +117,7 @@ export default function CheckoutSuccessScreen() {
             marginBottom: 32,
           }}
         >
-          Votre commande a ete traitee avec succes
+          {t("checkout.successDesc")}
         </Text>
 
         {/* Receipt summary card */}
@@ -148,7 +148,7 @@ export default function CheckoutSuccessScreen() {
                 marginBottom: 4,
               }}
             >
-              NUMERO DE RECU
+              {t("checkout.receiptNumber").toUpperCase()}
             </Text>
             <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}>
               {params.numRecu || "---"}
@@ -171,7 +171,7 @@ export default function CheckoutSuccessScreen() {
               <Text
                 style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}
               >
-                Total
+                {t("cart.total")}
               </Text>
               <Text
                 style={{ color: theme.ink, fontSize: 14, fontWeight: "900" }}
@@ -202,7 +202,7 @@ export default function CheckoutSuccessScreen() {
                       fontWeight: "700",
                     }}
                   >
-                    Vous avez économisé
+                    {t("checkout.youSaved")}
                   </Text>
                 </View>
                 <Text
@@ -219,7 +219,7 @@ export default function CheckoutSuccessScreen() {
               <Text
                 style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}
               >
-                Paiement
+                {t("checkout.paymentMethod")}
               </Text>
               <Text
                 style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
@@ -244,7 +244,7 @@ export default function CheckoutSuccessScreen() {
                     fontWeight: "600",
                   }}
                 >
-                  Date
+                  {t("checkout.date")}
                 </Text>
                 <Text
                   style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
@@ -279,7 +279,7 @@ export default function CheckoutSuccessScreen() {
                         fontWeight: "600",
                       }}
                     >
-                      Points gagnes
+                      {t("checkout.pointsEarned")}
                     </Text>
                   </View>
                   <Text
@@ -346,7 +346,7 @@ export default function CheckoutSuccessScreen() {
         >
           <Feather name="home" size={20} color={theme.ink} />
           <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
-            Retour a l'accueil
+            {t("common.backToHome")}
           </Text>
         </TouchableOpacity>
       </View>

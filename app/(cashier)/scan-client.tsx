@@ -1,5 +1,5 @@
 import { Utilisateur } from "@/interfaces/interfaces";
-import { usersApi } from "@/src/api/users";
+// Backend APIs removed
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
@@ -66,17 +66,7 @@ export default function ScanClientScreen() {
       }
     }
 
-    if (!found) {
-      try {
-        const apiUser = await usersApi.getById(manualId.trim());
-        if (apiUser) {
-          setFoundUser(apiUser as unknown as Utilisateur);
-          found = true;
-        }
-      } catch {
-        // User not found via API -- fall through to "not found" alert
-      }
-    }
+    // API lookup removed
 
     if (!found) {
       Alert.alert(

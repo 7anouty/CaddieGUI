@@ -2,6 +2,7 @@ import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { Text, TouchableOpacity, View } from "react-native";
 
 interface CartHeaderProps {
@@ -19,7 +20,17 @@ export default function CartHeader({
   onProfilePress,
   onScanPress,
 }: CartHeaderProps) {
+  const { t, i18n } = useTranslation();
   const { theme, isDark } = useTheme();
+
+  const toggleLanguage = () => {
+    const langs = ["fr", "en", "ar"];
+    const currentLangToken = (i18n.language || "fr").substring(0, 2).toLowerCase();
+    const currentIdx = langs.indexOf(currentLangToken) >= 0 ? langs.indexOf(currentLangToken) : 0;
+    const nextLang = langs[(currentIdx + 1) % langs.length];
+    i18n.changeLanguage(nextLang);
+  };
+
   return (
     <View
       style={{
@@ -104,7 +115,7 @@ export default function CartHeader({
             fontWeight: "500",
           }}
         >
-          Rechercher un produit…
+          {t("cart.searchPlaceholder")}
         </Text>
       </TouchableOpacity>
 
@@ -133,6 +144,22 @@ export default function CartHeader({
             </View>
           </TouchableOpacity>
         )}
+        <TouchableOpacity onPress={toggleLanguage} activeOpacity={0.7}>
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: isDark ? "#374151" : "#047857",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ color: "white", fontSize: 13, fontWeight: "800" }}>
+              {(i18n.language || "FR").substring(0, 2).toUpperCase()}
+            </Text>
+          </View>
+        </TouchableOpacity>
         <DarkModeSwitch position="relative" />
         <TouchableOpacity onPress={onProfilePress} activeOpacity={0.7}>
           <View
@@ -156,7 +183,7 @@ export default function CartHeader({
               fontWeight: "600",
             }}
           >
-            Total
+            {t("cart.total")}
           </Text>
           <Text style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
             {total.toLocaleString("fr-FR")} DA

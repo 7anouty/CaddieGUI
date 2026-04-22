@@ -81,10 +81,10 @@ export default function CheckoutScreen() {
       setIsLoading(false);
       const message =
         err?.response?.data?.message ??
-        "Une erreur est survenue lors du paiement.";
-      Alert.alert("Erreur de paiement", message, [
-        { text: "Annuler", style: "cancel" },
-        { text: "Reessayer", onPress: handleCheckout },
+        t("checkout.errorDesc");
+      Alert.alert(t("checkout.errorTitle"), message, [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("common.retry"), onPress: handleCheckout },
       ]);
     }
   };
@@ -157,10 +157,10 @@ export default function CheckoutScreen() {
                 marginTop: 16,
               }}
             >
-              Traitement en cours...
+              {t("checkout.processing")}
             </Text>
             <Text style={{ color: theme.muted, fontSize: 13, marginTop: 4 }}>
-              Veuillez patienter
+              {t("checkout.pleaseWait")}
             </Text>
           </View>
         </View>
@@ -213,7 +213,7 @@ export default function CheckoutScreen() {
           }}
         >
           <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "800" }}>
-            {totalItems} article{totalItems !== 1 ? "s" : ""}
+            {t("cart.productsCount", { count: totalItems })}
           </Text>
         </View>
       </View>
@@ -343,7 +343,7 @@ export default function CheckoutScreen() {
               <Text
                 style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}
               >
-                Sous-total
+                {t("cashier.receiptSubtotal")}
               </Text>
               <Text
                 style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
@@ -367,7 +367,7 @@ export default function CheckoutScreen() {
                     fontWeight: "600",
                   }}
                 >
-                  Economies
+                  {t("cart.savings")}
                 </Text>
                 <Text
                   style={{
@@ -395,7 +395,7 @@ export default function CheckoutScreen() {
               <Text
                 style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}
               >
-                Total
+                {t("cart.total")}
               </Text>
               <Text
                 style={{ color: theme.brand, fontSize: 18, fontWeight: "900" }}

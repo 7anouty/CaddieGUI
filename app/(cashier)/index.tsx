@@ -5,7 +5,7 @@ import {
   Utilisateur,
 } from "@/interfaces/interfaces";
 import { productsApi } from "@/src/api/products";
-import { usersApi } from "@/src/api/users";
+// Backend APIs removed
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { mapBackendProduct } from "@/src/data/products";
@@ -47,7 +47,15 @@ const PAYMENT_METHODS: {
   ];
 
 export default function CashierScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  
+  const toggleLanguage = () => {
+    const langs = ["fr", "en", "ar"];
+    const currentLangToken = (i18n.language || "fr").substring(0, 2).toLowerCase();
+    const currentIdx = langs.indexOf(currentLangToken) >= 0 ? langs.indexOf(currentLangToken) : 0;
+    const nextLang = langs[(currentIdx + 1) % langs.length];
+    i18n.changeLanguage(nextLang);
+  };
   const { theme, isDark } = useTheme();
   const { addPurchaseRecord, signOut } = useAuth();
   const router = useRouter();
@@ -136,16 +144,22 @@ export default function CashierScreen() {
             return;
           }
         } catch {
-          // Not JSON -- try API lookup by ID, then SecureStore
-          try {
-            const apiUser = await usersApi.getById(code);
-            if (apiUser) {
-              identifyClient(apiUser as unknown as Utilisateur);
-              return;
-            }
-          } catch {
-            // Not found via API
+          // Dev bypass
+          if (code === "u_1234567890") {
+            identifyClient({
+              idUtilisateur: code,
+              prenom: "Test",
+              nom: "User",
+              username: code,
+              numTelephone: "0600000000",
+              points: 9999,
+              couponsUtilises: [],
+              methodePaiement: "Espèces",
+            } as unknown as Utilisateur);
+            return;
           }
+
+          // identifyClient lookup (Backend removed)
           const raw = await SecureStore.getItemAsync("caddie_user");
           if (raw) {
             const u: Utilisateur = JSON.parse(raw);
@@ -170,24 +184,28 @@ export default function CashierScreen() {
         return;
       lastScannedRef.current = { code, time: now };
 
-      // Look up product by ID via API
+      // Look up product by ID (Backend removed - Using Dev Mock)
       try {
-        const rawProduct = await productsApi.getById(code);
-        const product = mapBackendProduct(rawProduct as Record<string, any>);
+        // Mock product for dev
+        const mockProduct = {
+          id: code,
+          name: `Produit ${code.slice(-4)}`,
+          price: 150,
+        };
 
         Vibration.vibrate(50);
         setLastScannedResult({
           code,
-          name: product.name,
-          price: product.price,
+          name: mockProduct.name,
+          price: mockProduct.price,
         });
         setTimeout(() => setLastScannedResult(null), 3500);
 
         setItems((prev) => {
-          const existing = prev.find((i) => i.productId === product.id);
+          const existing = prev.find((i) => i.productId === mockProduct.id);
           if (existing) {
             return prev.map((i) =>
-              i.productId === product.id
+              i.productId === mockProduct.id
                 ? { ...i, qty: i.qty + multiplier }
                 : i,
             );
@@ -195,9 +213,9 @@ export default function CashierScreen() {
           return [
             ...prev,
             {
-              productId: product.id,
-              name: product.name,
-              unitPrice: product.price,
+              productId: mockProduct.id,
+              name: mockProduct.name,
+              unitPrice: mockProduct.price,
               qty: multiplier,
             },
           ];
@@ -208,8 +226,8 @@ export default function CashierScreen() {
         setLastScannedResult({ code, name: "Inconnu", price: 0 });
         setTimeout(() => setLastScannedResult(null), 3000);
         Alert.alert(
-          "Produit non repertorie",
-          `Le code "${code}" a ete detecte mais n'existe pas.`,
+          t("cashier.productNotFound"),
+          t("cashier.productNotFoundDesc", { code }),
         );
       }
     },
@@ -219,17 +237,23 @@ export default function CashierScreen() {
   const handleManualLookup = async () => {
     const input = manualIdInput.trim();
     if (!input) return;
-    // Try API user lookup first
-    try {
-      const apiUser = await usersApi.getById(input);
-      if (apiUser) {
-        identifyClient(apiUser as unknown as Utilisateur);
-        setManualIdInput("");
-        return;
-      }
-    } catch {
-      // Not found via API -- try SecureStore fallback
+    // Dev bypass
+    if (input === "u_1234567890") {
+      identifyClient({
+        idUtilisateur: input,
+        prenom: "Test",
+        nom: "User",
+        username: input,
+        numTelephone: "0600000000",
+        points: 9999,
+        couponsUtilises: [],
+        methodePaiement: "Espèces",
+      } as unknown as Utilisateur);
+      setManualIdInput("");
+      return;
     }
+
+    // Dev mock lookup
     const raw = await SecureStore.getItemAsync("caddie_user");
     if (raw) {
       try {
@@ -239,19 +263,19 @@ export default function CashierScreen() {
           setManualIdInput("");
         }
       } catch {
-        Alert.alert("Erreur", "Impossible de valider le client.");
+        Alert.alert(t("common.error"), t("cashier.clientValidateError"));
       }
     }
   };
 
   const handleTerminateSession = () => {
     Alert.alert(
-      "Terminer la session?",
-      "Cela videra le panier et déconnectera le client actuel.",
+      t("cashier.endSessionTitle"),
+      t("cashier.endSessionDesc"),
       [
-        { text: "Annuler", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "Confirmer",
+          text: t("common.confirm"),
           style: "destructive",
           onPress: () => {
             Vibration.vibrate(100);
@@ -268,12 +292,12 @@ export default function CashierScreen() {
 
   const handleSignOut = () => {
     Alert.alert(
-      "Déconnexion",
-      "Êtes-vous sûr de vouloir fermer votre session de caissier?",
+      t("cashier.systemSignOutTitle"),
+      t("cashier.systemSignOutDesc"),
       [
-        { text: "Annuler", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "Se déconnecter",
+          text: t("cashier.signOutConfirm"),
           style: "destructive",
           onPress: async () => {
             Vibration.vibrate(100);
@@ -289,21 +313,26 @@ export default function CashierScreen() {
     const code = barcodeInput.trim();
     if (!code) return;
     try {
-      const rawProduct = await productsApi.getById(code);
-      const product = mapBackendProduct(rawProduct as Record<string, any>);
+      // Mock product for dev
+      const mockProduct = {
+        id: code,
+        name: `Article ${code.slice(-4)}`,
+        price: 300,
+      };
+
       setItems((prev) => {
-        const existing = prev.find((i) => i.productId === product.id);
+        const existing = prev.find((i) => i.productId === mockProduct.id);
         if (existing) {
           return prev.map((i) =>
-            i.productId === product.id ? { ...i, qty: i.qty + multiplier } : i,
+            i.productId === mockProduct.id ? { ...i, qty: i.qty + multiplier } : i,
           );
         }
         return [
           ...prev,
           {
-            productId: product.id,
-            name: product.name,
-            unitPrice: product.price,
+            productId: mockProduct.id,
+            name: mockProduct.name,
+            unitPrice: mockProduct.price,
             qty: multiplier,
           },
         ];
@@ -363,7 +392,7 @@ export default function CashierScreen() {
               paymentMethod,
               fromSmartCart,
             });
-            if (client) await addPurchaseRecord(record);
+            // if (client) await addPurchaseRecord(record);
             router.replace({
               pathname: "/(cashier)/receipt" as any,
               params: {
@@ -402,7 +431,23 @@ export default function CashierScreen() {
           shadowRadius: 40,
         }}
       >
-        <View style={{ position: "absolute", top: 24, right: 24, zIndex: 10 }}>
+        <View style={{ position: "absolute", top: 24, right: 24, zIndex: 10, flexDirection: "row", gap: 12 }}>
+          <TouchableOpacity
+            onPress={toggleLanguage}
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 32,
+              backgroundColor: POS.brandSoft,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ color: POS.brand, fontSize: 18, fontWeight: "800" }}>
+              {(i18n.language || "FR").substring(0, 2).toUpperCase()}
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             onPress={handleSignOut}
             style={{
@@ -428,7 +473,7 @@ export default function CashierScreen() {
               letterSpacing: 1,
             }}
           >
-            MODE CAISSE
+            {t("landing.modeCaddie").toUpperCase()}
           </Text>
           <Text
             style={{
@@ -440,8 +485,7 @@ export default function CashierScreen() {
               maxWidth: 450,
             }}
           >
-            Scanner le QR de l'utilisateur ou saisir son identifiant pour
-            commencer
+            {t("auth.loginDesc")}
           </Text>
         </View>
 
@@ -479,7 +523,7 @@ export default function CashierScreen() {
                 <Feather name="camera" size={28} color={POS.brand} />
               </View>
               <Text style={{ color: POS.textMain, fontWeight: "800" }}>
-                CAMÉRA PAS DISPONIBLE
+                {t("landing.cameraUnauthorized").toUpperCase()}
               </Text>
             </TouchableOpacity>
           ) : (
@@ -527,7 +571,7 @@ export default function CashierScreen() {
                 letterSpacing: 1,
               }}
             >
-              AUTRE OPTION
+              {t("cashier.manualSearch").toUpperCase()}
             </Text>
             <View style={{ flex: 1, height: 1, backgroundColor: POS.border }} />
           </View>
@@ -545,7 +589,7 @@ export default function CashierScreen() {
                 borderWidth: 1,
                 borderColor: POS.border,
               }}
-              placeholder="ID Client ou Téléphone..."
+              placeholder={t("cashier.inputPlaceholder")}
               placeholderTextColor={POS.textMuted + "80"}
               value={manualIdInput}
               onChangeText={setManualIdInput}
@@ -618,6 +662,22 @@ export default function CashierScreen() {
               </View>
               <View style={{ flexDirection: "row", gap: 12 }}>
                 <TouchableOpacity
+                  onPress={toggleLanguage}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    backgroundColor: POS.brandSoft,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ color: POS.brand, fontSize: 14, fontWeight: "800" }}>
+                    {(i18n.language || "FR").substring(0, 2).toUpperCase()}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   onPress={handleTerminateSession}
                   style={{
                     width: 44,
@@ -655,7 +715,7 @@ export default function CashierScreen() {
                   letterSpacing: 1,
                 }}
               >
-                SCANNER PRODUIT
+                {t("scanner.scanProduct").toUpperCase()}
               </Text>
               <View
                 style={{
@@ -786,14 +846,14 @@ export default function CashierScreen() {
                   letterSpacing: 1,
                 }}
               >
-                IDENTIFIANT ARTICLE
+                {t("cashier.articleId")}
               </Text>
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <TextInput
                   ref={barcodeRef}
                   value={barcodeInput}
                   onChangeText={setBarcodeInput}
-                  placeholder="Scan manuel..."
+                  placeholder={t("cashier.manualScan")}
                   placeholderTextColor={POS.textMuted + "80"}
                   onSubmitEditing={addByBarcode}
                   style={{
@@ -833,7 +893,7 @@ export default function CashierScreen() {
                   letterSpacing: 1,
                 }}
               >
-                MULTIPLICATEUR
+                {t("cashier.multiplier")}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
                 {[1, 2, 3, 5, 10].map((m) => (
@@ -884,7 +944,7 @@ export default function CashierScreen() {
               <Text
                 style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}
               >
-                PANIER
+                {t("cashier.cart").toUpperCase()}
               </Text>
               <Text
                 style={{
@@ -945,7 +1005,7 @@ export default function CashierScreen() {
                     fontWeight: "800",
                   }}
                 >
-                  Panier en attente
+                  {t("cashier.emptyCartTitle")}
                 </Text>
                 <Text
                   style={{
@@ -954,7 +1014,7 @@ export default function CashierScreen() {
                     fontWeight: "600",
                   }}
                 >
-                  Scannez des produits pour les ajouter
+                  {t("cashier.emptyCartDesc")}
                 </Text>
               </View>
             ) : (
@@ -1175,7 +1235,7 @@ export default function CashierScreen() {
                   letterSpacing: 1,
                 }}
               >
-                MÉTHODE DE PAIEMENT
+                {t("checkout.paymentMethod").toUpperCase()}
               </Text>
               <View style={{ gap: 10 }}>
                 {PAYMENT_METHODS.map((pm) => (
@@ -1280,7 +1340,7 @@ export default function CashierScreen() {
                       fontSize: 15,
                     }}
                   >
-                    Sous-total
+                    {t("cashier.receiptSubtotal")}
                   </Text>
                   <Text
                     style={{
@@ -1306,7 +1366,7 @@ export default function CashierScreen() {
                         fontSize: 15,
                       }}
                     >
-                      Pourboire
+                      {t("cashier.receiptTip")}
                     </Text>
                     <Text
                       style={{
@@ -1340,7 +1400,7 @@ export default function CashierScreen() {
                       fontSize: 18,
                     }}
                   >
-                    TOTAL
+                    {t("cart.total").toUpperCase()}
                   </Text>
                   <Text
                     style={{
@@ -1390,7 +1450,7 @@ export default function CashierScreen() {
                       letterSpacing: 0.5,
                     }}
                   >
-                    CAISSER
+                    {t("cashier.checkoutBtn").toUpperCase()}
                   </Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -1437,7 +1497,7 @@ export default function CashierScreen() {
             <Text
               style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}
             >
-              Pourboire ?
+              {t("cashier.tipQuestion")}
             </Text>
             <Text
               style={{
@@ -1448,7 +1508,7 @@ export default function CashierScreen() {
                 lineHeight: 24,
               }}
             >
-              Merci de choisir un montant si vous souhaitez gratifier l'équipe.
+              {t("cashier.tipDesc")}
             </Text>
             <View
               style={{

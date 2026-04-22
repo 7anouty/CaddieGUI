@@ -5,6 +5,7 @@ import { useDeviceType } from '@/src/hooks/useDeviceType';
 import { C } from '@/src/theme';
 import { Feather } from '@expo/vector-icons';
 import React, { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image, Modal, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View, } from 'react-native';
 
 interface SearchOverlayProps {
@@ -14,6 +15,7 @@ interface SearchOverlayProps {
 }
 
 export default function SearchOverlay({ visible, products, onClose, }: SearchOverlayProps) {
+    const { t } = useTranslation();
     const { theme, isDark } = useTheme();
     const { isTablet } = useDeviceType();
     const { addToCart: onAddProduct, getQuantity } = useCart();
@@ -109,7 +111,7 @@ export default function SearchOverlay({ visible, products, onClose, }: SearchOve
                                 ref={inputRef}
                                 value={query}
                                 onChangeText={setQuery}
-                                placeholder="Rechercher un produit…"
+                                placeholder={t("cart.searchPlaceholder")}
                                 placeholderTextColor={theme.muted}
                                 style={{
                                     flex: 1,
@@ -137,14 +139,14 @@ export default function SearchOverlay({ visible, products, onClose, }: SearchOve
                             <View style={{ alignItems: 'center', paddingTop: 60 }}>
                                 <Feather name="search" size={40} color={theme.muted} />
                                 <Text style={{ color: theme.muted, fontSize: 14, fontWeight: '600', marginTop: 12 }}>
-                                    Tapez pour rechercher un produit
+                                    {t("cart.typeToSearch")}
                                 </Text>
                             </View>
                         ) : filtered.length === 0 ? (
                             <View style={{ alignItems: 'center', paddingTop: 60 }}>
                                 <Feather name="frown" size={40} color={theme.muted} />
                                 <Text style={{ color: theme.muted, fontSize: 14, fontWeight: '600', marginTop: 12 }}>
-                                    Aucun résultat pour "{query}"
+                                    {t("cart.noResults", { query })}
                                 </Text>
                             </View>
                         ) : (
@@ -241,7 +243,7 @@ export default function SearchOverlay({ visible, products, onClose, }: SearchOve
                                                     <>
                                                         <Feather name="plus" size={14} color={C.white} />
                                                         <Text style={{ color: C.white, fontSize: 12, fontWeight: '800' }}>
-                                                            Ajouter
+                                                            {t("cart.add")}
                                                         </Text>
                                                     </>
                                                 )}

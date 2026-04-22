@@ -5,6 +5,7 @@ import { C } from '@/src/theme';
 import { Feather, FontAwesome, Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Text, TouchableOpacity, View } from 'react-native';
 
 interface ProductCardProps {
@@ -16,6 +17,7 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, quantity, onAdd, onIncrement, onDecrement }: ProductCardProps) {
+    const { t } = useTranslation();
     const { theme, isDark, user, toggleFavorite } = { ...useTheme(), ...useAuth() };
     const router = useRouter();
 
@@ -155,7 +157,7 @@ export default function ProductCard({ product, quantity, onAdd, onIncrement, onD
                         })}
                     </View>
                     <Text style={{ fontSize: 9, color: theme.muted, fontWeight: '700' }}>
-                        ({user?.ratings?.[product.id] ? 'Moi' : (product.ratingCount || 0)})
+                        ({user?.ratings?.[product.id] ? t("cart.me") : (product.ratingCount || 0)})
                     </Text>
                 </View>
 
@@ -193,7 +195,7 @@ export default function ProductCard({ product, quantity, onAdd, onIncrement, onD
                     }}
                 >
                     <Feather name="plus" size={14} color={C.white} />
-                    <Text style={{ color: C.white, fontSize: 13, fontWeight: '800' }}>Ajouter</Text>
+                    <Text style={{ color: C.white, fontSize: 13, fontWeight: '800' }}>{t("cart.add")}</Text>
                 </TouchableOpacity>
             ) : (
                 <View

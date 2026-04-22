@@ -189,7 +189,7 @@ export default function CartScreen() {
                       fontWeight: "900",
                     }}
                   >
-                    Offres spéciales
+                    {t("cart.specialOffers")}
                   </Text>
                 </View>
                 <View
@@ -239,7 +239,7 @@ export default function CartScreen() {
               <Text
                 style={{ color: theme.muted, fontSize: 12, fontWeight: "600" }}
               >
-                {filteredProducts.length} produits
+                {t("cart.productsCount", { count: filteredProducts.length })}
               </Text>
             </View>
 
