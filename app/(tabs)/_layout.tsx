@@ -1,0 +1,165 @@
+import PreferencesPopup from "@/src/components/PreferencesPopup";
+import { useTheme } from "@/src/context/ThemeContext";
+import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
+import { Text, View } from "react-native";
+import Svg, { Path } from 'react-native-svg';
+
+function TabIcon({ name, focused, theme }: { name: any; focused: boolean; theme: any }) {
+  return (
+    <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 12 }}>
+      <Ionicons
+        name={focused ? name : `${name}-outline`}
+        size={24}
+        color={focused ? theme.brand : theme.muted}
+        style={{ opacity: focused ? 1 : 0.7 }}
+      />
+      {focused && (
+        <View
+          style={{
+            marginTop: 4,
+            width: 4,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: theme.brand,
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+function BadgeIcon({
+  path,
+  focused,
+  badge,
+}: {
+  path: string;
+  focused: boolean;
+  badge: number;
+}) {
+  return (
+    <View style={{ marginTop: 14, width: 32, height: 24, alignItems: "center" }}>
+      <Svg
+        width={24}
+        height={24}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={focused ? "#FFFFFF" : "rgba(255,255,255,0.32)"}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <Path d={path} />
+      </Svg>
+      {badge > 0 && (
+        <View
+          style={{
+            position: "absolute",
+            top: -6,
+            right: 0,
+            backgroundColor: "#EF4444",
+            minWidth: 16,
+            height: 16,
+            borderRadius: 8,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: 3,
+            borderWidth: 1.5,
+            borderColor: "#19211D",
+          }}
+        >
+          <Text
+            style={{
+              color: "#FFF",
+              fontSize: 9,
+              fontWeight: "900",
+              lineHeight: 11,
+            }}
+          >
+            {badge > 99 ? "99+" : badge}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function TabsLayout() {
+  const { theme, isDark } = useTheme();
+
+  return (
+    <View style={{ flex: 1 }}>
+      <PreferencesPopup />
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: {
+            backgroundColor: isDark ? theme.cardSolid : "rgba(253, 252, 246, 0.98)",
+            shadowColor: theme.brand,
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: 0.12,
+            shadowRadius: 20,
+            height: 76,
+            paddingBottom: 10,
+            paddingTop: 6,
+            borderRadius: 38,
+            marginBottom: 34,
+            marginHorizontal: 18,
+            elevation: 10,
+            borderTopWidth: 0,
+            borderWidth: 1,
+            borderColor: "rgba(30, 77, 62, 0.08)",
+            position: "absolute",
+          },
+          tabBarActiveTintColor: theme.brand,
+          tabBarInactiveTintColor: theme.muted,
+          tabBarLabelStyle: { display: "none" },
+        }}
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: "Accueil",
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="home" focused={focused} theme={theme} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="search"
+          options={{
+            title: "Recherche",
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="search" focused={focused} theme={theme} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="favoris"
+          options={{
+            title: "Favoris",
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="heart" focused={focused} theme={theme} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="profil"
+          options={{
+            title: "Profil",
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="person" focused={focused} theme={theme} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen name="historique" options={{ href: null }} />
+        <Tabs.Screen name="listes" options={{ href: null }} />
+      </Tabs>
+    </View>
+  );
+}
