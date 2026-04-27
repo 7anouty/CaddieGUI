@@ -10,7 +10,7 @@ function checkIsTablet(): boolean {
   ) {
     return Device.deviceType === Device.DeviceType.TABLET;
   }
-  // Fallback sur les dimensions si deviceType est indisponible
+
   const { width, height } = Dimensions.get("window");
   return Math.min(width, height) >= 768;
 }
