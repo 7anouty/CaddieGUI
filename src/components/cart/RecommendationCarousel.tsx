@@ -27,12 +27,16 @@ interface RecommendationCarouselProps {
   recommendedIds?: number[];
 }
 
+import { MOCK_PRODUCTS } from "@/src/data/mockProducts";
+import { useRouter } from "expo-router";
+
 export default function RecommendationCarousel({
   recommendedIds = RECOMMENDED_IDS,
 }: RecommendationCarouselProps) {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { addToCart, getQuantity, incrementItem } = useCart();
+  const router = useRouter();
 
   const [products, setProducts] = useState<Product[]>([]);
 
@@ -43,12 +47,15 @@ export default function RecommendationCarousel({
         const all = (Array.isArray(data) ? data : []).map((p: any) =>
           mapBackendProduct(p),
         );
+        const combined = [...all, ...MOCK_PRODUCTS];
         const filtered = recommendedIds
-          .map((id) => all.find((p) => p.id === String(id)))
+          .map((id) => combined.find((p) => p.id === String(id)))
           .filter(Boolean) as Product[];
-        setProducts(filtered.length > 0 ? filtered : all.slice(0, 5));
+        setProducts(filtered.length > 0 ? filtered : combined.slice(0, 5));
       })
-      .catch(() => {});
+      .catch(() => {
+        setProducts(MOCK_PRODUCTS.slice(0, 5));
+      });
   }, [recommendedIds]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -337,6 +344,16 @@ export default function RecommendationCarousel({
               gap: 12,
             }}
           >
+            <TouchableOpacity
+              onPress={() => router.push(`/(cart)/product/${product.id}` as any)}
+              activeOpacity={0.7}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                flex: 1,
+                gap: 12,
+              }}
+            >
             <View
               style={{
                 width: 52,
@@ -375,7 +392,8 @@ export default function RecommendationCarousel({
               >
                 {product.unit}
               </Text>
-            </View>
+              </View>
+            </TouchableOpacity>
 
             <View style={{ alignItems: "flex-end", gap: 6 }}>
               <Text

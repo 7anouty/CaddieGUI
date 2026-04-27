@@ -19,8 +19,13 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+import { MOCK_PRODUCTS } from '../data/mockProducts';
+
 export function CartProvider({ children }: { children: ReactNode }) {
-    const [cart, setCart] = useState<CartItem[]>([]);
+    const [cart, setCart] = useState<CartItem[]>([
+        { product: MOCK_PRODUCTS[0], qty: 2 },
+        { product: MOCK_PRODUCTS[1], qty: 1 },
+    ]);
 
     const addToCart = useCallback((product: Product) => {
         setCart((prev) => {

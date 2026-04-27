@@ -11,6 +11,7 @@ import {
   CartePaiement,
 } from "@/interfaces/interfaces";
 import { usersApi } from "@/src/api/users";
+import { MOCK_PURCHASE_HISTORY, MOCK_SHOPPING_LISTS } from "@/src/data/mockUserData";
 import * as SecureStore from "expo-secure-store";
 import React, {
   createContext,
@@ -48,8 +49,9 @@ export type UserContextType = {
   addPurchaseRecord: (record: Recu) => Promise<void>;
   updatePaymentMethod: (method: MethodeDePaiement) => Promise<void>;
   updateCartePaiement: (carte: CartePaiement | null) => Promise<void>;
-  rateProduct: (productId: number, rating: number) => Promise<void>;
+  rateProduct: (productId: string, rating: number) => Promise<void>;
   addPoints: (amount: number) => Promise<void>;
+  topUpWallet: (amount: number) => Promise<void>;
 };
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -85,12 +87,13 @@ function construireClient(base: Utilisateur, extra?: Partial<Client>): Client {
     ...base,
     idClient: extra?.idClient ?? `c_${Date.now()}`,
     points: base.points ?? 0,
-    listeAchats: extra?.listeAchats ?? [],
+    listeAchats: extra?.listeAchats ?? MOCK_SHOPPING_LISTS,
     preferences: extra?.preferences ?? [],
     allergies: extra?.allergies ?? [],
     favoris: extra?.favoris ?? [],
     Coupons: extra?.Coupons ?? [],
-    purchaseHistory: extra?.purchaseHistory ?? [],
+    purchaseHistory: extra?.purchaseHistory ?? MOCK_PURCHASE_HISTORY,
+    walletBalance: extra?.walletBalance ?? 2500, // Default for demo
   };
 }
 
@@ -359,7 +362,7 @@ export function UserProvider({
   // ── Product ratings ───────────────────────────────────────────────────────
 
   const rateProduct = useCallback(
-    async (productId: number, rating: number): Promise<void> => {
+    async (productId: string, rating: number): Promise<void> => {
       if (!client) return;
       const currentRatings = client.avis ?? {};
       await majClient({
@@ -377,6 +380,18 @@ export function UserProvider({
       await majClient({
         ...client,
         points: (client.points ?? 0) + amount,
+        updatedAt: new Date().toISOString(),
+      });
+    },
+    [client, majClient],
+  );
+
+  const topUpWallet = useCallback(
+    async (amount: number): Promise<void> => {
+      if (!client) return;
+      await majClient({
+        ...client,
+        walletBalance: (client.walletBalance ?? 0) + amount,
         updatedAt: new Date().toISOString(),
       });
     },
@@ -402,6 +417,7 @@ export function UserProvider({
         updateCartePaiement,
         rateProduct,
         addPoints,
+        topUpWallet,
       }}
     >
       {children}

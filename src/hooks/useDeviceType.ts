@@ -16,7 +16,7 @@ function checkIsTablet(): boolean {
 }
 
 export function useDeviceType() {
-  const [isTablet, setIsTablet] = useState<boolean>(false);
+  const [isTablet, setIsTablet] = useState<boolean>(true);
 
   /**useEffect(() => {
     const sub = Dimensions.addEventListener("change", () => {

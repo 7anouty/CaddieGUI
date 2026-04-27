@@ -4,6 +4,7 @@ import type {
   FideliteRewardDTO,
   PointsTransactionDTO,
 } from "@/src/types/dto";
+import { MOCK_REWARDS, MOCK_LOYALTY_HISTORY, MOCK_COUPONS } from "@/src/data/mockUserData";
 import { useUserContext } from "@/src/context/UserContext";
 import React, {
   createContext,
@@ -58,10 +59,14 @@ export function LoyaltyProvider({
   const prevAuthRef = useRef(false);
   const { client, addPoints: addPointsToUser } = useUserContext();
 
-  // Sync points from UserContext's client when it changes
+  // Sync points and mock data from UserContext's client when it changes
   useEffect(() => {
     if (isOfflineDemo && typeof client?.points === "number") {
       setPoints(client.points);
+      // Populate mock data for demo
+      setRewards(MOCK_REWARDS.map(r => ({ ...r, canRedeem: r.pointsCost <= client.points })));
+      setCoupons(MOCK_COUPONS);
+      setPointsHistory(MOCK_LOYALTY_HISTORY);
     } else {
       setPoints(clientPoints);
     }

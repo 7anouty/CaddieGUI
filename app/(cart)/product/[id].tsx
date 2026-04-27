@@ -1,3 +1,4 @@
+import { RatingStars } from "@/src/components/RatingStars";
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import {
   SkeletonProductDetail,
@@ -176,6 +177,8 @@ function FrequentlyBoughtTogether({
   );
 }
 
+import { MOCK_PRODUCTS } from "@/src/data/mockProducts";
+
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
@@ -193,6 +196,15 @@ export default function ProductDetailScreen() {
   useEffect(() => {
     if (!id) return;
     setIsLoadingProduct(true);
+
+    // Check mock products first
+    const mockProduct = MOCK_PRODUCTS.find((p) => p.id === String(id));
+    if (mockProduct) {
+      setProduct(mockProduct);
+      setIsLoadingProduct(false);
+      return;
+    }
+
     productsApi
       .getById(String(id))
       .then((data) => {
@@ -263,36 +275,7 @@ export default function ProductDetailScreen() {
     ]).start();
   }, []);
 
-  const RatingStars = ({ rating, size = 24, onRate, theme, label }: any) => (
-    <View style={{ alignItems: "flex-start", gap: 8, marginBottom: 24 }}>
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        {[...Array(5)].map((_, i) => (
-          <TouchableOpacity
-            key={i}
-            onPress={() => onRate?.(i + 1)}
-            hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}
-          >
-            <FontAwesome
-              name={
-                i < Math.floor(rating)
-                  ? "star"
-                  : i < rating
-                    ? "star-half-empty"
-                    : "star-o"
-              }
-              size={size}
-              color={i < rating ? "#F59E0B" : theme.muted}
-            />
-          </TouchableOpacity>
-        ))}
-      </View>
-      {label && (
-        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: "700" }}>
-          {label}
-        </Text>
-      )}
-    </View>
-  );
+  // Using imported RatingStars component
 
   // Show skeleton while loading
   if (isLoadingProduct || !product) {
@@ -725,23 +708,6 @@ export default function ProductDetailScreen() {
               </View>
             </View>
 
-            <RatingStars
-              rating={client?.avis?.[product.id] || product.rating || 0}
-              size={32}
-              theme={theme}
-              label={
-                client?.avis?.[product.id]
-                  ? "Votre note"
-                  : product.ratingCount
-                    ? `Base sur ${product.ratingCount} avis`
-                    : "Soyez le premier a noter !"
-              }
-              onRate={(r: number) => {
-                rateProduct(product.id, r);
-                showToast("Merci pour votre avis !");
-              }}
-            />
-
             <View style={{ flexDirection: "row", gap: 20, marginBottom: 48 }}>
               <View
                 style={{
@@ -839,21 +805,21 @@ export default function ProductDetailScreen() {
                     label="PROTEINES"
                     value={product.nutrition.protein}
                     unit="g"
-                    percentage={60}
+                    percentage={Math.min((product.nutrition.protein / 50) * 100, 100)}
                     color="#10B981"
                   />
                   <NutrientRow
                     label="GLUCIDES"
                     value={product.nutrition.carbs}
                     unit="g"
-                    percentage={45}
+                    percentage={Math.min((product.nutrition.carbs / 275) * 100, 100)}
                     color="#F59E0B"
                   />
                   <NutrientRow
                     label="LIPIDES"
                     value={product.nutrition.fat}
                     unit="g"
-                    percentage={25}
+                    percentage={Math.min((product.nutrition.fat / 78) * 100, 100)}
                     color={theme.danger}
                   />
                 </View>
@@ -861,7 +827,7 @@ export default function ProductDetailScreen() {
             )}
 
             {product.ingredients && (
-              <View style={{ marginBottom: 40 }}>
+              <View style={{ marginBottom: 60 }}>
                 <Text
                   style={{
                     color: theme.ink,
@@ -902,6 +868,64 @@ export default function ProductDetailScreen() {
                 </View>
               </View>
             )}
+
+            <View style={{ marginBottom: 60 }}>
+              <Text
+                style={{
+                  color: theme.ink,
+                  fontSize: 28,
+                  fontWeight: "900",
+                  marginBottom: 24,
+                }}
+              >
+                Avis des Clients
+              </Text>
+              <View
+                style={{
+                  backgroundColor: theme.card,
+                  borderRadius: 32,
+                  padding: 40,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  ...lightShadow,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 40,
+                }}
+              >
+                <View style={{ alignItems: "center" }}>
+                  <Text style={{ color: theme.ink, fontSize: 48, fontWeight: "900" }}>
+                    {product.rating || "0.0"}
+                  </Text>
+                  <RatingStars
+                    rating={product.rating || 0}
+                    size={20}
+                    theme={theme}
+                  />
+                  <Text style={{ color: theme.muted, fontSize: 14, marginTop: 8, fontWeight: "600" }}>
+                    {product.ratingCount || 0} avis
+                  </Text>
+                </View>
+                
+                <View style={{ width: 1, height: 80, backgroundColor: theme.border }} />
+
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "800", marginBottom: 16 }}>
+                    Notez ce produit
+                  </Text>
+                  <RatingStars
+                    rating={client?.avis?.[product.id] || 0}
+                    size={36}
+                    theme={theme}
+                    onRate={(r: number) => {
+                      rateProduct(product.id, r);
+                      showToast("Merci pour votre avis !");
+                    }}
+                    label={client?.avis?.[product.id] ? "Votre note enregistrée" : "Touchez une étoile pour voter"}
+                  />
+                </View>
+              </View>
+            </View>
 
             {/* Frequently bought together */}
             <FrequentlyBoughtTogether

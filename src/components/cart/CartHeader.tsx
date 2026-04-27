@@ -1,5 +1,6 @@
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useAuth } from "@/src/context/AuthContext";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -22,6 +23,7 @@ export default function CartHeader({
 }: CartHeaderProps) {
   const { t, i18n } = useTranslation();
   const { theme, isDark } = useTheme();
+  const { walletBalance } = useAuth();
 
   const toggleLanguage = () => {
     const langs = ["fr", "en", "ar"];
@@ -183,10 +185,10 @@ export default function CartHeader({
               fontWeight: "600",
             }}
           >
-            {t("cart.total")}
+            SOLDE WALLET
           </Text>
           <Text style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
-            {total.toLocaleString("fr-FR")} DA
+            {walletBalance.toLocaleString("fr-FR")} DA
           </Text>
         </View>
       </View>

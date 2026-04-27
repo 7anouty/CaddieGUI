@@ -333,6 +333,8 @@ export function useAuth() {
     rateProduct: userCtx?.rateProduct ?? (async () => { }),
     updatePaymentMethod: userCtx?.updatePaymentMethod ?? (async () => { }),
     updateCartePaiement: userCtx?.updateCartePaiement ?? (async () => { }),
+    walletBalance: userCtx?.client?.walletBalance ?? 0,
+    topUpWallet: userCtx?.topUpWallet ?? (async () => { }),
     // Loyalty fields
     points: userCtx?.client?.points ?? 0,
     addPoints: userCtx?.addPoints ?? (async () => { }),

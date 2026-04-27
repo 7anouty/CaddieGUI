@@ -104,7 +104,7 @@ export interface Utilisateur {
   role: 'client' | 'employe';
   createdAt: string;
   updatedAt: string;
-  avis?: Record<number, number>;
+  avis?: Record<string, number>;
 }
 
 export interface Client extends Utilisateur {
@@ -118,6 +118,7 @@ export interface Client extends Utilisateur {
   preferences?: PreferenceAlimentaire[];
   allergies?: Alergene[];
   cartePaiement?: CartePaiement;
+  walletBalance?: number;
 }
 
 export interface CartePaiement {

@@ -6,14 +6,7 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Animated,
-  Image,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Animated, Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 
 interface CartSummaryPanelProps {
   items: CartItem[];
@@ -228,7 +221,9 @@ export default function CartSummaryPanel({
                     elevation: 0,
                   }}
                 >
-                  <View
+                  <TouchableOpacity
+                    onPress={() => router.push(`/(cart)/product/${item.product.id}` as any)}
+                    activeOpacity={0.7}
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
@@ -301,7 +296,7 @@ export default function CartSummaryPanel({
                     >
                       <Feather name="trash-2" size={14} color={theme.danger} />
                     </TouchableOpacity>
-                  </View>
+                  </TouchableOpacity>
                   <View
                     style={{
                       flexDirection: "row",
@@ -426,136 +421,106 @@ export default function CartSummaryPanel({
             />
           </TouchableOpacity>
 
-          <View style={{ gap: 10, marginBottom: 20 }}>
-            {savings > 0 && (
-              <View
-                style={{
-                  backgroundColor: theme.brandSoft,
-                  borderRadius: 12,
-                  padding: 12,
-                  marginBottom: 8,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  borderWidth: 1,
-                  borderColor: theme.brand + "20",
-                }}
-              >
-                <Feather name="trending-down" size={18} color={theme.brand} />
-                <Text
-                  style={{
-                    color: theme.brand,
-                    fontSize: 13,
-                    fontWeight: "800",
-                    flex: 1,
-                  }}
-                >
-                  {t("cart.savingsMessage", { savings: savings.toLocaleString("fr-FR") })}
-                </Text>
-              </View>
-            )}
-
-            <View
-              style={{ flexDirection: "row", justifyContent: "space-between" }}
+          <View
+            style={{ flexDirection: "row", justifyContent: "space-between" }}
+          >
+            <Text
+              style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}
             >
-              <Text
-                style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}
-              >
-                {t("cashier.receiptSubtotal")}
-              </Text>
-              <Text
-                style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
-              >
-                {subtotal.toLocaleString("fr-FR")} DA
-              </Text>
-            </View>
-
-            {savings > 0 && (
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                }}
-              >
-                <Text
-                  style={{
-                    color: theme.danger,
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
-                  {t("cart.savings")}
-                </Text>
-                <Text
-                  style={{
-                    color: theme.danger,
-                    fontSize: 14,
-                    fontWeight: "800",
-                  }}
-                >
-                  -{savings.toLocaleString("fr-FR")} DA
-                </Text>
-              </View>
-            )}
+              {t("cashier.receiptSubtotal")}
+            </Text>
+            <Text
+              style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
+            >
+              {subtotal.toLocaleString("fr-FR")} DA
+            </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => {
-              if (items.length > 0) {
-                router.push("/(cart)/checkout" as any);
-              }
-            }}
-            disabled={items.length === 0}
-          >
+          {savings > 0 && (
             <View
               style={{
-                backgroundColor: theme.brand,
-                borderRadius: 18,
-                padding: 18,
                 flexDirection: "row",
-                alignItems: "center",
                 justifyContent: "space-between",
-                opacity: items.length === 0 ? 0.5 : 1,
-                shadowColor: theme.brand,
-                shadowOpacity: 0.3,
-                shadowRadius: 12,
-                shadowOffset: { width: 0, height: 6 },
-                elevation: 8,
               }}
             >
-              <View>
-                <Text
-                  style={{
-                    color: C.white,
-                    opacity: 0.8,
-                    fontSize: 13,
-                    fontWeight: "700",
-                  }}
-                >
-                  {t("cart.total").toUpperCase()}
-                </Text>
-                <Text
-                  style={{ color: C.white, fontSize: 24, fontWeight: "900" }}
-                >
-                  {(subtotal - savings).toLocaleString("fr-FR")} DA
-                </Text>
-              </View>
-              <View
+              <Text
                 style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  backgroundColor: "rgba(255,255,255,0.2)",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  color: theme.danger,
+                  fontSize: 14,
+                  fontWeight: "600",
                 }}
               >
-                <Feather name="arrow-right" size={24} color={C.white} />
-              </View>
+                {t("cart.savings")}
+              </Text>
+              <Text
+                style={{
+                  color: theme.danger,
+                  fontSize: 14,
+                  fontWeight: "800",
+                }}
+              >
+                -{savings.toLocaleString("fr-FR")} DA
+              </Text>
             </View>
-          </TouchableOpacity>
+          )}
         </View>
+
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => {
+            if (items.length > 0) {
+              router.push("/(cart)/checkout" as any);
+            }
+          }}
+          disabled={items.length === 0}
+        >
+          <View
+            style={{
+              backgroundColor: theme.brand,
+              borderRadius: 18,
+              padding: 18,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              opacity: items.length === 0 ? 0.5 : 1,
+              shadowColor: theme.brand,
+              shadowOpacity: 0.3,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 8,
+            }}
+          >
+            <View>
+              <Text
+                style={{
+                  color: C.white,
+                  opacity: 0.8,
+                  fontSize: 13,
+                  fontWeight: "700",
+                }}
+              >
+                {t("cart.total").toUpperCase()}
+              </Text>
+              <Text
+                style={{ color: C.white, fontSize: 24, fontWeight: "900" }}
+              >
+                {(subtotal - savings).toLocaleString("fr-FR")} DA
+              </Text>
+            </View>
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                backgroundColor: "rgba(255,255,255,0.2)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Feather name="arrow-right" size={24} color={C.white} />
+            </View>
+          </View>
+        </TouchableOpacity>
       </Animated.View>
     </View>
   );

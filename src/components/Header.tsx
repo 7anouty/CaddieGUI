@@ -1,4 +1,5 @@
 import { useTheme } from "@/src/context/ThemeContext";
+import { useAuth } from "@/src/context/AuthContext";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
@@ -8,6 +9,7 @@ import LanguageSwitcher from "./LanguageSwitcher";
 
 const Header = ({ title, showBack }: { title: string; showBack?: boolean }) => {
   const { theme, isDark } = useTheme();
+  const { walletBalance, isAuthenticated } = useAuth();
   const router = useRouter();
 
   return (
@@ -45,19 +47,41 @@ const Header = ({ title, showBack }: { title: string; showBack?: boolean }) => {
         <View style={{ width: 10 }} />
       )}
 
-      <Text
-        style={{
-          flex: 1,
-          color: isDark ? theme.ink : "white",
-          fontSize: 15,
-          fontWeight: "900",
-          letterSpacing: 1.2,
-          textTransform: "uppercase",
-        }}
-        numberOfLines={1}
-      >
-        {title}
-      </Text>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Text
+          style={{
+            color: isDark ? theme.ink : "white",
+            fontSize: 15,
+            fontWeight: "900",
+            letterSpacing: 1.2,
+            textTransform: "uppercase",
+          }}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
+
+        {isAuthenticated && (
+          <TouchableOpacity 
+            activeOpacity={0.8}
+            onPress={() => router.push("/(tabs)/profil?tab=wallet" as any)}
+            style={{ 
+              backgroundColor: 'rgba(255,255,255,0.15)', 
+              paddingHorizontal: 10, 
+              paddingVertical: 4, 
+              borderRadius: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5
+            }}
+          >
+            <Feather name="wallet" size={14} color="white" />
+            <Text style={{ color: 'white', fontSize: 13, fontWeight: '800' }}>
+              {walletBalance.toLocaleString("fr-FR")} DA
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <LanguageSwitcher />

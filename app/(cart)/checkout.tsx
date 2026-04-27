@@ -1,23 +1,14 @@
+import { paniersApi } from "@/src/api/paniers";
 import { useCart } from "@/src/context/CartContext";
+import { useLoyaltyContext } from "@/src/context/LoyaltyContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { useTranslation } from "react-i18next";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  ScrollView,
-  StatusBar,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useTranslation } from "react-i18next";
+import { ActivityIndicator, Alert, Image, ScrollView, StatusBar, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { paniersApi } from "@/src/api/paniers";
-import { useLoyaltyContext } from "@/src/context/LoyaltyContext";
 
 type PaymentMethod = "CARTE_DE_CREDIT" | "CARTE_FIDELITE" | null;
 
@@ -63,7 +54,7 @@ export default function CheckoutScreen() {
 
       // 4. Clear cart and refresh loyalty
       clearCart();
-      refreshLoyalty().catch(() => {});
+      refreshLoyalty().catch(() => { });
 
       // 5. Navigate to success screen
       router.replace({
@@ -95,19 +86,19 @@ export default function CheckoutScreen() {
     icon: keyof typeof Feather.glyphMap;
     desc: string;
   }[] = [
-    {
-      key: "CARTE_DE_CREDIT",
-      label: t("checkout.creditCard"),
-      icon: "credit-card",
-      desc: t("checkout.paymentMethod"),
-    },
-    {
-      key: "CARTE_FIDELITE",
-      label: t("checkout.loyaltyCard"),
-      icon: "award",
-      desc: t("loyalty.points"),
-    },
-  ];
+      {
+        key: "CARTE_DE_CREDIT",
+        label: t("checkout.creditCard"),
+        icon: "credit-card",
+        desc: t("checkout.paymentMethod"),
+      },
+      {
+        key: "CARTE_FIDELITE",
+        label: t("checkout.loyaltyCard"),
+        icon: "award",
+        desc: t("loyalty.points"),
+      },
+    ];
 
   return (
     <SafeAreaView
@@ -178,21 +169,7 @@ export default function CheckoutScreen() {
           backgroundColor: theme.glass,
         }}
       >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 12,
-            backgroundColor: theme.card,
-            alignItems: "center",
-            justifyContent: "center",
-            borderWidth: 1,
-            borderColor: theme.border,
-          }}
-        >
-          <Feather name="arrow-left" size={20} color={theme.ink} />
-        </TouchableOpacity>
+
         <Text
           style={{
             color: theme.ink,
