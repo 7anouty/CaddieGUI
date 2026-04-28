@@ -224,4 +224,15 @@ export default {
     "checkout.date": "Date",
     "checkout.receiptNumber": "Receipt Number",
     "common.retry": "Retry",
+
+    // Wallet
+    "wallet.title": "MY WALLET",
+    "wallet.balance": "Current Balance",
+    "wallet.topUp": "Top up my balance",
+    "wallet.topUpDesc": "Add money instantly for your next shopping trips.",
+    "wallet.presetAmounts": "Preset amounts",
+    "wallet.customAmount": "Custom amount",
+    "wallet.addMoney": "TOP UP ACCOUNT",
+    "wallet.success": "Wallet topped up!",
+    "wallet.successDesc": "Your new balance is {{amount}} DA.",
 };

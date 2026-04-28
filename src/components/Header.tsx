@@ -1,5 +1,5 @@
-import { useTheme } from "@/src/context/ThemeContext";
 import { useAuth } from "@/src/context/AuthContext";
+import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
@@ -62,20 +62,20 @@ const Header = ({ title, showBack }: { title: string; showBack?: boolean }) => {
         </Text>
 
         {isAuthenticated && (
-          <TouchableOpacity 
+          <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => router.push("/(tabs)/profil?tab=wallet" as any)}
-            style={{ 
-              backgroundColor: 'rgba(255,255,255,0.15)', 
-              paddingHorizontal: 10, 
-              paddingVertical: 4, 
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.15)',
+              paddingHorizontal: 10,
+              paddingVertical: 4,
               borderRadius: 12,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 5
             }}
           >
-            <Feather name="wallet" size={14} color="white" />
+
             <Text style={{ color: 'white', fontSize: 13, fontWeight: '800' }}>
               {walletBalance.toLocaleString("fr-FR")} DA
             </Text>

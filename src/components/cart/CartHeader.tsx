@@ -177,20 +177,38 @@ export default function CartHeader({
             <Feather name="user" size={22} color="white" />
           </View>
         </TouchableOpacity>
-        <View>
-          <Text
+        <TouchableOpacity
+          onPress={onProfilePress}
+          activeOpacity={0.7}
+          style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+        >
+          <View style={{ alignItems: "flex-end" }}>
+            <Text
+              style={{
+                color: isDark ? "#9CA3AF" : "#D1FAE5",
+                fontSize: 10,
+                fontWeight: "600",
+              }}
+            >
+              SOLDE WALLET
+            </Text>
+            <Text style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
+              {walletBalance.toLocaleString("fr-FR")} DA
+            </Text>
+          </View>
+          <View
             style={{
-              color: isDark ? "#9CA3AF" : "#D1FAE5",
-              fontSize: 10,
-              fontWeight: "600",
+              width: 24,
+              height: 24,
+              borderRadius: 12,
+              backgroundColor: "rgba(255,255,255,0.2)",
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            SOLDE WALLET
-          </Text>
-          <Text style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
-            {walletBalance.toLocaleString("fr-FR")} DA
-          </Text>
-        </View>
+            <Feather name="plus" size={14} color="white" />
+          </View>
+        </TouchableOpacity>
       </View>
     </View>
   );

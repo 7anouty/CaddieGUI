@@ -339,4 +339,15 @@ export default {
   "scanner.safe": "Sûr",
   "scanner.alert": "Alerte",
   "scanner.addAnyway": "Ajouter quand même",
+
+  // Wallet
+  "wallet.title": "MON PORTEFEUILLE",
+  "wallet.balance": "Solde actuel",
+  "wallet.topUp": "Recharger mon solde",
+  "wallet.topUpDesc": "Ajoutez de l'argent instantanément pour vos prochaines courses.",
+  "wallet.presetAmounts": "Montants prédéfinis",
+  "wallet.customAmount": "Autre montant",
+  "wallet.addMoney": "RECHARGER LE COMPTE",
+  "wallet.success": "Portefeuille rechargé !",
+  "wallet.successDesc": "Votre nouveau solde est de {{amount}} DA.",
 };
