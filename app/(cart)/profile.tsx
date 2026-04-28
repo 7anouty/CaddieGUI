@@ -69,6 +69,8 @@ export default function CartProfileScreen() {
   const { isTablet } = useDeviceType();
   const router = useRouter();
 
+  console.log(isTablet);
+
   const initiales =
     `${client?.prenom?.[0] ?? ""}${client?.nom?.[0] ?? ""}`.toUpperCase();
   const screenBg = theme.screen;
