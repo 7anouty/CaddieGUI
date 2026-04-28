@@ -239,11 +239,13 @@ export default function IndexScreen() {
       // --- END OF ADDED LOGIC ---
 
       if (targetUser) {
-        await SecureStore.setItemAsync(
-          "caddie_user",
-          JSON.stringify(targetUser),
-        );
-        await SecureStore.setItemAsync("caddie_session_active", "true");
+        if ((targetUser as any).role !== "client") {
+          await SecureStore.setItemAsync(
+            "caddie_user",
+            JSON.stringify(targetUser),
+          );
+          await SecureStore.setItemAsync("caddie_session_active", "true");
+        }
 
         const userName =
           `${(targetUser as any).prenom ?? ""} ${(targetUser as any).nom ?? ""}`.trim() ||

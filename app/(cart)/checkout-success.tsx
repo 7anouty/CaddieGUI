@@ -2,6 +2,7 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { C } from "@/src/theme";
 import { useTranslation } from "react-i18next";
 import { Feather } from "@expo/vector-icons";
+import { useAuth } from "@/src/context/AuthContext";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import {
@@ -21,6 +22,7 @@ const PAYMENT_I18N_KEYS: Record<string, string> = {
 export default function CheckoutSuccessScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
+  const { signOut } = useAuth();
   const router = useRouter();
   const params = useLocalSearchParams<{
     idRecu: string;
@@ -329,8 +331,13 @@ export default function CheckoutSuccessScreen() {
 
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => {
-            router.replace("/(cart)/" as any);
+          onPress={async () => {
+            try {
+              await signOut();
+              router.replace("/");
+            } catch (error) {
+              router.replace("/");
+            }
           }}
           style={{
             backgroundColor: theme.card,

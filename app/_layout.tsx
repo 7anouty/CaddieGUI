@@ -5,6 +5,7 @@ import { UserProvider } from "@/src/context/UserContext";
 import { LoyaltyProvider } from "@/src/context/LoyaltyContext";
 import { CartProvider } from "@/src/context/CartContext";
 import { ThemeProvider } from "@/src/context/ThemeContext";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { useOrientationLock } from "@/src/hooks/useOrientationLock";
 import * as NavigationBar from "expo-navigation-bar";
 import { Stack } from "expo-router";
@@ -21,31 +22,34 @@ if (Platform.OS === "android") {
 // Inner component that can access AuthContext
 function AppProviders({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isOfflineDemo, userId, role } = useAuthContext();
+  const { isTablet } = useDeviceType();
 
 
 
   return (
-    <UserProvider
-      isAuthenticated={isAuthenticated}
-      isOfflineDemo={isOfflineDemo}
-      userId={userId}
-      role={role}
-    >
-      <LoyaltyProvider
+    <ThemeProvider>
+      <UserProvider
         isAuthenticated={isAuthenticated}
         isOfflineDemo={isOfflineDemo}
-        clientPoints={0}
+        userId={userId}
+        role={role}
+        isTablet={isTablet}
       >
-        <CartProvider>
-          <ThemeProvider>{children}</ThemeProvider>
-        </CartProvider>
-      </LoyaltyProvider>
-    </UserProvider>
+        <LoyaltyProvider
+          isAuthenticated={isAuthenticated}
+          isOfflineDemo={isOfflineDemo}
+          clientPoints={0}
+        >
+          <CartProvider>{children}</CartProvider>
+        </LoyaltyProvider>
+      </UserProvider>
+    </ThemeProvider>
   );
 }
 
 export default function RootLayout() {
   useOrientationLock();
+  const { isTablet } = useDeviceType();
 
   useEffect(() => {
     if (Platform.OS === "android") {
@@ -59,7 +63,7 @@ export default function RootLayout() {
     }
   }, []);
   return (
-    <AuthProvider>
+    <AuthProvider isTablet={isTablet}>
       <AppProviders>
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />

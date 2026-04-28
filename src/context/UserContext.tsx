@@ -116,6 +116,7 @@ export function UserProvider({
   isOfflineDemo,
   userId,
   role,
+  isTablet,
 }: {
   children: ReactNode;
   isAuthenticated: boolean;
@@ -123,6 +124,7 @@ export function UserProvider({
   isOfflineDemo: boolean;
   userId: string | null;
   role: "client" | "employe" | null;
+  isTablet?: boolean;
 }) {
   const [client, setClient] = useState<Client | null>(null);
   const [employe, setEmploye] = useState<Employe | null>(null);
@@ -195,10 +197,12 @@ export function UserProvider({
                   type: "client",
                   client: cli,
                 };
-                await SecureStore.setItemAsync(
-                  SESSION_KEY,
-                  JSON.stringify(freshSession),
-                );
+                if (!isTablet) {
+                  await SecureStore.setItemAsync(
+                    SESSION_KEY,
+                    JSON.stringify(freshSession),
+                  );
+                }
                 setEmploye(null);
                 setClient(cli);
               }
@@ -221,10 +225,12 @@ export function UserProvider({
   // ── Persist + update state ────────────────────────────────────────────────
 
   const majClient = useCallback(async (updatedClient: Client) => {
-    const session: SessionStockee = { type: "client", client: updatedClient };
-    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
+    if (!isTablet) {
+      const session: SessionStockee = { type: "client", client: updatedClient };
+      await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
+    }
     setClient(updatedClient);
-  }, []);
+  }, [isTablet]);
 
   // ── Update profile ────────────────────────────────────────────────────────
 

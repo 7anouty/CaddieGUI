@@ -2,7 +2,7 @@ import { CartItem } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
-import { Feather } from "@expo/vector-icons";
+import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -47,13 +47,21 @@ export default function CartSummaryPanel({
     setIsOpen(!isOpen);
   };
 
-  const subtotal = items.reduce((sum, i) => sum + i.product.price * i.qty, 0);
+  const subtotal = items.reduce((sum, i) => {
+    const price = i.product.price;
+    if (i.weight) return sum + price * i.weight;
+    return sum + price * i.qty;
+  }, 0);
+
   const savings = items.reduce((sum, i) => {
     if (i.product.originalPrice) {
-      return sum + (i.product.originalPrice - i.product.price) * i.qty;
+      const diff = i.product.originalPrice - i.product.price;
+      if (i.weight) return sum + diff * i.weight;
+      return sum + diff * i.qty;
     }
     return sum;
   }, 0);
+
   const totalItems = items.reduce((sum, i) => sum + i.qty, 0);
 
   const panelBg = theme.cardSolid;
@@ -204,6 +212,8 @@ export default function CartSummaryPanel({
           ) : (
             items.map((item) => {
               const isImageIcon = typeof item.product.icon !== "string";
+              const isWeighted = item.weight !== undefined;
+
               return (
                 <View
                   key={item.product.id}
@@ -222,7 +232,9 @@ export default function CartSummaryPanel({
                   }}
                 >
                   <TouchableOpacity
-                    onPress={() => router.push(`/(cart)/product/${item.product.id}` as any)}
+                    onPress={() =>
+                      router.push(`/(cart)/product/${item.product.id}` as any)
+                    }
                     activeOpacity={0.7}
                     style={{
                       flexDirection: "row",
@@ -314,45 +326,74 @@ export default function CartSummaryPanel({
                         gap: 8,
                       }}
                     >
-                      <TouchableOpacity
-                        onPress={() => onDecrement(item.product.id)}
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: 8,
-                          backgroundColor: theme.card,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          borderWidth: 1,
-                          borderColor: theme.border,
-                        }}
-                      >
-                        <Feather name="minus" size={12} color={theme.ink} />
-                      </TouchableOpacity>
-                      <Text
-                        style={{
-                          color: theme.ink,
-                          fontSize: 14,
-                          fontWeight: "900",
-                          minWidth: 24,
-                          textAlign: "center",
-                        }}
-                      >
-                        {item.qty}
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => onIncrement(item.product.id)}
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: 8,
-                          backgroundColor: theme.brand,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Feather name="plus" size={12} color={C.white} />
-                      </TouchableOpacity>
+                      {isWeighted ? (
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 4,
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                          }}
+                        >
+                          <MaterialCommunityIcons
+                            name="scale-bathroom"
+                            size={14}
+                            color={theme.brand}
+                          />
+                          <Text
+                            style={{
+                              color: theme.brand,
+                              fontSize: 13,
+                              fontWeight: "800",
+                            }}
+                          >
+                            {item.weight?.toFixed(3)} KG
+                          </Text>
+                        </View>
+                      ) : (
+                        <>
+                          <TouchableOpacity
+                            onPress={() => onDecrement(item.product.id)}
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 8,
+                              backgroundColor: theme.card,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              borderWidth: 1,
+                              borderColor: theme.border,
+                            }}
+                          >
+                            <Feather name="minus" size={12} color={theme.ink} />
+                          </TouchableOpacity>
+                          <Text
+                            style={{
+                              color: theme.ink,
+                              fontSize: 14,
+                              fontWeight: "900",
+                              minWidth: 24,
+                              textAlign: "center",
+                            }}
+                          >
+                            {item.qty}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => onIncrement(item.product.id)}
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 8,
+                              backgroundColor: theme.brand,
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Feather name="plus" size={12} color={C.white} />
+                          </TouchableOpacity>
+                        </>
+                      )}
                     </View>
                     <Text
                       style={{
@@ -361,7 +402,9 @@ export default function CartSummaryPanel({
                         fontWeight: "900",
                       }}
                     >
-                      {(item.product.price * item.qty).toLocaleString("fr-FR")}{" "}
+                      {(
+                        item.product.price * (item.weight ?? item.qty)
+                      ).toLocaleString("fr-FR")}{" "}
                       DA
                     </Text>
                   </View>

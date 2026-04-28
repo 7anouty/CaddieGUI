@@ -199,6 +199,11 @@ export default {
     "cart.allergenNA": "N/A",
     "cart.addAnyway": "Add anyway",
     "cart.addToCart": "Add to cart",
+    "cart.measuring_weight": "Measuring Weight",
+    "cart.price_per_kg": "Price / kg",
+    "cart.total_price": "Total Price",
+    "cart.place_on_scale": "Please wait, weighing in progress...",
+    "cart.confirm_and_add": "Confirm and Add",
 
     // Checkout
     "checkout.title": "Checkout",

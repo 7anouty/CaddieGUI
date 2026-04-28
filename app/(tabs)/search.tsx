@@ -2,6 +2,7 @@ import { productsApi } from "@/src/api/products";
 import Header from "@/src/components/Header";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { CATEGORIES, Product, mapBackendProduct } from "@/src/data/products";
 import { showToast } from "@/src/utils/toast";
@@ -64,6 +65,7 @@ const ProductCard = ({
   theme,
   isDark,
   onPress,
+  onAddToCart,
 }: any) => {
   return (
     <TextureOverlay
@@ -174,7 +176,7 @@ const ProductCard = ({
             <TouchableOpacity
               onPress={(e) => {
                 e.stopPropagation();
-                showToast("Ajoute au panier");
+                onAddToCart();
               }}
               style={{
                 backgroundColor: theme.brand,
@@ -197,7 +199,8 @@ const ProductCard = ({
 export default function SearchScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
-  const { client, toggleFavorite, rateProduct } = useAuth();
+  const { client, toggleFavorite, rateProduct, isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
   const router = useRouter();
 
   const [search, setSearch] = useState("");
@@ -364,6 +367,12 @@ export default function SearchScreen() {
               showToast("Merci pour votre note !");
             }}
             onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
+            onAddToCart={() => {
+              addToCart(item);
+              if (item.category !== 'fruits') {
+                showToast("Ajoute au panier", item.name);
+              }
+            }}
           />
         )}
         ListEmptyComponent={

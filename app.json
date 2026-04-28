@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "7anouti",
-    "slug": "7anouti",
+    "name": "7anouty",
+    "slug": "7anouty",
     "version": "1.0.0",
     "orientation": "landscape",
     "icon": "./assets/icons/app.png",
-    "scheme": "7anouti",
+    "scheme": "7anouty",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {

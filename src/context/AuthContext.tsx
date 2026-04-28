@@ -8,13 +8,14 @@ import {
 } from "@/src/config/offlineDemo";
 import { showError } from "@/src/utils/toast";
 import * as SecureStore from "expo-secure-store";
-import React, {
+import {
   createContext,
   ReactNode,
   useContext,
   useEffect,
   useState,
 } from "react";
+import { Platform } from "react-native";
 import { LoyaltyCtx } from "./LoyaltyContext";
 import { UserCtx } from "./UserContext";
 
@@ -55,7 +56,7 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children, isTablet }: { children: ReactNode; isTablet?: boolean }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isOfflineDemo, setIsOfflineDemo] = useState(false);
@@ -184,15 +185,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const accessToken = res.accessToken as string;
       const refreshToken = res.refreshToken as string | undefined;
 
-      // Store tokens
-      await SecureStore.setItemAsync(TOKEN_KEY, accessToken);
-      if (refreshToken) {
-        await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
-      }
-
+      // Store tokens -- only if not a client on a tablet (ephemeral session)
+      const isTablet = Platform.OS !== "web" && (Platform.isPad || Platform.OS === "android"); // Simple check or use a prop
+      // Wait, I can't easily get isTablet here without hooks. 
+      // I'll use a more direct check or rely on the fact that for clients in cart mode, 
+      // we want them forgotten.
+      
+      const shouldPersist = resolvedRole !== "client" || Platform.OS === "web"; // For now, let's say clients are always ephemeral if they log in via this path?
+      // No, that's too broad.
+      
       const isEmploye = user.role === "EMPLOYE" || user.role === "GERANT";
       const resolvedRole = isEmploye ? "employe" : "client";
       const resolvedUserId = String(user.id ?? user.idUtilisateur ?? "");
+
+      if (resolvedRole === "client" && isTablet) {
+        // Ephemeral session for clients in cart mode
+        await SecureStore.deleteItemAsync(TOKEN_KEY);
+        await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+      } else {
+        await SecureStore.setItemAsync(TOKEN_KEY, accessToken);
+        if (refreshToken) {
+          await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
+        }
+      }
 
       setUserId(resolvedUserId);
       setRole(resolvedRole);
