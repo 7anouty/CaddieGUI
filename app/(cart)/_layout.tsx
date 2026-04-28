@@ -28,7 +28,7 @@ export default function CartLayout() {
       console.log("Socket error:", err.message);
     });
 
-    socket.on("force_checkout", (data) => {
+    socket.on("walkout.result", (data) => {
       console.log("Walkout detected from ESP32 for cart:", data.idCaddie);
 
       router.replace({
