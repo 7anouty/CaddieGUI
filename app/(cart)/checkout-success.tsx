@@ -3,7 +3,6 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -356,45 +355,6 @@ export default function CheckoutSuccessScreen() {
             borderColor: theme.border,
           }}
         >
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={async () => {
-              try {
-                const url = `https://hanouty-api-docs-ahsv.onrender.com/recus/panier/cmoj9y1lj00011wi4tc66fa3s/email`;
-
-                console.log("[EMAIL] Sending receipt...");
-
-                // Retrieve auth token for Authorization header
-                const token = await SecureStore.getItemAsync("caddie_token");
-                const res = await fetch(url, {
-                  method: "POST",
-
-                });
-
-                if (!res.ok) throw new Error("Email failed");
-
-                console.log("[EMAIL] Sent");
-              } catch (err) {
-                console.log("[EMAIL] Error:", err);
-              }
-            }}
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 18,
-              padding: 18,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 10,
-              borderWidth: 1,
-              borderColor: theme.border,
-            }}
-          >
-            <Feather name="mail" size={20} color={theme.ink} />
-            <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
-              Send receipt by email
-            </Text>
-          </TouchableOpacity>
           <Feather name="home" size={20} color={theme.ink} />
           <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
             {t("common.backToHome")}
