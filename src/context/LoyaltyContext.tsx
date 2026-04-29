@@ -1,11 +1,10 @@
 import { fideliteApi } from "@/src/api/fidelite";
+import { useUserContext } from "@/src/context/UserContext";
 import type {
   CouponDTO,
   FideliteRewardDTO,
   PointsTransactionDTO,
 } from "@/src/types/dto";
-import { MOCK_REWARDS, MOCK_LOYALTY_HISTORY, MOCK_COUPONS } from "@/src/data/mockUserData";
-import { useUserContext } from "@/src/context/UserContext";
 import React, {
   createContext,
   ReactNode,
@@ -41,12 +40,10 @@ export const LoyaltyCtx = createContext<LoyaltyContextType | null>(null);
 export function LoyaltyProvider({
   children,
   isAuthenticated,
-  isOfflineDemo,
   clientPoints,
 }: {
   children: ReactNode;
   isAuthenticated: boolean;
-  isOfflineDemo: boolean;
   clientPoints: number;
 }) {
   const [points, setPoints] = useState(0);
@@ -59,18 +56,10 @@ export function LoyaltyProvider({
   const prevAuthRef = useRef(false);
   const { client, addPoints: addPointsToUser } = useUserContext();
 
-  // Sync points and mock data from UserContext's client when it changes
+  // Sync points from UserContext's client when it changes
   useEffect(() => {
-    if (isOfflineDemo && typeof client?.points === "number") {
-      setPoints(client.points);
-      // Populate mock data for demo
-      setRewards(MOCK_REWARDS.map(r => ({ ...r, canRedeem: r.pointsCost <= client.points })));
-      setCoupons(MOCK_COUPONS);
-      setPointsHistory(MOCK_LOYALTY_HISTORY);
-    } else {
-      setPoints(clientPoints);
-    }
-  }, [clientPoints, client?.points, isOfflineDemo]);
+    setPoints(clientPoints);
+  }, [clientPoints]);
 
   // Fetch all loyalty data from backend
   const fetchAll = useCallback(async () => {
@@ -135,7 +124,7 @@ export function LoyaltyProvider({
 
   // Fetch loyalty data when auth state becomes authenticated
   useEffect(() => {
-    if (isAuthenticated && !prevAuthRef.current && !isOfflineDemo) {
+    if (isAuthenticated && !prevAuthRef.current) {
       fetchAll();
     }
 
@@ -147,7 +136,7 @@ export function LoyaltyProvider({
     }
 
     prevAuthRef.current = isAuthenticated;
-  }, [isAuthenticated, isOfflineDemo, fetchAll]);
+  }, [isAuthenticated, fetchAll]);
 
   // ── Redeem reward via backend API ─────────────────────────────────────────
 

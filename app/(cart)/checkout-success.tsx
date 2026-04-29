@@ -1,17 +1,18 @@
+import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { C } from "@/src/theme";
-import { useTranslation } from "react-i18next";
 import { Feather } from "@expo/vector-icons";
-import { useAuth } from "@/src/context/AuthContext";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import React, { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Animated,
   StatusBar,
   Text,
-  TouchableOpacity,
-  View,
+  TouchableOpacity, View,
 } from "react-native";
+
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const PAYMENT_I18N_KEYS: Record<string, string> = {
@@ -57,12 +58,12 @@ export default function CheckoutSuccessScreen() {
   const pointsEarned = Math.floor(total / 100);
   const dateStr = params.date
     ? new Date(params.date).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
     : "";
 
   return (
@@ -208,7 +209,11 @@ export default function CheckoutSuccessScreen() {
                   </Text>
                 </View>
                 <Text
-                  style={{ color: theme.brand, fontSize: 14, fontWeight: "900" }}
+                  style={{
+                    color: theme.brand,
+                    fontSize: 14,
+                    fontWeight: "900",
+                  }}
                 >
                   {parseFloat(params.savings || "0").toLocaleString("fr-FR")} DA
                 </Text>
@@ -351,6 +356,45 @@ export default function CheckoutSuccessScreen() {
             borderColor: theme.border,
           }}
         >
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={async () => {
+              try {
+                const url = `https://hanouty-api-docs-ahsv.onrender.com/recus/panier/cmoj9y1lj00011wi4tc66fa3s/email`;
+
+                console.log("[EMAIL] Sending receipt...");
+
+                // Retrieve auth token for Authorization header
+                const token = await SecureStore.getItemAsync("caddie_token");
+                const res = await fetch(url, {
+                  method: "POST",
+
+                });
+
+                if (!res.ok) throw new Error("Email failed");
+
+                console.log("[EMAIL] Sent");
+              } catch (err) {
+                console.log("[EMAIL] Error:", err);
+              }
+            }}
+            style={{
+              backgroundColor: theme.card,
+              borderRadius: 18,
+              padding: 18,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              borderWidth: 1,
+              borderColor: theme.border,
+            }}
+          >
+            <Feather name="mail" size={20} color={theme.ink} />
+            <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
+              Send receipt by email
+            </Text>
+          </TouchableOpacity>
           <Feather name="home" size={20} color={theme.ink} />
           <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
             {t("common.backToHome")}

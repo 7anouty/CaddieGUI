@@ -1,29 +1,28 @@
-import { RatingStars } from "@/src/components/RatingStars";
-import DarkModeSwitch from "@/src/components/DarkModeSwitch";
-import {
-  SkeletonProductDetail,
-  SkeletonCarousel,
-} from "@/src/components/SkeletonLoader";
 import { productsApi } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
+import DarkModeSwitch from "@/src/components/DarkModeSwitch";
+import { RatingStars } from "@/src/components/RatingStars";
+import {
+  SkeletonCarousel,
+  SkeletonProductDetail,
+} from "@/src/components/SkeletonLoader";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { showToast } from "@/src/utils/toast";
-import { Feather, FontAwesome } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   FlatList,
-  Platform,
   ScrollView,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -210,7 +209,7 @@ export default function ProductDetailScreen() {
       .then((data) => {
         setProduct(mapBackendProduct(data as Record<string, any>));
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setIsLoadingProduct(false));
   }, [id]);
 
@@ -391,12 +390,12 @@ export default function ProductDetailScreen() {
   const renderTabletLayout = () => {
     const lightShadow = !isDark
       ? {
-          shadowColor: "#000",
-          shadowOpacity: 0.05,
-          shadowRadius: 15,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 4,
-        }
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 15,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+      }
       : {};
 
     return (
@@ -906,7 +905,7 @@ export default function ProductDetailScreen() {
                     {product.ratingCount || 0} avis
                   </Text>
                 </View>
-                
+
                 <View style={{ width: 1, height: 80, backgroundColor: theme.border }} />
 
                 <View style={{ flex: 1 }}>
@@ -945,12 +944,12 @@ export default function ProductDetailScreen() {
     const scrollY = useRef(new Animated.Value(0)).current;
     const lightShadow = !isDark
       ? {
-          shadowColor: "#000",
-          shadowOpacity: 0.05,
-          shadowRadius: 15,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 4,
-        }
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 15,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+      }
       : {};
 
     return (

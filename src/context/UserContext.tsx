@@ -1,14 +1,15 @@
 import {
   Alergene,
+  CartePaiement,
   Client,
   Coupon,
   Employe,
   ListeAchat,
   MethodeDePaiement,
   PreferenceAlimentaire,
+  Produit,
   Recu,
   Utilisateur,
-  CartePaiement,
 } from "@/interfaces/interfaces";
 import { usersApi } from "@/src/api/users";
 import { MOCK_PURCHASE_HISTORY, MOCK_SHOPPING_LISTS } from "@/src/data/mockUserData";
@@ -93,7 +94,7 @@ function construireClient(base: Utilisateur, extra?: Partial<Client>): Client {
     favoris: extra?.favoris ?? [],
     Coupons: extra?.Coupons ?? [],
     purchaseHistory: extra?.purchaseHistory ?? MOCK_PURCHASE_HISTORY,
-    walletBalance: extra?.walletBalance ?? 2500, // Default for demo
+    walletBalance: extra?.walletBalance ?? 0,
   };
 }
 
@@ -113,15 +114,12 @@ function construireEmploye(
 export function UserProvider({
   children,
   isAuthenticated,
-  isOfflineDemo,
   userId,
   role,
   isTablet,
 }: {
   children: ReactNode;
   isAuthenticated: boolean;
-  /** Skip `/users/me` and use only SecureStore session (offline demo). */
-  isOfflineDemo: boolean;
   userId: string | null;
   role: "client" | "employe" | null;
   isTablet?: boolean;
@@ -147,65 +145,63 @@ export function UserProvider({
             }
           }
 
-          if (!isOfflineDemo) {
-            // Fetch fresh profile from backend
-            const freshUser = (await usersApi.getMe()) as unknown as Record<
-              string,
-              unknown
-            >;
-            if (freshUser) {
-              const backendRole = freshUser.role as string;
-              const isEmploye =
-                backendRole === "EMPLOYE" || backendRole === "GERANT";
-              const base = construireBaseUtilisateur(
-                {
-                  idUtilisateur: String(
-                    freshUser.id ?? freshUser.idUtilisateur ?? "",
-                  ),
-                  nom: (freshUser.nom as string) ?? "",
-                  prenom: (freshUser.prenom as string) ?? "",
-                  points: (freshUser.points as number) ?? 0,
-                  email: (freshUser.email as string) ?? "",
-                  numTelephone: (freshUser.numTelephone as string) ?? "",
-                  username: (freshUser.username as string) ?? "",
-                  createdAt: freshUser.createdAt as string,
-                },
-                isEmploye ? "employe" : "client",
-              );
+          // Fetch fresh profile from backend
+          const freshUser = (await usersApi.getMe()) as unknown as Record<
+            string,
+            unknown
+          >;
+          if (freshUser) {
+            const backendRole = freshUser.role as string;
+            const isEmploye =
+              backendRole === "EMPLOYE" || backendRole === "GERANT";
+            const base = construireBaseUtilisateur(
+              {
+                idUtilisateur: String(
+                  freshUser.id ?? freshUser.idUtilisateur ?? "",
+                ),
+                nom: (freshUser.nom as string) ?? "",
+                prenom: (freshUser.prenom as string) ?? "",
+                points: (freshUser.points as number) ?? 0,
+                email: (freshUser.email as string) ?? "",
+                numTelephone: (freshUser.numTelephone as string) ?? "",
+                username: (freshUser.username as string) ?? "",
+                createdAt: freshUser.createdAt as string,
+              },
+              isEmploye ? "employe" : "client",
+            );
 
-              if (isEmploye) {
-                const emp = construireEmploye(
-                  base,
-                  freshUser as Partial<Employe>,
-                );
-                const freshSession: SessionStockee = {
-                  type: "employe",
-                  employe: emp,
-                };
+            if (isEmploye) {
+              const emp = construireEmploye(
+                base,
+                freshUser as Partial<Employe>,
+              );
+              const freshSession: SessionStockee = {
+                type: "employe",
+                employe: emp,
+              };
+              await SecureStore.setItemAsync(
+                SESSION_KEY,
+                JSON.stringify(freshSession),
+              );
+              setClient(null);
+              setEmploye(emp);
+            } else {
+              const cli = construireClient(
+                base,
+                freshUser as Partial<Client>,
+              );
+              const freshSession: SessionStockee = {
+                type: "client",
+                client: cli,
+              };
+              if (!isTablet) {
                 await SecureStore.setItemAsync(
                   SESSION_KEY,
                   JSON.stringify(freshSession),
                 );
-                setClient(null);
-                setEmploye(emp);
-              } else {
-                const cli = construireClient(
-                  base,
-                  freshUser as Partial<Client>,
-                );
-                const freshSession: SessionStockee = {
-                  type: "client",
-                  client: cli,
-                };
-                if (!isTablet) {
-                  await SecureStore.setItemAsync(
-                    SESSION_KEY,
-                    JSON.stringify(freshSession),
-                  );
-                }
-                setEmploye(null);
-                setClient(cli);
               }
+              setEmploye(null);
+              setClient(cli);
             }
           }
         } catch {
@@ -220,7 +216,7 @@ export function UserProvider({
     }
 
     prevAuthRef.current = isAuthenticated;
-  }, [isAuthenticated, isOfflineDemo, userId, role]);
+  }, [isAuthenticated, userId, role]);
 
   // ── Persist + update state ────────────────────────────────────────────────
 
@@ -292,15 +288,15 @@ export function UserProvider({
   // ── Favorites ─────────────────────────────────────────────────────────────
 
   const toggleFavorite = useCallback(
-    async (fav: { id: number; [key: string]: unknown }): Promise<void> => {
+    async (fav: { id: number;[key: string]: unknown }): Promise<void> => {
       if (!client) return;
       const current = client.favoris ?? [];
       const exists = current.find(
-        (f) => (f as { id?: number }).idProduit === fav.id,
+        (f) => (f as { idProduit?: number }).idProduit === fav.id,
       );
       const updatedFavs = exists
-        ? current.filter((f) => (f as { id?: number }).idProduit !== fav.id)
-        : [...current, fav as unknown as Client["favoris"][0]];
+        ? current.filter((f) => (f as { idProduit?: number }).idProduit !== fav.id)
+        : [...current, fav as unknown as Produit];
       await majClient({
         ...client,
         favoris: updatedFavs,
@@ -318,14 +314,14 @@ export function UserProvider({
       const updatedHistory = [record, ...(client.purchaseHistory ?? [])];
       const updatedCoupons = record.codeCoupon
         ? (client.Coupons ?? []).map((c: Coupon) =>
-            c.code === record.codeCoupon
-              ? {
-                  ...c,
-                  status: "used" as const,
-                  usedAt: new Date().toISOString(),
-                }
-              : c,
-          )
+          c.code === record.codeCoupon
+            ? {
+              ...c,
+              status: "used" as const,
+              usedAt: new Date().toISOString(),
+            }
+            : c,
+        )
         : (client.Coupons ?? []);
 
       await majClient({
@@ -340,7 +336,7 @@ export function UserProvider({
   );
 
   // ── Payment method ────────────────────────────────────────────────────────
-  
+
   const updateCartePaiement = useCallback(
     async (carte: CartePaiement | null): Promise<void> => {
       if (!client) return;

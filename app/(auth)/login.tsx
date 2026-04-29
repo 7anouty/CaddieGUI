@@ -1,10 +1,7 @@
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import LanguageSwitcher from "@/src/components/LanguageSwitcher";
 import PremiumButton from "@/src/components/PremiumButton";
-import {
-    DEMO_CREDENTIALS,
-    OFFLINE_DEMO_ENABLED,
-} from "@/src/config/offlineDemo";
+import { DEMO_CREDENTIALS, OFFLINE_DEMO_ENABLED } from "@/src/config/offlineDemo";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
@@ -14,17 +11,7 @@ import { BarcodeScanningResult, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-    Animated,
-    ImageBackground,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import { Animated, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, } from "react-native";
 
 const AnimatedInput = ({
     theme,

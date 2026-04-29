@@ -3,6 +3,7 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from 'react-native-svg';
 
 function TabIcon({ name, focused, theme }: { name: any; focused: boolean; theme: any }) {
@@ -87,6 +88,7 @@ function BadgeIcon({
 
 export default function TabsLayout() {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={{ flex: 1 }}>
@@ -104,7 +106,7 @@ export default function TabsLayout() {
             paddingBottom: 10,
             paddingTop: 6,
             borderRadius: 38,
-            marginBottom: 34,
+            marginBottom: insets.bottom > 0 ? insets.bottom : 20,
             marginHorizontal: 18,
             elevation: 10,
             borderTopWidth: 0,

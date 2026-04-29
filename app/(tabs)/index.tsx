@@ -16,12 +16,14 @@ import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
+  Modal,
   Platform,
   ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -192,9 +194,10 @@ export default function HomeScreen() {
     setQrTimestamp(Date.now());
   }, []);
 
-  // ── Recommendations ──────────────────────────────────────────────────────
+  // Frequently bought together
   const [recProducts, setRecProducts] = useState<Product[]>([]);
   const [recLoading, setRecLoading] = useState(true);
+  const [showScanner, setShowScanner] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -239,6 +242,21 @@ export default function HomeScreen() {
 
   // ── Recent purchases from real API ──────────────────────────────────────
   const recentPurchases = purchases.slice(0, 3);
+
+  const handleBarcodeScanned = async (barcode: string) => {
+    setShowScanner(false);
+    try {
+      const res = await productsApi.getByBarcode(barcode);
+      if (res) {
+        const p = mapBackendProduct(res);
+        router.push(`/(cart)/product/${p.id}` as any);
+      } else {
+        showToast("Produit non trouvé", barcode);
+      }
+    } catch {
+      showToast("Erreur", "Impossible de trouver ce produit");
+    }
+  };
 
   return (
     <SafeAreaView
@@ -585,6 +603,35 @@ export default function HomeScreen() {
           ))
         )}
       </ScrollView>
+
+      <Modal
+        visible={showScanner}
+        animationType="slide"
+        onRequestClose={() => setShowScanner(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "#000" }}>
+          <BarcodeScanner
+            isActive={showScanner}
+            onBarcodeScanned={handleBarcodeScanned}
+          />
+          <TouchableOpacity
+            onPress={() => setShowScanner(false)}
+            style={{
+              position: "absolute",
+              top: 50,
+              right: 20,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: "rgba(0,0,0,0.5)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Feather name="x" size={24} color="#FFF" />
+          </TouchableOpacity>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

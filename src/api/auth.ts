@@ -1,8 +1,8 @@
-import api from './client';
+import api, { API_URL } from './client';
 
 export const authApi = {
   login: (username: string, password: string, rememberMe?: boolean) =>
-    api.post('/auth/login', { username, password, rememberMe }),
+    api.post(`${API_URL}/auth/login`, { username, password, rememberMe }),
 
   register: (data: {
     username: string;

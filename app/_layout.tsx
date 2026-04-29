@@ -1,12 +1,12 @@
 import "@/globals.css";
-import "@/src/i18n";
 import { AuthProvider, useAuthContext } from "@/src/context/AuthContext";
-import { UserProvider } from "@/src/context/UserContext";
-import { LoyaltyProvider } from "@/src/context/LoyaltyContext";
 import { CartProvider } from "@/src/context/CartContext";
+import { LoyaltyProvider } from "@/src/context/LoyaltyContext";
 import { ThemeProvider } from "@/src/context/ThemeContext";
+import { UserProvider } from "@/src/context/UserContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { useOrientationLock } from "@/src/hooks/useOrientationLock";
+import "@/src/i18n";
 import * as NavigationBar from "expo-navigation-bar";
 import { Stack } from "expo-router";
 import React, { useEffect } from "react";
@@ -21,7 +21,7 @@ if (Platform.OS === "android") {
 
 // Inner component that can access AuthContext
 function AppProviders({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isOfflineDemo, userId, role } = useAuthContext();
+  const { isAuthenticated, userId, role } = useAuthContext();
   const { isTablet } = useDeviceType();
 
 
@@ -30,14 +30,12 @@ function AppProviders({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <UserProvider
         isAuthenticated={isAuthenticated}
-        isOfflineDemo={isOfflineDemo}
         userId={userId}
         role={role}
         isTablet={isTablet}
       >
         <LoyaltyProvider
           isAuthenticated={isAuthenticated}
-          isOfflineDemo={isOfflineDemo}
           clientPoints={0}
         >
           <CartProvider>{children}</CartProvider>
@@ -63,7 +61,7 @@ export default function RootLayout() {
     }
   }, []);
   return (
-    <AuthProvider isTablet={isTablet}>
+    <AuthProvider>
       <AppProviders>
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />

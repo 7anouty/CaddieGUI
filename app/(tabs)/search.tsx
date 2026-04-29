@@ -14,6 +14,7 @@ import {
   Dimensions,
   FlatList,
   Keyboard,
+  Modal,
   Platform,
   StatusBar,
   Text,
@@ -21,6 +22,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -206,6 +208,7 @@ export default function SearchScreen() {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [showScanner, setShowScanner] = useState(false);
 
   useEffect(() => {
     productsApi
@@ -279,9 +282,20 @@ export default function SearchScreen() {
             returnKeyType="search"
             onSubmitEditing={Keyboard.dismiss}
           />
-          {search.length > 0 && (
+          {search.length > 0 ? (
             <TouchableOpacity onPress={() => setSearch("")}>
               <Feather name="x-circle" size={18} color={theme.muted} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => setShowScanner(true)}
+              style={{
+                backgroundColor: theme.brandSoft,
+                padding: 8,
+                borderRadius: 12,
+              }}
+            >
+              <Feather name="maximize" size={18} color={theme.brand} />
             </TouchableOpacity>
           )}
         </View>
@@ -418,6 +432,48 @@ export default function SearchScreen() {
           </View>
         }
       />
+
+      <Modal
+        visible={showScanner}
+        animationType="slide"
+        onRequestClose={() => setShowScanner(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "#000" }}>
+          <BarcodeScanner
+            isActive={showScanner}
+            onBarcodeScanned={async (barcode) => {
+              setShowScanner(false);
+              try {
+                const res = await productsApi.getByBarcode(barcode);
+                if (res) {
+                  const p = mapBackendProduct(res);
+                  router.push(`/(cart)/product/${p.id}` as any);
+                } else {
+                  showToast("Produit non trouvé", barcode);
+                }
+              } catch {
+                showToast("Erreur", "Impossible de trouver ce produit");
+              }
+            }}
+          />
+          <TouchableOpacity
+            onPress={() => setShowScanner(false)}
+            style={{
+              position: "absolute",
+              top: 50,
+              right: 20,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: "rgba(0,0,0,0.5)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Feather name="x" size={24} color="#FFF" />
+          </TouchableOpacity>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

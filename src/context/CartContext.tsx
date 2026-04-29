@@ -1,13 +1,16 @@
 import { Product } from '@/src/data/products';
-import React, { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { paniersApi } from '../api/paniers';
 
 export interface CartItem {
     product: Product;
     qty: number;
     weight?: number; // Weight in kg
 }
+
 interface CartContextType {
     cart: CartItem[];
+    panierId: string | null;
     addToCart: (product: Product, weight?: number) => void;
     incrementItem: (productId: string) => void;
     decrementItem: (productId: string) => void;
@@ -26,7 +29,18 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 import WeightScaleModal from '../components/cart/WeightScaleModal';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
 
-export function CartProvider({ children }: { children: ReactNode }) {
+interface CartProviderProps {
+    children: ReactNode;
+    /**
+     * The caddie device ID for the active session.
+     * Obtained after the customer scans the QR code on the physical caddie.
+     * When provided, WeightScaleModal polls GET /iot/weight/:idCaddie instead of
+     * using the simulated random weight. Also passed to POST /paniers on creation.
+     */
+    idCaddie?: string | null;
+}
+
+export function CartProvider({ children, idCaddie }: CartProviderProps) {
     const [cart, setCart] = useState<CartItem[]>([
         { product: MOCK_PRODUCTS[0], qty: 2 },
         { product: MOCK_PRODUCTS[1], qty: 1 },
@@ -34,43 +48,119 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     const [pendingWeightedProduct, setPendingWeightedProduct] = useState<Product | null>(null);
 
-    const addToCart = useCallback((product: Product, weight?: number) => {
+    // Backend panier ID — created lazily on first addToCart call
+    const [panierId, setPanierId] = useState<string | null>(null);
+    // Guard against concurrent creation requests
+    const panierCreatingRef = useRef(false);
+
+    /**
+     * Ensures a backend panier exists for this session.
+     * Creates one via POST /paniers if it doesn't yet exist.
+     * Returns the idPanier, or null if the request fails.
+     */
+    const ensurePanier = useCallback(async (): Promise<string | null> => {
+        if (panierId) {
+            console.debug('[CartContext] Using existing panierId:', panierId);
+            return panierId;
+        }
+        if (panierCreatingRef.current) {
+            console.debug('[CartContext] Panier creation already in progress — waiting');
+            // Poll until the other call finishes (max ~2s)
+            for (let i = 0; i < 20; i++) {
+                await new Promise(r => setTimeout(r, 100));
+                if (panierId) return panierId;
+            }
+            console.warn('[CartContext] Timed out waiting for panier creation');
+            return null;
+        }
+
+        panierCreatingRef.current = true;
+        try {
+            console.debug('[CartContext] Creating new panier — idCaddie:', idCaddie ?? 'none');
+            const created = await paniersApi.create({
+                ...(idCaddie ? { idCaddie } : {}),
+            }) as unknown as { idPanier: string };
+
+            console.debug('[CartContext] Panier created — idPanier:', created.idPanier);
+            setPanierId(created.idPanier);
+            return created.idPanier;
+        } catch (err) {
+            console.error('[CartContext] Failed to create panier:', err);
+            return null;
+        } finally {
+            panierCreatingRef.current = false;
+        }
+    }, [panierId, idCaddie]);
+
+    /**
+     * Syncs a cart item to the backend via POST /paniers/{id}/items.
+     * product.id is the backend idProduit (mapped from raw.idProduit in products.ts).
+     */
+    const syncItemToBackend = useCallback(async (resolvedPanierId: string, product: Product, qty: number) => {
+        try {
+            console.debug('[CartContext] POST /paniers/:id/items — panierId:', resolvedPanierId, '| idProduit:', product.id, '| qte:', qty);
+            const result = await paniersApi.addItem(resolvedPanierId, {
+                idProduit: product.id,
+                qte: qty,
+            }) as unknown as { poidsTotale: number };
+            console.debug('[CartContext] Item synced — updated poidsTotale:', result.poidsTotale);
+        } catch (err) {
+            console.error('[CartContext] Failed to sync item to backend — idProduit:', product.id, 'err:', err);
+        }
+    }, []);
+
+    const addToCart = useCallback(async (product: Product, weight?: number) => {
         // If it's a weighted product (fruits or vegetables) and no weight is provided, trigger modal
         if ((product.category === 'fruits' || product.category === 'vegetables') && weight === undefined) {
             setPendingWeightedProduct(product);
             return;
         }
 
+        // Update local state first for instant UI feedback
+        let addedQty = 1;
         setCart((prev) => {
             const existing = prev.find((i) => i.product.id === product.id);
             if (existing) {
-                // For weighted items, we might want to add to weight or just update it.
-                // Usually, adding same fruit again means a new measurement or adding to existing weight.
-                // For this implementation, we'll increment qty for normal items, or add weight for weighted ones.
+                addedQty = weight ? 0 : 1; // weighted items don't increment qty
                 return prev.map((i) =>
-                    i.product.id === product.id 
-                        ? { ...i, qty: weight ? i.qty : i.qty + 1, weight: weight ? (i.weight ?? 0) + weight : i.weight } 
+                    i.product.id === product.id
+                        ? { ...i, qty: weight ? i.qty : i.qty + 1, weight: weight ? (i.weight ?? 0) + weight : i.weight }
                         : i
                 );
             }
             return [...prev, { product, qty: 1, weight }];
         });
-    }, []);
 
-    const confirmWeight = useCallback((weight: number) => {
+        // Sync to backend — ensure panier exists first
+        const resolvedPanierId = await ensurePanier();
+        if (resolvedPanierId && addedQty > 0) {
+            await syncItemToBackend(resolvedPanierId, product, addedQty);
+        }
+    }, [ensurePanier, syncItemToBackend]);
+
+    const confirmWeight = useCallback(async (weight: number) => {
         if (pendingWeightedProduct) {
-            addToCart(pendingWeightedProduct, weight);
+            await addToCart(pendingWeightedProduct, weight);
             setPendingWeightedProduct(null);
         }
     }, [pendingWeightedProduct, addToCart]);
 
-    const incrementItem = useCallback((productId: string) => {
-        setCart((prev) =>
-            prev.map((i) =>
+    const incrementItem = useCallback(async (productId: string) => {
+        let product: Product | undefined;
+        setCart((prev) => {
+            product = prev.find((i) => i.product.id === productId)?.product;
+            return prev.map((i) =>
                 i.product.id === productId ? { ...i, qty: i.qty + 1 } : i
-            )
-        );
-    }, []);
+            );
+        });
+
+        if (product) {
+            const resolvedPanierId = await ensurePanier();
+            if (resolvedPanierId) {
+                await syncItemToBackend(resolvedPanierId, product, 1);
+            }
+        }
+    }, [ensurePanier, syncItemToBackend]);
 
     const decrementItem = useCallback((productId: string) => {
         setCart((prev) =>
@@ -90,7 +180,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return cart.find((i) => i.product.id === productId)?.qty ?? 0;
     }, [cart]);
 
-    const clearCart = useCallback(() => setCart([]), []);
+    const clearCart = useCallback(() => {
+        setCart([]);
+        setPanierId(null);
+        console.debug('[CartContext] Cart cleared — panierId reset');
+    }, []);
 
     const totalItems = useMemo(() => cart.reduce((sum, i) => sum + i.qty, 0), [cart]);
     const totalPrice = useMemo(() => cart.reduce((sum, i) => {
@@ -102,29 +196,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }, 0), [cart]);
 
     return (
-        <CartContext.Provider value={{ 
-            cart, 
-            addToCart, 
-            incrementItem, 
-            decrementItem, 
-            removeItem, 
-            getQuantity, 
-            totalItems, 
-            totalPrice, 
+        <CartContext.Provider value={{
+            cart,
+            panierId,
+            addToCart,
+            incrementItem,
+            decrementItem,
+            removeItem,
+            getQuantity,
+            totalItems,
+            totalPrice,
             clearCart,
             pendingWeightedProduct,
             setPendingWeightedProduct,
-            confirmWeight
+            confirmWeight,
         }}>
             {children}
-            <WeightScaleModal 
-                product={pendingWeightedProduct} 
-                onConfirm={confirmWeight} 
-                onClose={() => setPendingWeightedProduct(null)} 
+            <WeightScaleModal
+                product={pendingWeightedProduct}
+                idCaddie={idCaddie}
+                onConfirm={confirmWeight}
+                onClose={() => setPendingWeightedProduct(null)}
             />
         </CartContext.Provider>
     );
 }
+
 export function useCart() {
     const context = useContext(CartContext);
     if (!context) {
