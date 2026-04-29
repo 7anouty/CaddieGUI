@@ -208,7 +208,11 @@ export default function CheckoutSuccessScreen() {
                   </Text>
                 </View>
                 <Text
-                  style={{ color: theme.brand, fontSize: 14, fontWeight: "900" }}
+                  style={{
+                    color: theme.brand,
+                    fontSize: 14,
+                    fontWeight: "900",
+                  }}
                 >
                   {parseFloat(params.savings || "0").toLocaleString("fr-FR")} DA
                 </Text>
@@ -351,6 +355,47 @@ export default function CheckoutSuccessScreen() {
             borderColor: theme.border,
           }}
         >
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={async () => {
+              try {
+                const url = `https://hanouty-api-docs-ahsv.onrender.com/recus/panier/cmoj9y1lj00011wi4tc66fa3s/email`;
+
+                console.log("[EMAIL] Sending receipt...");
+
+                const res = await fetch(url, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    // ⚠️ later add auth:
+                    Authorization: `Bearer ${token}`
+                  },
+                });
+
+                if (!res.ok) throw new Error("Email failed");
+
+                console.log("[EMAIL] Sent");
+              } catch (err) {
+                console.log("[EMAIL] Error:", err);
+              }
+            }}
+            style={{
+              backgroundColor: theme.card,
+              borderRadius: 18,
+              padding: 18,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              borderWidth: 1,
+              borderColor: theme.border,
+            }}
+          >
+            <Feather name="mail" size={20} color={theme.ink} />
+            <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
+              Send receipt by email
+            </Text>
+          </TouchableOpacity>
           <Feather name="home" size={20} color={theme.ink} />
           <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
             {t("common.backToHome")}
