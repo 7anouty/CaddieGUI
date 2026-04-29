@@ -64,7 +64,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function CartProfileScreen() {
   const { t } = useTranslation();
-  const { client, signOut, addPoints, points: displayPoints } = useAuth();
+  const { client, signOut, addPoints, points: displayPoints, walletBalance, topUpWallet } = useAuth();
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const router = useRouter();
@@ -406,6 +406,111 @@ export default function CartProfileScreen() {
           </TouchableOpacity>
         </View>
         <View style={{ flex: 1, flexDirection: "column", gap: 24 }}>
+          {/* Wallet Card */}
+          <View
+            style={{
+              backgroundColor: theme.card,
+              borderRadius: 24,
+              padding: 24,
+              borderWidth: 1,
+              borderColor: theme.border,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: isDark ? 0.2 : 0.04,
+              shadowRadius: 10,
+              elevation: 0,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={{ backgroundColor: "rgba(5, 150, 105, 0.1)", padding: 10, borderRadius: 12 }}>
+                  <Feather name="credit-card" size={24} color="#059669" />
+                </View>
+                <View>
+                  <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}>{t("wallet.title")}</Text>
+                  <Text style={{ color: theme.muted, fontSize: 13, fontWeight: "600" }}>{t("wallet.balance")}</Text>
+                </View>
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={{ color: "#059669", fontSize: 28, fontWeight: "900" }}>
+                  {walletBalance.toLocaleString("fr-FR")} <Text style={{ fontSize: 16, color: theme.muted }}>DA</Text>
+                </Text>
+              </View>
+            </View>
+
+            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800", marginBottom: 4 }}>{t("wallet.topUp")}</Text>
+            <Text style={{ color: theme.muted, fontSize: 12, fontWeight: "500", marginBottom: 16 }}>{t("wallet.topUpDesc")}</Text>
+
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
+              {[500, 1000, 2000, 5000].map((amount) => (
+                <TouchableOpacity
+                  key={amount}
+                  onPress={async () => {
+                    await topUpWallet(amount);
+
+                  }}
+                  style={{
+                    flex: 1,
+                    minWidth: "45%",
+                    backgroundColor: theme.bg,
+                    paddingVertical: 14,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={{ color: theme.ink, fontWeight: "900", fontSize: 16 }}>+{amount} DA</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              onPress={() => {
+                Alert.prompt(
+                  t("wallet.customAmount"),
+                  t("wallet.topUpDesc"),
+                  [
+                    { text: t("common.cancel"), style: "cancel" },
+                    {
+                      text: t("wallet.addMoney"),
+                      onPress: async (val) => {
+                        const amount = parseInt(val || "0");
+                        if (amount > 0) {
+                          await topUpWallet(amount);
+
+                        }
+                      }
+                    }
+                  ],
+                  "plain-text",
+                  "",
+                  "number-pad"
+                );
+              }}
+              style={{
+                backgroundColor: "#059669",
+                paddingVertical: 16,
+                borderRadius: 18,
+                alignItems: "center",
+                shadowColor: "#059669",
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.3,
+                shadowRadius: 8,
+                elevation: 4,
+                flexDirection: "row",
+                justifyContent: "center",
+                gap: 10
+              }}
+              activeOpacity={0.8}
+            >
+              <Feather name="plus-circle" size={20} color="white" />
+              <Text style={{ color: "white", fontWeight: "900", fontSize: 16 }}>{t("wallet.addMoney")}</Text>
+            </TouchableOpacity>
+          </View>
+
           <View style={{ flexDirection: "column", gap: 24 }}>
             <View
               style={{

@@ -217,4 +217,15 @@ export default {
     "checkout.date": "التاريخ",
     "checkout.receiptNumber": "رقم الإيصال",
     "common.retry": "إعادة المحاولة",
+
+    // Wallet
+    "wallet.title": "محفظتي",
+    "wallet.balance": "الرصيد الحالي",
+    "wallet.topUp": "تعبئة رصيدي",
+    "wallet.topUpDesc": "أضف المال فوراً لرحلات تسوقك القادمة.",
+    "wallet.presetAmounts": "مبالغ محددة",
+    "wallet.customAmount": "مبلغ آخر",
+    "wallet.addMoney": "تعبئة الحساب",
+    "wallet.success": "تمت تعبئة المحفظة!",
+    "wallet.successDesc": "رصيدك الجديد هو {{amount}} د.ج.",
 };

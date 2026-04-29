@@ -54,9 +54,7 @@ export default function CategorySidebar({ categories, activeCategory, onSelect }
                                     height: 40,
                                     borderRadius: 12,
                                     backgroundColor: isActive ? isDark ? theme.brand : theme.brand : 'rgba(255, 255, 255, 0.12)',
-                                    /**? 'theme.brand'
-                                     : theme.brandSoft, */
-                                    //: 'blue',
+
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     marginBottom: 6,
