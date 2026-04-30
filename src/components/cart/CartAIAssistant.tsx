@@ -1,8 +1,10 @@
+import { chatApi } from "@/src/api/chat";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
+import { useAuth } from "@/src/context/AuthContext";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dimensions,
@@ -16,7 +18,6 @@ import {
   View,
 } from "react-native";
 import Animated, {
-  FadeIn,
   FadeOut,
   SlideInRight,
   SlideInUp,
@@ -35,23 +36,77 @@ export default function CartAIAssistant() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
-  const [isOpen, setIsOpen] = useState(false);
 
-  // Animation values
+  const [isOpen, setIsOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<any[]>([]);
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
+
+  const scrollRef = useRef<ScrollView>(null);
+
   const fabScale = useSharedValue(1);
   const pulseScale = useSharedValue(1);
 
   useEffect(() => {
-    // Pulse animation for the FAB
     pulseScale.value = withRepeat(
       withSequence(
         withTiming(1.2, { duration: 1500 }),
-        withTiming(1, { duration: 1500 })
+        withTiming(1, { duration: 1500 }),
       ),
       -1,
-      true
+      true,
     );
   }, []);
+
+  useEffect(() => {
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }, [messages]);
+
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
+
+    const userMessage = {
+      id: Date.now().toString(),
+      role: "user",
+      content: input,
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await chatApi.send({
+        message: userMessage.content,
+        sessionId,
+      });
+
+      setSessionId(res.sessionId);
+
+      const aiMessage = {
+        id: `assistant-${Date.now()}`,
+        role: "assistant",
+        content: res.reply,
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
+    } catch (err: any) {
+      console.log("FULL ERROR:", err);
+      console.log("RESPONSE:", err?.response?.data);
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now().toString(),
+          role: "assistant",
+          content: "Error contacting AI",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const toggleAssistant = () => {
     setIsOpen(!isOpen);
@@ -67,13 +122,10 @@ export default function CartAIAssistant() {
     opacity: withTiming(isOpen ? 0 : 0.4),
   }));
 
-
-
   const panelWidth = isTablet ? 400 : SCREEN_WIDTH * 0.9;
 
   return (
     <View style={styles.container} pointerEvents="box-none">
-      {/* Assistant Panel Overlay */}
       {isOpen && (
         <Animated.View
           entering={isTablet ? SlideInRight : SlideInUp}
@@ -81,44 +133,112 @@ export default function CartAIAssistant() {
           style={[
             styles.panelContainer,
             isTablet ? styles.panelTablet : styles.panelMobile,
-            { width: panelWidth, backgroundColor: theme.glassDeep }
+            { width: panelWidth, backgroundColor: theme.glassDeep },
           ]}
         >
-          <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+          <BlurView
+            intensity={Platform.OS === "ios" ? 40 : 100}
+            tint={isDark ? "dark" : "light"}
+            style={StyleSheet.absoluteFill}
+          />
 
           <View style={styles.panelHeader}>
             <View style={styles.headerTitleRow}>
-              <View style={[styles.aiIconContainer, { backgroundColor: theme.brand }]}>
-                <Feather name={"sparkles" as any} size={18} color="white" />
+              <View
+                style={[
+                  styles.aiIconContainer,
+                  { backgroundColor: theme.brand },
+                ]}
+              >
+                <Feather name="zap" size={18} color="white" />
               </View>
               <View>
-                <Text style={[styles.headerTitle, { color: theme.ink }]}>{t("cart.aiTitle")}</Text>
-                <Text style={[styles.headerSubtitle, { color: theme.brand }]}>{t("cart.aiSubtitle")}</Text>
+                <Text style={[styles.headerTitle, { color: theme.ink }]}>
+                  {t("cart.aiTitle")}
+                </Text>
+                <Text style={[styles.headerSubtitle, { color: theme.brand }]}>
+                  {t("cart.aiSubtitle")}
+                </Text>
               </View>
             </View>
-            <TouchableOpacity onPress={toggleAssistant} style={styles.closeButton}>
+            <TouchableOpacity onPress={toggleAssistant}>
               <Feather name="x" size={24} color={theme.muted} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.chatArea} contentContainerStyle={styles.chatContent}>
-            <Animated.View entering={FadeIn.delay(200)} style={[styles.messageBubble, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}>
-              <Text style={[styles.messageText, { color: theme.ink }]}>
-                {t("cart.aiGreeting")}
-              </Text>
-              <Text style={[styles.messageTime, { color: theme.muted }]}>{t("cart.aiNow")}</Text>
-            </Animated.View>
+          <ScrollView ref={scrollRef} style={styles.chatArea}>
+            <View style={styles.chatContent}>
+              {messages.length === 0 && (
+                <View
+                  style={[
+                    styles.messageBubble,
+                    {
+                      alignSelf: "flex-start",
+                      backgroundColor: isDark
+                        ? "rgba(255,255,255,0.05)"
+                        : "rgba(0,0,0,0.05)",
+                    },
+                  ]}
+                >
+                  <Text style={{ color: theme.ink }}>
+                    {t("cart.aiGreeting")}
+                  </Text>
+                </View>
+              )}
 
+              {messages.map((msg) => (
+                <View
+                  key={msg.id}
+                  style={[
+                    styles.messageBubble,
+                    msg.role === "user"
+                      ? { alignSelf: "flex-end", backgroundColor: theme.brand }
+                      : {
+                          alignSelf: "flex-start",
+                          backgroundColor: isDark
+                            ? "rgba(255,255,255,0.05)"
+                            : "rgba(0,0,0,0.05)",
+                        },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: msg.role === "user" ? "white" : theme.ink,
+                    }}
+                  >
+                    {msg.content}
+                  </Text>
+                </View>
+              ))}
+
+              {loading && (
+                <Text style={{ color: theme.muted, marginTop: 10 }}>
+                  {t("common.loading")}...
+                </Text>
+              )}
+            </View>
           </ScrollView>
 
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={20}>
-            <View style={[styles.inputContainer, { borderTopColor: theme.border }]}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
+            <View
+              style={[styles.inputContainer, { borderTopColor: theme.border }]}
+            >
               <TextInput
+                value={input}
+                onChangeText={setInput}
                 placeholder={t("cart.aiPlaceholder")}
                 placeholderTextColor={theme.muted}
-                style={[styles.input, { color: theme.ink, backgroundColor: theme.surfaceElevated }]}
+                style={[
+                  styles.input,
+                  { color: theme.ink, backgroundColor: theme.surfaceElevated },
+                ]}
               />
-              <TouchableOpacity style={[styles.sendButton, { backgroundColor: theme.brand }]}>
+              <TouchableOpacity
+                onPress={handleSend}
+                style={[styles.sendButton, { backgroundColor: theme.brand }]}
+              >
                 <Feather name="send" size={18} color="white" />
               </TouchableOpacity>
             </View>
@@ -126,15 +246,32 @@ export default function CartAIAssistant() {
         </Animated.View>
       )}
 
-      {/* Floating Action Button */}
-      <View style={[styles.fabWrapper, isTablet ? styles.fabTablet : styles.fabMobile]}>
-        <Animated.View style={[styles.pulseCircle, { backgroundColor: theme.brand }, animatedPulseStyle]} />
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={toggleAssistant}
-        >
-          <Animated.View style={[styles.fab, { backgroundColor: theme.brand }, animatedFabStyle]}>
-            <Feather name={(isOpen ? "chevron-down" : "sparkles") as any} size={24} color="white" />
+      <View
+        style={[
+          styles.fabWrapper,
+          isTablet ? styles.fabTablet : styles.fabMobile,
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.pulseCircle,
+            { backgroundColor: theme.brand },
+            animatedPulseStyle,
+          ]}
+        />
+        <TouchableOpacity onPress={toggleAssistant}>
+          <Animated.View
+            style={[
+              styles.fab,
+              { backgroundColor: theme.brand },
+              animatedFabStyle,
+            ]}
+          >
+            <Feather
+              name={isOpen ? "chevron-down" : "zap"}
+              size={24}
+              color="white"
+            />
           </Animated.View>
         </TouchableOpacity>
       </View>
@@ -149,8 +286,8 @@ const styles = StyleSheet.create({
   },
   fabWrapper: {
     position: "absolute",
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   fabMobile: {
     bottom: 100,
@@ -166,10 +303,6 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
     elevation: 8,
   },
   pulseCircle: {
@@ -183,16 +316,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 10,
   },
   panelMobile: {
     bottom: 170,
-    alignSelf: 'center',
+    alignSelf: "center",
     height: SCREEN_HEIGHT * 0.5,
   },
   panelTablet: {
@@ -201,35 +328,31 @@ const styles = StyleSheet.create({
     height: SCREEN_HEIGHT * 0.6,
   },
   panelHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
   },
   headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
   },
   aiIconContainer: {
     width: 36,
     height: 36,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   headerSubtitle: {
     fontSize: 11,
-    fontWeight: '600',
-  },
-  closeButton: {
-    padding: 4,
+    fontWeight: "600",
   },
   chatArea: {
     flex: 1,
@@ -238,65 +361,29 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   messageBubble: {
-    padding: 16,
-    borderRadius: 18,
-    borderTopLeftRadius: 4,
-    marginBottom: 24,
-  },
-  messageText: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '500',
-  },
-  messageTime: {
-    fontSize: 10,
-    marginTop: 8,
-    textAlign: 'right',
-  },
-  suggestionsTitleRow: {
-    marginBottom: 12,
-    paddingHorizontal: 4,
-  },
-  suggestionsTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  suggestionsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  suggestionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  suggestionText: {
-    fontSize: 12,
-    fontWeight: '600',
+    padding: 12,
+    borderRadius: 14,
+    marginBottom: 10,
+    maxWidth: "80%",
   },
   inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: 16,
     gap: 12,
+    borderTopWidth: 1,
   },
   input: {
     flex: 1,
     height: 48,
     borderRadius: 24,
     paddingHorizontal: 20,
-    fontSize: 14,
   },
   sendButton: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  }
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

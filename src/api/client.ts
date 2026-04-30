@@ -1,7 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://hanouty-api-docs-ahsv.onrender.com';
 const TOKEN_KEY = 'caddie_token';
 
 console.debug('[API] Base URL:', API_URL);
