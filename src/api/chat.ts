@@ -15,22 +15,55 @@ export interface ChatSession {
   updatedAt: string;
 }
 
+export interface SendChatResponse {
+  reply: string;
+  sessionId: string;
+}
+
 export const chatApi = {
-  // Send a message and get AI response
-  send: (body: { message: string; sessionId?: string }) =>
-    api.post<ChatMessage>("/chat", body),
+  send: async (
+    body: { message: string; sessionId?: string },
+    token?: string,
+  ): Promise<SendChatResponse> => {
+    const data = await api.post<SendChatResponse>("/chat", body, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
 
-  // List all chat sessions for the current user
-  listSessions: () => api.get<ChatSession[]>("/chat/sessions"),
+    return data as unknown as SendChatResponse;
+  },
 
-  // Get full chat history (most recent messages across sessions)
-  history: () => api.get<ChatMessage[]>("/chat/history"),
+  listSessions: async (token?: string): Promise<ChatSession[]> => {
+    const data = await api.get<ChatSession[]>("/chat/sessions", {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
 
-  // Get all messages for a specific session
-  getSessionMessages: (sessionId: string) =>
-    api.get<ChatMessage[]>(`/chat/sessions/${sessionId}/messages`),
+    return data as unknown as ChatSession[];
+  },
 
-  // Delete a chat session
-  deleteSession: (sessionId: string) =>
-    api.delete(`/chat/sessions/${sessionId}`),
+  history: async (token?: string): Promise<ChatMessage[]> => {
+    const data = await api.get<ChatMessage[]>("/chat/history", {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+
+    return data as unknown as ChatMessage[];
+  },
+
+  getSessionMessages: async (
+    sessionId: string,
+    token?: string,
+  ): Promise<ChatMessage[]> => {
+    const data = await api.get<ChatMessage[]>(
+      `/chat/sessions/${sessionId}/messages`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      },
+    );
+
+    return data as unknown as ChatMessage[];
+  },
+
+  deleteSession: (sessionId: string, token?: string) =>
+    api.delete(`/chat/sessions/${sessionId}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }),
 };

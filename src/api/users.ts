@@ -11,6 +11,8 @@ export const usersApi = {
     prenom?: string;
     email?: string;
     numTelephone?: string;
+    allergies?: string[];
+    preferencesAlimentaires?: string[];
   }) => api.patch<UserDTO>("/users/me", data),
 
   updateAllergies: (allergies: string[]) =>
