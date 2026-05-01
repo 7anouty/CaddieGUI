@@ -4,7 +4,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Text, TouchableOpacity, View } from "react-native";
+import { Image, Text, TouchableOpacity, View } from "react-native";
 
 interface CartHeaderProps {
   itemCount: number;
@@ -27,8 +27,13 @@ export default function CartHeader({
 
   const toggleLanguage = () => {
     const langs = ["fr", "en", "ar"];
-    const currentLangToken = (i18n.language || "fr").substring(0, 2).toLowerCase();
-    const currentIdx = langs.indexOf(currentLangToken) >= 0 ? langs.indexOf(currentLangToken) : 0;
+    const currentLangToken = (i18n.language || "fr")
+      .substring(0, 2)
+      .toLowerCase();
+    const currentIdx =
+      langs.indexOf(currentLangToken) >= 0
+        ? langs.indexOf(currentLangToken)
+        : 0;
     const nextLang = langs[(currentIdx + 1) % langs.length];
     i18n.changeLanguage(nextLang);
   };
@@ -57,37 +62,20 @@ export default function CartHeader({
           gap: 10,
           minWidth: 160,
         }}
-      >
-        <View
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 10,
-            backgroundColor: isDark ? "#059669" : "white",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Feather
-            name="shopping-cart"
-            size={18}
-            color={isDark ? "white" : theme.brand}
-          />
-        </View>
-        <View>
-          <Text
-            style={{
-              color: "white",
-              fontSize: 16,
-              fontWeight: "900",
-              letterSpacing: 2.5,
-            }}
-          >
-            7ANOUTY
-          </Text>
-        </View>
-      </View>
+      ></View>
 
+<Image
+  source={require("@/assets/images/7anouty-dev-logo.png")}
+  style={{
+    position: "absolute",
+    top: -10,
+    left: 2,
+    width: 145,
+    height: 80,
+    resizeMode: "contain",
+    zIndex: 100,
+  }}
+/>
       <TouchableOpacity
         onPress={onSearchPress}
         activeOpacity={0.7}
@@ -190,7 +178,7 @@ export default function CartHeader({
                 fontWeight: "600",
               }}
             >
-              SOLDE WALLET
+              {t("wallet.balanceLabel")}
             </Text>
             <Text style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
               {walletBalance.toLocaleString("fr-FR")} DA

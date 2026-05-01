@@ -111,7 +111,7 @@ export default function WeightScaleModal({ product, idCaddie, onConfirm, onClose
                     stopPolling();
                     stopAnimation();
                     setIsMeasuring(false);
-                    setError(t('cart.scale_timeout', 'Impossible de lire le poids. Veuillez réessayer.'));
+                    setError(t('cart.scale_timeout'));
                     return;
                 }
 
@@ -192,7 +192,7 @@ export default function WeightScaleModal({ product, idCaddie, onConfirm, onClose
                         </View>
                         <View style={{ flex: 1 }}>
                             <Text style={{ fontSize: 18, fontWeight: '800', marginBottom: 2, color: theme.ink }}>
-                                {t('cart.measuring_weight', 'Mesure du poids')}
+                                {t('cart.measuring_weight')}
                             </Text>
                             <Text style={{ fontSize: 14, fontWeight: '500', color: theme.muted }}>{product.name}</Text>
                         </View>
@@ -215,12 +215,12 @@ export default function WeightScaleModal({ product, idCaddie, onConfirm, onClose
                         {/* Price info card */}
                         <View style={{ width: '100%', borderRadius: 20, padding: 16, marginBottom: 24, backgroundColor: isDark ? theme.brandSoft : theme.screen }}>
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted }}>{t('cart.price_per_kg', 'Prix / kg')}</Text>
+                                <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted }}>{t('cart.price_per_kg')}</Text>
                                 <Text style={{ fontSize: 14, fontWeight: '700', color: theme.ink }}>{product.price} DA</Text>
                             </View>
                             <View style={{ height: 1, marginVertical: 12, opacity: 0.5, backgroundColor: theme.border }} />
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <Text style={{ fontSize: 15, fontWeight: '700', color: theme.ink }}>{t('cart.total_price', 'Prix Total')}</Text>
+                                <Text style={{ fontSize: 15, fontWeight: '700', color: theme.ink }}>{t('cart.total_price')}</Text>
                                 <Text style={{ fontSize: 20, fontWeight: '900', color: theme.brand }}>{totalPrice} DA</Text>
                             </View>
                         </View>
@@ -236,8 +236,8 @@ export default function WeightScaleModal({ product, idCaddie, onConfirm, onClose
                                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.brand }} />
                                 <Text style={{ fontSize: 14, fontWeight: '600', color: theme.muted }}>
                                     {idCaddie
-                                        ? t('cart.waiting_scale', 'En attente de la balance...')
-                                        : t('cart.place_on_scale', 'Patientez, pesée en cours...')}
+                                        ? t('cart.waiting_scale')
+                                        : t('cart.place_on_scale')}
                                 </Text>
                             </View>
                         ) : (
@@ -245,7 +245,7 @@ export default function WeightScaleModal({ product, idCaddie, onConfirm, onClose
                                 onPress={() => onConfirm(weight)}
                                 style={{ width: '100%', height: 56, borderRadius: 18, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, backgroundColor: theme.brand }}
                             >
-                                <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800' }}>{t('cart.confirm_and_add', 'Confirmer et ajouter')}</Text>
+                                <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800' }}>{t('cart.confirm_and_add')}</Text>
                                 <Feather name="arrow-right" size={18} color="#FFF" />
                             </TouchableOpacity>
                         )}

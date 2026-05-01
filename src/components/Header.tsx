@@ -7,7 +7,17 @@ import { Platform, Text, TouchableOpacity, View } from "react-native";
 import DarkModeSwitch from "./DarkModeSwitch";
 import LanguageSwitcher from "./LanguageSwitcher";
 
-const Header = ({ title, showBack }: { title: string; showBack?: boolean }) => {
+const Header = ({
+  title,
+  showBack,
+  hideDarkMode,
+  hideLanguage,
+}: {
+  title: string;
+  showBack?: boolean;
+  hideDarkMode?: boolean;
+  hideLanguage?: boolean;
+}) => {
   const { theme, isDark } = useTheme();
   const { walletBalance, isAuthenticated } = useAuth();
   const router = useRouter();
@@ -47,7 +57,9 @@ const Header = ({ title, showBack }: { title: string; showBack?: boolean }) => {
         <View style={{ width: 10 }} />
       )}
 
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View
+        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10 }}
+      >
         <Text
           style={{
             color: isDark ? theme.ink : "white",
@@ -66,17 +78,16 @@ const Header = ({ title, showBack }: { title: string; showBack?: boolean }) => {
             activeOpacity={0.8}
             onPress={() => router.push("/(tabs)/profil?tab=wallet" as any)}
             style={{
-              backgroundColor: 'rgba(255,255,255,0.15)',
+              backgroundColor: "rgba(255,255,255,0.15)",
               paddingHorizontal: 10,
               paddingVertical: 4,
               borderRadius: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
             }}
           >
-
-            <Text style={{ color: 'white', fontSize: 13, fontWeight: '800' }}>
+            <Text style={{ color: "white", fontSize: 13, fontWeight: "800" }}>
               {walletBalance.toLocaleString("fr-FR")} DA
             </Text>
           </TouchableOpacity>
@@ -84,8 +95,8 @@ const Header = ({ title, showBack }: { title: string; showBack?: boolean }) => {
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <LanguageSwitcher />
-        <DarkModeSwitch position="relative" />
+        {!hideLanguage && <LanguageSwitcher />}
+        {!hideDarkMode && <DarkModeSwitch position="relative" />}
       </View>
     </View>
   );

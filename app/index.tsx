@@ -195,10 +195,7 @@ export default function IndexScreen() {
         if (parsed.ts) {
           const age = Date.now() - parsed.ts;
           if (age > QR_MAX_AGE_MS) {
-            Alert.alert(
-              t("landing.expiredQR"),
-              t("landing.expiredQRDesc"),
-            );
+            Alert.alert(t("landing.expiredQR"), t("landing.expiredQRDesc"));
             setTimeout(resetScanner, 2000);
             return;
           }
@@ -253,7 +250,8 @@ export default function IndexScreen() {
         setConnectedUser({ name: userName, id: userId });
 
         setTimeout(() => {
-          const route = (targetUser as any).role === "employe" ? "/(cashier)" : "/(cart)";
+          const route =
+            (targetUser as any).role === "employe" ? "/(cashier)" : "/(cart)";
           router.replace(route as any);
         }, 2000);
       } else {
@@ -316,27 +314,33 @@ export default function IndexScreen() {
   const renderContent = () => (
     <View style={{ width: "100%", maxWidth: isTablet ? 480 : 420 }}>
       <Animated.View
-        style={{ transform: [{ translateY: titleAnim }], opacity: fadeAnim }}
+        style={{ transform: [{ translateY: titleAnim }], opacity: fadeAnim, left: 40 }}
       >
-        <Text
+        <Animated.Image
+          source={
+            isDark
+              ? require("@/assets/images/7anouty-dev-logo.png")
+              : require("@/assets/images/7anouty-dev-logo-light.png")
+          }
           style={{
-            color: theme.ink,
-            fontSize: isTablet ? 84 : 54,
-            fontWeight: "900",
-            textAlign: isTablet ? "left" : "center",
-            marginBottom: 12,
-            letterSpacing: -1,
+            width: isTablet ? 450 : 160,
+            height: isTablet ? 400 : 160,
+            resizeMode: "contain",
+            marginBottom: -145,
+            marginTop:-140,
+            left: -100,
+            opacity: 1,
+            transform: [{ translateY: 0 }],
           }}
-        >
-          7anouty<Text style={{ color: theme.brand }}>.</Text>
-        </Text>
+        />
       </Animated.View>
 
       <Animated.View
         style={{
           transform: [{ translateY: subtitleAnim }],
           opacity: fadeAnim,
-          marginBottom: isTablet ? 48 : 36,
+          marginBottom: isTablet ? 30 : 36,
+          left : 10
         }}
       >
         <Text
@@ -353,7 +357,7 @@ export default function IndexScreen() {
       </Animated.View>
 
       <Animated.View
-        style={{ transform: [{ translateY: formAnim }], opacity: fadeAnim }}
+        style={{ transform: [{ translateY: formAnim }], opacity: fadeAnim, left:-40 }}
       >
         <BlurView
           intensity={Platform.OS === "ios" ? 80 : 100}

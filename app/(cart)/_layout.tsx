@@ -71,15 +71,17 @@ export default function CartLayout() {
         <PreferencesPopup />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
-          <Stack.Screen name="profile" options={{ presentation: "modal" }} />
+          <Stack.Screen name="profile" options={{ presentation: "transparentModal" }} />
           <Stack.Screen
             name="edit-profile"
-            options={{ presentation: "modal" }}
+            options={{ presentation: "transparentModal" }}
           />
-          <Stack.Screen name="coupons" options={{ presentation: "modal" }} />
+          <Stack.Screen name="coupons" options={{ presentation: "transparentModal" }} />
           <Stack.Screen
             name="product/[id]"
-            options={{ presentation: "modal" }}
+            options={{
+              presentation: "transparentModal"
+            }}
           />
           <Stack.Screen
             name="scanner"

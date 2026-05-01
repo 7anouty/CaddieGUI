@@ -357,11 +357,24 @@ export default function CartCouponsScreen() {
     ];
 
   return (
+    <View style={{
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  }}>
+    <View style={{
+      width: "80%",     
+      height: "95%",
+      borderRadius: 24,
+      overflow: "hidden",
+      backgroundColor: theme.screen,
+    }}>
     <SafeAreaView
       style={{ flex: 1, backgroundColor: theme.screen }}
       edges={["top", "bottom", "left", "right"]}
     >
-      <Header title="COUPONS & RECOMPENSES" showBack />
+      <Header title="COUPONS & RECOMPENSES" showBack hideDarkMode hideLanguage />
 
       {isLoading && rewards.length === 0 && coupons.length === 0 ? (
         <View
@@ -569,6 +582,6 @@ export default function CartCouponsScreen() {
           </View>
         </View>
       )}
-    </SafeAreaView>
+    </SafeAreaView></View></View>
   );
 }
