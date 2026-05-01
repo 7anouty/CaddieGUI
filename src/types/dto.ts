@@ -37,18 +37,6 @@ export interface FideliteRewardDTO {
   isActive: boolean;
 }
 
-export interface CouponDTO {
-  idCoupon: string;
-  code: string;
-  status: "ACTIVE" | "USED" | "EXPIRED";
-  issuedAt: string;
-  expiresAt: string | null;
-  usedAt: string | null;
-  reward: {
-    titre: string;
-    discountPercent: number;
-  };
-}
 
 export interface PointsTransactionDTO {
   id: string;

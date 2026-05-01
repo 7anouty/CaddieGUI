@@ -58,7 +58,6 @@ function makeDemoClient(): Client {
     updatedAt: now(),
     listeAchats: [],
     favoris: [],
-    Coupons: [],
     purchaseHistory: [],
     preferences: [],
     allergies: [],

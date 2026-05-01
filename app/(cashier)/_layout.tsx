@@ -29,7 +29,6 @@ export default function CashierLayout() {
     <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="scan-client" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="scan-coupon" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="receipt" options={{ animation: 'fade' }} />
     </Stack>
   );

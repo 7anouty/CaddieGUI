@@ -56,21 +56,10 @@ export default {
   "loyalty.title": "FIDÉLITÉ",
   "loyalty.points": "points",
   "loyalty.rewards": "Mes Récompenses",
-  "loyalty.rewardsDesc": "Gérez vos bons de réduction et offres spéciales",
-  "loyalty.viewCoupons": "VOIR MES COUPONS",
-  "loyalty.onTheWay": "En route vers le cadeau !",
-  "loyalty.rewardReady": "Récompense prête !",
-  "loyalty.keepGoing":
-    "Continuez de cumuler des points, encore {{count}} points pour votre prochain cadeau.",
-  "loyalty.congrats":
-    "Félicitations ! Vous avez cumulé assez de points pour débloquer votre cadeau.",
 
   // Cart
   "cart.empty": "Votre panier est vide",
   "cart.addProducts": "Scannez des produits pour commencer",
-  "cart.total": "Total",
-  "cart.checkout": "PAYER",
-  "cart.allProducts": "Tous les produits",
 
   // History
   "history.title": "Historique",
@@ -103,14 +92,6 @@ export default {
   "scanner.safeProduct": "Produit sûr",
 
   // Checkout
-  "checkout.title": "Paiement",
-  "checkout.review": "Récapitulatif",
-  "checkout.paymentMethod": "Mode de paiement",
-  "checkout.creditCard": "Carte de crédit",
-  "checkout.loyaltyCard": "Carte fidélité",
-  "checkout.confirm": "Confirmer le paiement",
-  "checkout.success": "Paiement réussi !",
-  "checkout.receipt": "Voir le reçu",
 
   // Time
   "time.justNow": "A l'instant",
@@ -121,7 +102,6 @@ export default {
   // Common
   "common.loading": "Chargement...",
   "common.error": "Erreur",
-  "common.retry": "Réessayer",
   "common.cancel": "Annuler",
   "common.confirm": "Confirmer",
   "common.save": "Enregistrer",
@@ -209,29 +189,22 @@ export default {
   "cashier.directCaisse": "Caisse Direct",
   "cashier.purchasedArticlesCount": "Articles achetés ({{count}})",
   "cashier.receiptSubtotal": "Sous-total",
-  "cashier.receiptDiscount": "Réduction",
   "cashier.receiptTip": "Pourboire",
   "cashier.totalPaid": "TOTAL PAYÉ",
   "cashier.loyaltyPointsEarned": "+{{points}} points fidélité",
   "cashier.pointsCredited": "Crédités sur le compte client",
   "cashier.newSale": "NOUVELLE VENTE",
-  "cashier.couponInvalid": "Code invalide ou déjà utilisé.",
-  "cashier.applyCoupon": "APPLIQUER UN COUPON",
-  "cashier.promoCode": "Code promotionnel",
-  "cashier.promoCodeDesc": "Saisissez un code pour bénéficier d'une réduction",
-  "cashier.couponCodeLabel": "Code du coupon",
-  "cashier.valid": "VALIDE ✓",
-  "cashier.expiresOn": "Expire le",
-  "cashier.applyNow": "APPLIQUER MAINTENANT",
-  "cashier.availableCoupons": "Coupons disponibles ({{count}})",
-  "cashier.noCouponsClient": "Aucun coupon disponible pour ce client",
+  "cashier.validationTitle": "Validation de la vente",
+  "cashier.paymentValidated": "Paiement Validé",
+  "cashier.purchaseValidated": "Achat Validé",
+  "cashier.confirmAndFinish": "CONFIRMER ET TERMINER",
+  "cashier.validationDesc": "Veuillez confirmer que le paiement a été reçu et que les articles ont été vérifiés.",
   "common.backToHome": "Retour à l'accueil",
 
   // New Cart
   "cart.myCart": "Mon Panier",
   "cart.emptyTitle": "Votre panier est vide",
   "cart.emptyDesc": "Ajoutez des produits pour commencer",
-  "cart.addPromoCode": "Ajouter un code promo",
   "cart.savingsMessage": "Vous économisez {{savings}} DA sur cette course ! 🎉",
   "cart.savings": "Économies",
   "cart.me": "Moi",
@@ -270,7 +243,6 @@ export default {
   // New Profile
   "profile.pointsHistory": "Historique des points",
   "profile.nextRewardIn": "Encore {{count}} points pour votre prochain cadeau",
-  "profile.rewardReadyLong": "Félicitations ! Votre bon est prêt. 🎉",
   "profile.simulatePoints": "SIMULER +100 POINTS",
   "profile.deletePaymentTitle": "Supprimer",
   "profile.deletePaymentDesc":

@@ -73,10 +73,6 @@ export default function RootLayout() {
             name="edit-profile"
             options={{ headerShown: false, presentation: "modal" }}
           />
-          <Stack.Screen
-            name="coupons"
-            options={{ headerShown: false, presentation: "modal" }}
-          />
         </Stack>
       </AppProviders>
     </AuthProvider>

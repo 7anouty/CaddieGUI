@@ -52,12 +52,6 @@ const HISTORIQUE_POINTS: EntreePoints[] = [
         pts: +189,
     },
     {
-        icone: "gift",
-        libelle: "Bon de réduction utilisé",
-        date: "02 Fév 2025",
-        pts: -500,
-    },
-    {
         icone: "shopping-cart",
         libelle: "Courses du 22 Jan",
         date: "22 Jan 2025",
@@ -633,41 +627,9 @@ export default function ProfilScreen() {
                                     >
                                         {manquants > 0
                                             ? `Encore ${manquants.toLocaleString("fr-FR")} points pour votre prochain cadeau`
-                                            : "Félicitations ! Votre bon est prêt. 🎉"}
+                                            : "Félicitations ! Vous avez atteint le niveau maximum. 🎉"}
                                     </Text>
 
-                                    <TouchableOpacity
-                                        onPress={() => router.push("/coupons" as any)}
-                                        style={{
-                                            flexDirection: "row",
-                                            alignItems: "center",
-                                            justifyContent: "center",
-                                            gap: 8,
-                                            paddingVertical: 14,
-                                            marginTop: 20,
-                                            backgroundColor:
-                                                displayPoints >= 2000 ? theme.brandSoft : theme.bg,
-                                            borderRadius: 20,
-                                            paddingHorizontal: 20,
-                                            width: "100%",
-                                            borderWidth: 1,
-                                            borderColor: theme.border,
-                                        }}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Feather name="tag" size={16} color={theme.brand} />
-                                        <Text
-                                            style={{
-                                                color: theme.brand,
-                                                fontWeight: "800",
-                                                fontSize: 15,
-                                            }}
-                                        >
-                                            {displayPoints >= 2000
-                                                ? t("loyalty.rewardReady")
-                                                : t("loyalty.viewCoupons")}
-                                        </Text>
-                                    </TouchableOpacity>
 
                                     {progressRatio < 1 && (
                                         <TouchableOpacity
