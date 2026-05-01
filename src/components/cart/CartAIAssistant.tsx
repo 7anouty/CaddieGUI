@@ -294,8 +294,8 @@ const styles = StyleSheet.create({
     right: 20,
   },
   fabTablet: {
-    bottom: 40,
-    right: 40,
+    bottom: 180,
+    right: 18,
   },
   fab: {
     width: 60,
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     height: SCREEN_HEIGHT * 0.5,
   },
   panelTablet: {
-    bottom: 110,
+    bottom: 240,
     right: 40,
     height: SCREEN_HEIGHT * 0.6,
   },

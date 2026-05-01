@@ -140,7 +140,7 @@ export default function CartProfileScreen() {
       style={{ flex: 1, backgroundColor: screenBg }}
       edges={["top", "bottom", "left", "right"]}
     >
-      <Header title={t("profile.title")} showBack />
+      <Header title={t("profile.title")} showBack hideDarkMode />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -451,7 +451,7 @@ export default function CartProfileScreen() {
                   }}
                   style={{
                     flex: 1,
-                    minWidth: "45%",
+                    minWidth: "20%",
                     backgroundColor: theme.bg,
                     paddingVertical: 14,
                     borderRadius: 16,

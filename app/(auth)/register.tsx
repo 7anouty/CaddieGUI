@@ -190,7 +190,7 @@ export default function Register() {
   const cardOpacity = useRef(new Animated.Value(0)).current;
   const logoAnim = useRef(new Animated.Value(-20)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
-
+  const fadeAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.parallel([
       Animated.sequence([
@@ -277,22 +277,28 @@ export default function Register() {
       <View
         style={{
           alignItems: isTablet ? "flex-start" : "center",
-          marginBottom: isTablet ? 0 : 40,
+          marginBottom: isTablet ? 150 : 40,
         }}
       >
         <View
-          style={{ position: "relative", marginBottom: isTablet ? 24 : 16 }}
+          style={{ position: "relative", marginBottom: isTablet ? 4 : 16 }}
         >
-          <Text
+          <Animated.Image
+            source={
+              isDark
+                ? require("@/assets/images/7anouty-dev-logo.png")
+                : require("@/assets/images/7anouty-dev-logo-light.png")
+            }
             style={{
-              color: theme.ink,
-              fontSize: isTablet ? 64 : 42,
-              fontWeight: "900",
-              letterSpacing: -1,
+              width: isTablet ? 560 : 160,
+              height: isTablet ? 400 : 160,
+              resizeMode: "contain",
+              marginBottom: -120,
+              left: -60,
+              opacity: 1,
+              transform: [{ translateY: 0 }], 
             }}
-          >
-            7anouty<Text style={{ color: theme.brand }}>.</Text>
-          </Text>
+          />
         </View>
         <Text
           style={{

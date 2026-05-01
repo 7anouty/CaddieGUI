@@ -43,7 +43,7 @@ export type UserContextType = {
   ) => Promise<{ error?: string }>;
   updateShoppingLists: (lists: ListeAchat[]) => Promise<void>;
   toggleFavorite: (product: {
-    id: number;
+    id: string;
     [key: string]: unknown;
   }) => Promise<void>;
   addPurchaseRecord: (record: Recu) => Promise<void>;
@@ -286,14 +286,17 @@ export function UserProvider({
   // ── Favorites ─────────────────────────────────────────────────────────────
 
   const toggleFavorite = useCallback(
-    async (fav: { id: number;[key: string]: unknown }): Promise<void> => {
+    async (fav: { id: string; [key: string]: unknown }): Promise<void> => {
       if (!client) return;
       const current = client.favoris ?? [];
+      const favoriteId = String(fav.id);
       const exists = current.find(
-        (f) => (f as { idProduit?: number }).idProduit === fav.id,
+        (f) => String((f as { idProduit?: string | number }).idProduit) === favoriteId,
       );
       const updatedFavs = exists
-        ? current.filter((f) => (f as { idProduit?: number }).idProduit !== fav.id)
+        ? current.filter(
+            (f) => String((f as { idProduit?: string | number }).idProduit) !== favoriteId,
+          )
         : [...current, fav as unknown as Produit];
       await majClient({
         ...client,

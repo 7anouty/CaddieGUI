@@ -3,6 +3,7 @@ import { Category } from '@/src/data/products';
 import { C } from '@/src/theme';
 import { Feather } from '@expo/vector-icons';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 interface CategorySidebarProps {
@@ -12,7 +13,7 @@ interface CategorySidebarProps {
 }
 export default function CategorySidebar({ categories, activeCategory, onSelect }: CategorySidebarProps) {
     const { theme, isDark } = useTheme();
-
+    const { t } = useTranslation();
     return (
         <View
             style={{
@@ -76,7 +77,7 @@ export default function CategorySidebar({ categories, activeCategory, onSelect }
                                 }}
                                 numberOfLines={2}
                             >
-                                {cat.label}
+                                {t(`categories.${cat.id}`)}
                             </Text>
                         </TouchableOpacity>
                     );

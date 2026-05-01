@@ -18,14 +18,15 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  Dimensions,
   FlatList,
+  Image,
   ScrollView,
   Text,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
 // ── Frequently bought together card ──────────────────────────────────────────
 
 function RelatedProductCard({
@@ -39,6 +40,7 @@ function RelatedProductCard({
   onAddToCart: () => void;
   theme: any;
 }) {
+  
   return (
     <TouchableOpacity
       activeOpacity={0.9}
@@ -62,7 +64,9 @@ function RelatedProductCard({
         }}
       >
         <Feather
-          name={typeof product.icon === "string" ? (product.icon as any) : "package"}
+          name={
+            typeof product.icon === "string" ? (product.icon as any) : "package"
+          }
           size={32}
           color={theme.brand}
         />
@@ -128,7 +132,7 @@ function FrequentlyBoughtTogether({
 
   const titleSize = compact ? 16 : 20;
   const marginTop = compact ? 24 : 32;
-
+  const { t } = useTranslation();
   return (
     <View style={{ marginTop }}>
       <View
@@ -147,7 +151,7 @@ function FrequentlyBoughtTogether({
             fontWeight: "900",
           }}
         >
-          Souvent achete ensemble
+          {t('product.frequently_bought')}
         </Text>
       </View>
 
@@ -166,7 +170,7 @@ function FrequentlyBoughtTogether({
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
               onAddToCart={() => {
                 addToCart(item);
-                showToast("Ajoute au panier", item.name);
+                showToast(t('product.added_to_cart'), item.name);
               }}
             />
           )}
@@ -177,6 +181,7 @@ function FrequentlyBoughtTogether({
 }
 
 import { MOCK_PRODUCTS } from "@/src/data/mockProducts";
+import { useTranslation } from "react-i18next";
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -187,7 +192,7 @@ export default function ProductDetailScreen() {
   const { isTablet } = useDeviceType();
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoadingProduct, setIsLoadingProduct] = useState(true);
-
+  const { t } = useTranslation();
   // Frequently bought together
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
@@ -209,7 +214,7 @@ export default function ProductDetailScreen() {
       .then((data) => {
         setProduct(mapBackendProduct(data as Record<string, any>));
       })
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => setIsLoadingProduct(false));
   }, [id]);
 
@@ -250,13 +255,16 @@ export default function ProductDetailScreen() {
         if (!cancelled) setRelatedLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const isFavorite = client?.favoris?.some((f) => f.idProduit === product?.id);
   const quantity = product ? getQuantity(product.id) : 0;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+  const screenWidth = Dimensions.get("window").width;
 
   useEffect(() => {
     Animated.parallel([
@@ -279,7 +287,10 @@ export default function ProductDetailScreen() {
   // Show skeleton while loading
   if (isLoadingProduct || !product) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
+      <SafeAreaView
+        style={{ flex: 1, backgroundColor: theme.screen }}
+        edges={["top"]}
+      >
         <SkeletonProductDetail />
       </SafeAreaView>
     );
@@ -390,19 +401,21 @@ export default function ProductDetailScreen() {
   const renderTabletLayout = () => {
     const lightShadow = !isDark
       ? {
-        shadowColor: "#000",
-        shadowOpacity: 0.05,
-        shadowRadius: 15,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 4,
-      }
+          shadowColor: "#000",
+          shadowOpacity: 0.05,
+          shadowRadius: 15,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 4,
+        }
       : {};
 
     return (
-      <View style={{ flex: 1, flexDirection: "row" }}>
+      <View style={{ flex: 1, flexDirection: "row", width: "100%" }}>
         <View
           style={{
-            width: 440,
+            width: screenWidth * 0.3,
+            minWidth: 320,
+            maxWidth: 500,
             backgroundColor: theme.screen,
             borderRightWidth: 1,
             borderRightColor: theme.border,
@@ -456,7 +469,6 @@ export default function ProductDetailScreen() {
                     alignItems: "center",
                   }}
                 >
-                  <DarkModeSwitch position="relative" />
                   <TouchableOpacity
                     onPress={() => toggleFavorite(product)}
                     style={{
@@ -497,8 +509,8 @@ export default function ProductDetailScreen() {
               >
                 <View
                   style={{
-                    width: 280,
-                    height: 280,
+                    width: isTablet ? 220 : 280,
+                    height: isTablet ? 220 : 280,
                     borderRadius: 140,
                     backgroundColor: isDark
                       ? "rgba(16,185,129,0.1)"
@@ -513,11 +525,22 @@ export default function ProductDetailScreen() {
                     ...lightShadow,
                   }}
                 >
-                  <Feather
-                    name={product.icon as any}
-                    size={140}
-                    color={theme.brand}
-                  />
+                  {product.image ? (
+                    <Image
+                      source={{ uri: product.image }}
+                      style={{
+                        width: 200,
+                        height: 200,
+                        resizeMode: "contain",
+                      }}
+                    />
+                  ) : (
+                    <Feather
+                      name={product.icon as any}
+                      size={140}
+                      color={theme.brand}
+                    />
+                  )}
                 </View>
 
                 <View style={{ width: "100%", gap: 12 }}>
@@ -553,7 +576,7 @@ export default function ProductDetailScreen() {
                 <TouchableOpacity
                   onPress={() => {
                     addToCart(product);
-                    showToast("Ajoute au panier", product.name);
+                    showToast(t('product.added_to_cart'), product.name);
                   }}
                   style={{
                     backgroundColor: theme.brand,
@@ -574,7 +597,7 @@ export default function ProductDetailScreen() {
                   <Text
                     style={{ color: "#FFF", fontSize: 20, fontWeight: "900" }}
                   >
-                    Ajouter au Panier
+                    {t('product.add_to_cart')}
                   </Text>
                 </TouchableOpacity>
               ) : (
@@ -620,7 +643,7 @@ export default function ProductDetailScreen() {
                         fontWeight: "700",
                       }}
                     >
-                      DANS LE PANIER
+                      {t('product.in_cart')}
                     </Text>
                   </View>
                   <TouchableOpacity
@@ -642,9 +665,13 @@ export default function ProductDetailScreen() {
           </SafeAreaView>
         </View>
         <ScrollView
-          style={{ flex: 1, backgroundColor: theme.screen }}
+          style={{ flex: 0.8, backgroundColor: theme.screen }}
+          contentContainerStyle={{
+            maxWidth: screenWidth * 0.95,
+            alignSelf: "center",
+            width: "100%",
+          }}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ padding: 60 }}
         >
           <Animated.View
             style={{
@@ -675,7 +702,8 @@ export default function ProductDetailScreen() {
               <Text
                 style={{
                   color: theme.ink,
-                  fontSize: 56,
+                  fontSize: isTablet ? 36 : 56,
+                  lineHeight: isTablet ? 42 : 56,
                   fontWeight: "900",
                   flex: 1,
                 }}
@@ -686,7 +714,7 @@ export default function ProductDetailScreen() {
                 <Text
                   style={{
                     color: theme.brand,
-                    fontSize: 44,
+                    fontSize: isTablet ? 28 : 44,
                     fontWeight: "900",
                   }}
                 >
@@ -776,7 +804,7 @@ export default function ProductDetailScreen() {
                     marginBottom: 32,
                   }}
                 >
-                  Analyse Nutritionnelle
+                  {t('product.nutrition_title')}
                 </Text>
                 <View
                   style={{
@@ -825,24 +853,33 @@ export default function ProductDetailScreen() {
                   </View>
 
                   <NutrientRow
-                    label="PROTEINES"
+                    label={t('product.proteins')}
                     value={product.nutrition.protein}
                     unit="g"
-                    percentage={Math.min((product.nutrition.protein / 50) * 100, 100)}
+                    percentage={Math.min(
+                      (product.nutrition.protein / 50) * 100,
+                      100,
+                    )}
                     color="#10B981"
                   />
                   <NutrientRow
                     label="GLUCIDES"
                     value={product.nutrition.carbs}
                     unit="g"
-                    percentage={Math.min((product.nutrition.carbs / 275) * 100, 100)}
+                    percentage={Math.min(
+                      (product.nutrition.carbs / 275) * 100,
+                      100,
+                    )}
                     color="#F59E0B"
                   />
                   <NutrientRow
-                    label="LIPIDES"
+                    label={t('product.fats')}
                     value={product.nutrition.fat}
                     unit="g"
-                    percentage={Math.min((product.nutrition.fat / 78) * 100, 100)}
+                    percentage={Math.min(
+                      (product.nutrition.fat / 78) * 100,
+                      100,
+                    )}
                     color={theme.danger}
                   />
                 </View>
@@ -901,7 +938,7 @@ export default function ProductDetailScreen() {
                   marginBottom: 24,
                 }}
               >
-                Avis des Clients
+                {t('product.reviews_title')}
               </Text>
               <View
                 style={{
@@ -917,7 +954,13 @@ export default function ProductDetailScreen() {
                 }}
               >
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: theme.ink, fontSize: 48, fontWeight: "900" }}>
+                  <Text
+                    style={{
+                      color: theme.ink,
+                      fontSize: 48,
+                      fontWeight: "900",
+                    }}
+                  >
                     {product.rating || "0.0"}
                   </Text>
                   <RatingStars
@@ -925,16 +968,36 @@ export default function ProductDetailScreen() {
                     size={20}
                     theme={theme}
                   />
-                  <Text style={{ color: theme.muted, fontSize: 14, marginTop: 8, fontWeight: "600" }}>
+                  <Text
+                    style={{
+                      color: theme.muted,
+                      fontSize: 14,
+                      marginTop: 8,
+                      fontWeight: "600",
+                    }}
+                  >
                     {product.ratingCount || 0} avis
                   </Text>
                 </View>
 
-                <View style={{ width: 1, height: 80, backgroundColor: theme.border }} />
+                <View
+                  style={{
+                    width: 1,
+                    height: 80,
+                    backgroundColor: theme.border,
+                  }}
+                />
 
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "800", marginBottom: 16 }}>
-                    Notez ce produit
+                  <Text
+                    style={{
+                      color: theme.ink,
+                      fontSize: 18,
+                      fontWeight: "800",
+                      marginBottom: 16,
+                    }}
+                  >
+                    {t('product.reviews_rate')}
                   </Text>
                   <RatingStars
                     rating={client?.avis?.[product.id] || 0}
@@ -944,7 +1007,11 @@ export default function ProductDetailScreen() {
                       rateProduct(product.id, r);
                       showToast("Merci pour votre avis !");
                     }}
-                    label={client?.avis?.[product.id] ? "Votre note enregistrée" : "Touchez une étoile pour voter"}
+                    label={
+                      client?.avis?.[product.id]
+                        ? t('product.your_rating_saved')
+                        : t('product.tap_to_rate')
+                    }
                   />
                 </View>
               </View>
@@ -968,12 +1035,12 @@ export default function ProductDetailScreen() {
     const scrollY = useRef(new Animated.Value(0)).current;
     const lightShadow = !isDark
       ? {
-        shadowColor: "#000",
-        shadowOpacity: 0.05,
-        shadowRadius: 15,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 4,
-      }
+          shadowColor: "#000",
+          shadowOpacity: 0.05,
+          shadowRadius: 15,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 4,
+        }
       : {};
 
     return (
@@ -1010,11 +1077,22 @@ export default function ProductDetailScreen() {
                 ...lightShadow,
               }}
             >
-              <Feather
-                name={product.icon as any}
-                size={80}
-                color={theme.brand}
-              />
+              {product.image ? (
+                <Image
+                  source={{ uri: product.image }}
+                  style={{
+                    width: 160,
+                    height: 160,
+                    resizeMode: "contain",
+                  }}
+                />
+              ) : (
+                <Feather
+                  name={product.icon as any}
+                  size={80}
+                  color={theme.brand}
+                />
+              )}
             </View>
             {product.tags && (
               <View
@@ -1127,7 +1205,7 @@ export default function ProductDetailScreen() {
                 }
                 onRate={(r: number) => {
                   rateProduct(product.id, r);
-                  showToast("Note enregistree !");
+                  showToast(t('product.rating_saved'));
                 }}
               />
             </View>
@@ -1204,7 +1282,7 @@ export default function ProductDetailScreen() {
                     marginBottom: 16,
                   }}
                 >
-                  Tableau Nutritionnel
+                  {t('product.nutrition_table')}
                 </Text>
                 <View style={{ flexDirection: "row", gap: 12 }}>
                   <NutritionChip
@@ -1277,7 +1355,6 @@ export default function ProductDetailScreen() {
             <View
               style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
             >
-              <DarkModeSwitch position="relative" />
               <TouchableOpacity
                 onPress={() => toggleFavorite(product)}
                 style={{
@@ -1336,7 +1413,7 @@ export default function ProductDetailScreen() {
                 <Text
                   style={{ color: "#FFF", fontSize: 18, fontWeight: "900" }}
                 >
-                  Ajouter au Panier
+                  {t('product.add_to_cart')}
                 </Text>
               </TouchableOpacity>
             ) : (
@@ -1375,7 +1452,7 @@ export default function ProductDetailScreen() {
                       fontWeight: "900",
                     }}
                   >
-                    {quantity} dans le panier
+                    {quantity} {t('product.in_cart')}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -1399,5 +1476,26 @@ export default function ProductDetailScreen() {
     );
   };
 
-  return isTablet ? renderTabletLayout() : renderMobileLayout();
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: "rgba(0,0,0,0.5)",
+        justifyContent: "center",
+        alignItems: "center",
+      }}
+    >
+      <View
+        style={{
+          width: "75%",
+          height: "90%",
+          borderRadius: 24,
+          overflow: "hidden",
+          backgroundColor: theme.screen,
+        }}
+      >
+        {isTablet ? renderTabletLayout() : renderMobileLayout()}
+      </View>
+    </View>
+  );
 }

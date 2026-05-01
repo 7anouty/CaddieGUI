@@ -1,4 +1,4 @@
-import { CartItem } from "@/src/context/CartContext";
+import { CartItem, useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
@@ -6,7 +6,14 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Animated, Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import {
+  Animated,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 interface CartSummaryPanelProps {
   items: CartItem[];
@@ -26,9 +33,9 @@ export default function CartSummaryPanel({
   const { isTablet } = useDeviceType();
   const router = useRouter();
   const PANEL_WIDTH = isTablet ? 380 : 280;
-  const [isOpen, setIsOpen] = useState(true);
   const animWidth = useRef(new Animated.Value(PANEL_WIDTH)).current;
-
+  const { cartOpen, setCartOpen } = useCart();
+  const isOpen = cartOpen;
   useEffect(() => {
     if (isOpen) {
       animWidth.setValue(PANEL_WIDTH);
@@ -36,7 +43,8 @@ export default function CartSummaryPanel({
   }, [PANEL_WIDTH]);
 
   const togglePanel = () => {
-    const toValue = isOpen ? 0 : PANEL_WIDTH;
+    const toValue = cartOpen ? 0 : PANEL_WIDTH;
+
     Animated.spring(animWidth, {
       toValue,
       stiffness: 220,
@@ -44,7 +52,8 @@ export default function CartSummaryPanel({
       mass: 0.8,
       useNativeDriver: false,
     }).start();
-    setIsOpen(!isOpen);
+
+    setCartOpen(!cartOpen);
   };
 
   const subtotal = items.reduce((sum, i) => {
@@ -211,7 +220,7 @@ export default function CartSummaryPanel({
             </View>
           ) : (
             items.map((item) => {
-              const isImageIcon = typeof item.product.icon !== "string";
+              const hasImage = !!item.product.image;
               const isWeighted = item.weight !== undefined;
 
               return (
@@ -248,7 +257,7 @@ export default function CartSummaryPanel({
                         width: 44,
                         height: 44,
                         borderRadius: 12,
-                        backgroundColor: isImageIcon
+                        backgroundColor: hasImage
                           ? "transparent"
                           : theme.brandSoft,
                         alignItems: "center",
@@ -257,9 +266,9 @@ export default function CartSummaryPanel({
                         borderColor: theme.mutedSubtle,
                       }}
                     >
-                      {isImageIcon ? (
+                      {hasImage ? (
                         <Image
-                          source={item.product.icon as any}
+                          source={{ uri: item.product.image }}
                           style={{ width: 36, height: 36 }}
                           resizeMode="contain"
                         />
@@ -431,9 +440,7 @@ export default function CartSummaryPanel({
             >
               {t("cashier.receiptSubtotal")}
             </Text>
-            <Text
-              style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
-            >
+            <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>
               {subtotal.toLocaleString("fr-FR")} DA
             </Text>
           </View>
@@ -503,9 +510,7 @@ export default function CartSummaryPanel({
               >
                 {t("cart.total").toUpperCase()}
               </Text>
-              <Text
-                style={{ color: C.white, fontSize: 24, fontWeight: "900" }}
-              >
+              <Text style={{ color: C.white, fontSize: 24, fontWeight: "900" }}>
                 {(subtotal - savings).toLocaleString("fr-FR")} DA
               </Text>
             </View>
