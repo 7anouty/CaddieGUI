@@ -150,6 +150,26 @@ export default function TabsLayout() {
         />
 
         <Tabs.Screen
+          name="recommandations"
+          options={{
+            title: "Recommandations",
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="sparkles" focused={focused} theme={theme} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="offre"
+          options={{
+            title: "Offres",
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="tag" focused={focused} theme={theme} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
           name="profil"
           options={{
             title: "Profil",

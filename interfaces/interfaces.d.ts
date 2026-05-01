@@ -23,7 +23,6 @@ export type Alergene = 'Gluten' | 'Lactose' | 'Sucre' | 'Noix' | 'Soja' | 'Poiss
 export type Composant = 'Eau' | 'Sucre' | 'Sel' | 'Farine de blé' | 'Huile végétale' | 'Lait' | 'Beurre' | "Œufs" | "arome" | "gelatine" | "farine" | "gluten";
 export type Emplacement = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'C9';
 
-export type StatusCoupon = 'active' | 'used';
 
 export type ProduitRecu = {
   idProduit: number;
@@ -39,24 +38,12 @@ export interface Recu {
   items: ProduitRecu[];
   sousTotal: number;
   reduction: number;
-  codeCoupon?: string;
   pourboire: number;
   total: number;
   pointsGagnes: number;
   methodePaiement: MethodeDePaiement;
   source?: 'Caddie Intelligent' | 'Caisse';
   economiesCourse?: number; // Calculated by backend, marked for display
-}
-export interface Coupon {
-  id: string;
-  code: string;
-  percentageReduction?: number;
-  description: string;
-  coutPoints: number;
-  status: StatusCoupon;
-  createdAt: string;
-  expiresAt: string | undefined;
-  usedAt?: string;
 }
 
 export type EntreePoints = {
@@ -113,7 +100,6 @@ export interface Client extends Utilisateur {
   listeAchats?: ListeAchat[];
   methodePaiement?: MethodeDePaiement;
   favoris?: Produit[];
-  Coupons?: Coupon[];
   purchaseHistory?: Recu[];
   preferences?: PreferenceAlimentaire[];
   allergies?: Alergene[];

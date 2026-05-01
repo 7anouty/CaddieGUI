@@ -76,7 +76,6 @@ export default function CartLayout() {
             name="edit-profile"
             options={{ presentation: "modal" }}
           />
-          <Stack.Screen name="coupons" options={{ presentation: "modal" }} />
           <Stack.Screen
             name="product/[id]"
             options={{ presentation: "modal" }}

@@ -1,5 +1,5 @@
-import { Coupon, Recu, Client } from "@/interfaces/interfaces";
-import { PointsTransactionDTO, FideliteRewardDTO, CouponDTO } from "@/src/types/dto";
+import { Recu, Client } from "@/interfaces/interfaces";
+import { PointsTransactionDTO, FideliteRewardDTO } from "@/src/types/dto";
 
 export const MOCK_REWARDS: FideliteRewardDTO[] = [
   {
@@ -49,16 +49,6 @@ export const MOCK_LOYALTY_HISTORY: PointsTransactionDTO[] = [
   }
 ];
 
-export const MOCK_COUPONS: CouponDTO[] = [
-  {
-    id: "coupon-1",
-    label: "Bon de réduction 500 DA",
-    code: "BON500",
-    description: "Réduction immédiate",
-    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString(),
-    isActive: true
-  }
-];
 
 export const MOCK_PURCHASE_HISTORY: Recu[] = [
   {
