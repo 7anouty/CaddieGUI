@@ -1,22 +1,10 @@
-import {
-  Client,
-  Coupon,
-  MethodeDePaiement,
-  Utilisateur,
-} from "@/interfaces/interfaces";
-import { productsApi } from "@/src/api/products";
-// Backend APIs removed
+import { Client, MethodeDePaiement, Utilisateur } from "@/interfaces/interfaces";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { mapBackendProduct } from "@/src/data/products";
 import { buildPurchaseRecord } from "@/src/utils/cashier";
 import { showError } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
-import {
-  BarcodeScanningResult,
-  CameraView,
-  useCameraPermissions,
-} from "expo-camera";
+import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -48,7 +36,7 @@ const PAYMENT_METHODS: {
 
 export default function CashierScreen() {
   const { t, i18n } = useTranslation();
-  
+
   const toggleLanguage = () => {
     const langs = ["fr", "en", "ar"];
     const currentLangToken = (i18n.language || "fr").substring(0, 2).toLowerCase();
@@ -84,11 +72,12 @@ export default function CashierScreen() {
   const [paymentMethod, setPaymentMethod] =
     useState<MethodeDePaiement>("Espèces");
   const [tip, setTip] = useState(0);
-  const [discountPercent] = useState(0);
-  const [appliedCoupon] = useState<Coupon | null>(null);
   const [fromSmartCart] = useState(false);
   const [multiplier, setMultiplier] = useState(1);
   const [tipModalVisible, setTipModalVisible] = useState(false);
+  const [validationModalVisible, setValidationModalVisible] = useState(false);
+  const [paymentValidated, setPaymentValidated] = useState(false);
+  const [purchaseValidated, setPurchaseValidated] = useState(false);
   const [lastScannedResult, setLastScannedResult] = useState<{
     code: string;
     name: string;
@@ -363,9 +352,7 @@ export default function CashierScreen() {
     setItems((prev) => prev.filter((i) => i.productId !== id));
 
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0);
-  const discountAmount = Math.round(subtotal * (discountPercent / 100));
-  const afterDiscount = subtotal - discountAmount;
-  const total = Math.max(0, Math.round(afterDiscount + tip));
+  const total = Math.max(0, Math.round(subtotal + tip));
 
   const clientName = client
     ? `${client.prenom} ${client.nom}`.trim() || client.username
@@ -376,34 +363,27 @@ export default function CashierScreen() {
 
   const handleFinalize = () => {
     if (items.length === 0) return;
-    Alert.alert(
-      "Confirmer la transaction",
-      `Total: ${total.toLocaleString("fr-FR")} DA\nClient: ${clientName}`,
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Valider",
-          onPress: async () => {
-            const record = buildPurchaseRecord({
-              items,
-              couponCode: appliedCoupon?.code,
-              discountPercent,
-              tip,
-              paymentMethod,
-              fromSmartCart,
-            });
-            // if (client) await addPurchaseRecord(record);
-            router.replace({
-              pathname: "/(cashier)/receipt" as any,
-              params: {
-                record: JSON.stringify(record),
-                clientName: clientName ?? "Client anonyme",
-              },
-            });
-          },
-        },
-      ],
-    );
+    setPaymentValidated(false);
+    setPurchaseValidated(false);
+    setValidationModalVisible(true);
+  };
+
+  const confirmFinalize = async () => {
+    const record = buildPurchaseRecord({
+      items,
+      tip,
+      paymentMethod,
+      fromSmartCart,
+    });
+    // if (client) await addPurchaseRecord(record);
+    setValidationModalVisible(false);
+    router.replace({
+      pathname: "/(cashier)/receipt" as any,
+      params: {
+        record: JSON.stringify(record),
+        clientName: clientName ?? "Client anonyme",
+      },
+    });
   };
 
   const renderWaitMode = () => (
@@ -1548,6 +1528,195 @@ export default function CashierScreen() {
                   </Text>
                 </TouchableOpacity>
               ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal transparent visible={validationModalVisible} animationType="slide">
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.7)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: POS.surface,
+              padding: 40,
+              borderRadius: 48,
+              width: 520,
+              gap: 24,
+              shadowColor: "#000",
+              shadowOpacity: 0.3,
+              shadowRadius: 30,
+              elevation: 20,
+            }}
+          >
+            <View style={{ alignItems: "center", gap: 12 }}>
+              <View
+                style={{
+                  width: 72,
+                  height: 72,
+                  borderRadius: 24,
+                  backgroundColor: POS.brandSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="shield-check" size={36} color={POS.brand} />
+              </View>
+              <Text style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}>
+                {t("cashier.validationTitle")}
+              </Text>
+              <Text style={{ color: POS.textMuted, textAlign: "center", fontSize: 15 }}>
+                {t("cashier.validationDesc")}
+              </Text>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: POS.surfaceElevated,
+                padding: 24,
+                borderRadius: 24,
+                borderWidth: 1,
+                borderColor: POS.border,
+                gap: 16,
+              }}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ color: POS.textMuted, fontWeight: "700" }}>Client</Text>
+                <Text style={{ color: POS.textMain, fontWeight: "800" }}>{clientName}</Text>
+              </View>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ color: POS.textMuted, fontWeight: "700" }}>{t("cart.total")}</Text>
+                <Text style={{ color: POS.brand, fontWeight: "900", fontSize: 24 }}>{total.toLocaleString()} DA</Text>
+              </View>
+            </View>
+
+            <View style={{ gap: 16 }}>
+              <TouchableOpacity
+                onPress={() => setPaymentValidated(!paymentValidated)}
+                activeOpacity={0.7}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 16,
+                  padding: 20,
+                  backgroundColor: paymentValidated ? POS.brand + "15" : POS.surfaceElevated,
+                  borderRadius: 20,
+                  borderWidth: 2,
+                  borderColor: paymentValidated ? POS.brand : POS.border,
+                }}
+              >
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
+                    backgroundColor: paymentValidated ? POS.brand : POS.surface,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderWidth: 1,
+                    borderColor: paymentValidated ? POS.brand : POS.border,
+                  }}
+                >
+                  {paymentValidated && <Feather name="check" size={20} color="#FFF" />}
+                </View>
+                <Text
+                  style={{
+                    flex: 1,
+                    color: POS.textMain,
+                    fontSize: 18,
+                    fontWeight: "800",
+                  }}
+                >
+                  {t("cashier.paymentValidated")}
+                </Text>
+                <Feather name="credit-card" size={24} color={paymentValidated ? POS.brand : POS.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setPurchaseValidated(!purchaseValidated)}
+                activeOpacity={0.7}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 16,
+                  padding: 20,
+                  backgroundColor: purchaseValidated ? POS.brand + "15" : POS.surfaceElevated,
+                  borderRadius: 20,
+                  borderWidth: 2,
+                  borderColor: purchaseValidated ? POS.brand : POS.border,
+                }}
+              >
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
+                    backgroundColor: purchaseValidated ? POS.brand : POS.surface,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderWidth: 1,
+                    borderColor: purchaseValidated ? POS.brand : POS.border,
+                  }}
+                >
+                  {purchaseValidated && <Feather name="check" size={20} color="#FFF" />}
+                </View>
+                <Text
+                  style={{
+                    flex: 1,
+                    color: POS.textMain,
+                    fontSize: 18,
+                    fontWeight: "800",
+                  }}
+                >
+                  {t("cashier.purchaseValidated")}
+                </Text>
+                <Feather name="package" size={24} color={purchaseValidated ? POS.brand : POS.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12, marginTop: 8 }}>
+              <TouchableOpacity
+                onPress={() => setValidationModalVisible(false)}
+                style={{
+                  flex: 1,
+                  height: 64,
+                  borderRadius: 20,
+                  backgroundColor: POS.surfaceElevated,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderWidth: 1,
+                  borderColor: POS.border,
+                }}
+              >
+                <Text style={{ color: POS.textMain, fontWeight: "800", fontSize: 16 }}>
+                  {t("common.cancel")}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={confirmFinalize}
+                disabled={!paymentValidated || !purchaseValidated}
+                style={{
+                  flex: 2,
+                  height: 64,
+                  borderRadius: 20,
+                  backgroundColor: (!paymentValidated || !purchaseValidated) ? POS.textMuted : POS.brand,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: POS.brand,
+                  shadowOpacity: 0.3,
+                  shadowRadius: 10,
+                }}
+              >
+                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 16 }}>
+                  {t("cashier.confirmAndFinish")}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>

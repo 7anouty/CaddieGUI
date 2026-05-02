@@ -81,19 +81,6 @@ export default function HeroCard({ points = 0 }: HeroCardProps) {
             </Text>
 
             <View style={{ flexDirection: 'column', flexWrap: 'wrap', gap: 10 }}>
-              <TouchableOpacity
-                onPress={() => router.push('/coupons' as any)}
-                activeOpacity={0.8}
-                style={{
-                  flexDirection: 'row', alignItems: 'center', gap: 8,
-                  backgroundColor: theme.brandSoft, borderRadius: 16,
-                  borderWidth: 1, borderColor: theme.border,
-                  paddingHorizontal: 16, paddingVertical: 10,
-                }}
-              >
-                <Feather name="gift" size={14} color={theme.accent} />
-                <Text style={{ color: theme.ink, fontSize: 13, fontWeight: '800' }}>Cadeaux</Text>
-              </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => router.push({ pathname: '/(tabs)/profil', params: { tab: 'points' } } as any)}

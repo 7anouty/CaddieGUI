@@ -404,15 +404,6 @@ export default function ReceiptScreen() {
                 value: `${record.sousTotal.toLocaleString("fr-FR")} DA`,
                 muted: true,
               },
-              ...(record.reduction > 0
-                ? [
-                    {
-                      label: `${t("cashier.receiptDiscount")} ${record.codeCoupon ? `(${record.codeCoupon})` : ""}`,
-                      value: `-${record.reduction.toLocaleString("fr-FR")} DA`,
-                      red: true,
-                    },
-                  ]
-                : []),
               ...(record.tip > 0
                 ? [
                     {

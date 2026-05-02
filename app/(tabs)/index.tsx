@@ -291,28 +291,15 @@ export default function HomeScreen() {
               >
                 Recommande pour vous
               </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 4,
-                  backgroundColor: theme.brandSoft,
-                  paddingHorizontal: 10,
-                  paddingVertical: 4,
-                  borderRadius: 10,
-                }}
+              <TouchableOpacity
+                onPress={() => router.push("/(tabs)/recommandations" as any)}
               >
-                <Feather name="star" size={10} color={theme.brand} />
                 <Text
-                  style={{
-                    color: theme.brand,
-                    fontSize: 11,
-                    fontWeight: "700",
-                  }}
+                  style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
                 >
-                  Pour vous
+                  Voir tout
                 </Text>
-              </View>
+              </TouchableOpacity>
             </View>
 
             {recLoading ? (

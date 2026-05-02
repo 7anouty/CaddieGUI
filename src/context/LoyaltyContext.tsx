@@ -1,7 +1,6 @@
 import { fideliteApi } from "@/src/api/fidelite";
 import { useUserContext } from "@/src/context/UserContext";
 import type {
-  CouponDTO,
   FideliteRewardDTO,
   PointsTransactionDTO,
 } from "@/src/types/dto";
@@ -22,12 +21,9 @@ export type RewardWithAfford = FideliteRewardDTO & { canRedeem: boolean };
 export type LoyaltyContextType = {
   points: number;
   rewards: RewardWithAfford[];
-  coupons: CouponDTO[];
+  coupons: any[]; // Kept for type safety if needed elsewhere, but empty
   pointsHistory: PointsTransactionDTO[];
   isLoading: boolean;
-  redeemReward: (
-    rewardId: string,
-  ) => Promise<{ error?: string; coupon?: CouponDTO }>;
   refreshLoyalty: () => Promise<void>;
   addPoints: (amount: number) => Promise<void>;
   addPurchaseRecord: (record: { pointsGagnes?: number }) => Promise<void>;
@@ -48,7 +44,7 @@ export function LoyaltyProvider({
 }) {
   const [points, setPoints] = useState(0);
   const [rewards, setRewards] = useState<RewardWithAfford[]>([]);
-  const [coupons, setCoupons] = useState<CouponDTO[]>([]);
+  const [coupons] = useState<any[]>([]);
   const [pointsHistory, setPointsHistory] = useState<PointsTransactionDTO[]>(
     [],
   );
@@ -102,14 +98,6 @@ export function LoyaltyProvider({
       }
     }
 
-    try {
-      const couponsData = (await fideliteApi.listCoupons()) as unknown;
-      if (Array.isArray(couponsData)) {
-        setCoupons(couponsData as CouponDTO[]);
-      }
-    } catch {
-      // Network error -- keep local state
-    }
 
     try {
       const history = (await fideliteApi.history()) as unknown;
@@ -131,7 +119,6 @@ export function LoyaltyProvider({
     if (!isAuthenticated) {
       setPoints(0);
       setRewards([]);
-      setCoupons([]);
       setPointsHistory([]);
     }
 
@@ -193,7 +180,6 @@ export function LoyaltyProvider({
         coupons,
         pointsHistory,
         isLoading,
-        redeemReward,
         refreshLoyalty,
         addPoints,
         addPurchaseRecord,

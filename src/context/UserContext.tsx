@@ -2,7 +2,6 @@ import {
   Alergene,
   CartePaiement,
   Client,
-  Coupon,
   Employe,
   ListeAchat,
   MethodeDePaiement,
@@ -92,7 +91,6 @@ function construireClient(base: Utilisateur, extra?: Partial<Client>): Client {
     preferences: extra?.preferences ?? [],
     allergies: extra?.allergies ?? [],
     favoris: extra?.favoris ?? [],
-    Coupons: extra?.Coupons ?? [],
     purchaseHistory: extra?.purchaseHistory ?? MOCK_PURCHASE_HISTORY,
     walletBalance: extra?.walletBalance ?? 0,
   };
@@ -315,23 +313,11 @@ export function UserProvider({
     async (record: Recu): Promise<void> => {
       if (!client) return;
       const updatedHistory = [record, ...(client.purchaseHistory ?? [])];
-      const updatedCoupons = record.codeCoupon
-        ? (client.Coupons ?? []).map((c: Coupon) =>
-          c.code === record.codeCoupon
-            ? {
-              ...c,
-              status: "used" as const,
-              usedAt: new Date().toISOString(),
-            }
-            : c,
-        )
-        : (client.Coupons ?? []);
 
       await majClient({
         ...client,
         purchaseHistory: updatedHistory,
         points: (client.points ?? 0) + (record.pointsGagnes ?? 0),
-        Coupons: updatedCoupons,
         updatedAt: new Date().toISOString(),
       });
     },

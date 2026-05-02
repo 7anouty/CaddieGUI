@@ -431,47 +431,6 @@ export default function CartSummaryPanel({
             backgroundColor: theme.glass,
           }}
         >
-          {/* VOUCHER / PROMO CODE INPUT */}
-          <TouchableOpacity
-            onPress={() => router.push("/(cart)/coupons")}
-            activeOpacity={0.7}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              backgroundColor: isDark ? theme.card : theme.brand,
-              borderWidth: 1,
-              borderColor: theme.border,
-              borderRadius: 14,
-              paddingHorizontal: 16,
-              paddingVertical: 14,
-              marginBottom: 20,
-            }}
-          >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-            >
-              <Feather
-                name="tag"
-                size={18}
-                color={isDark ? theme.brand : "white"}
-              />
-              <Text
-                style={{
-                  color: isDark ? theme.ink : "white",
-                  fontSize: 14,
-                  fontWeight: "600",
-                }}
-              >
-                {t("cart.addPromoCode")}
-              </Text>
-            </View>
-            <Feather
-              name="chevron-right"
-              size={18}
-              color={isDark ? theme.muted : "white"}
-            />
-          </TouchableOpacity>
 
           <View
             style={{ flexDirection: "row", justifyContent: "space-between" }}
