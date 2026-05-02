@@ -758,30 +758,6 @@ export default function ProductDetailScreen() {
                   {product.weight}
                 </Text>
               </View>
-
-              {product.location && (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    backgroundColor: theme.card,
-                    paddingHorizontal: 24,
-                    paddingVertical: 18,
-                    borderRadius: 20,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    ...lightShadow,
-                  }}
-                >
-                  <Feather name="map-pin" size={20} color={theme.brand} />
-                  <Text
-                    style={{ color: theme.ink, fontWeight: "800", fontSize: 18 }}
-                  >
-                    Rayon: {product.location}
-                  </Text>
-                </View>
-              )}
             </View>
 
             <Text
@@ -836,19 +812,19 @@ export default function ProductDetailScreen() {
                           marginBottom: 8,
                         }}
                       >
-                        RAYON
+                        {t("product.nutrition_calories")}
                       </Text>
                       <Text
                         style={{
-                          color: theme.brand,
+                          color: theme.ink,
                           fontSize: 32,
                           fontWeight: "900",
                         }}
                       >
-                        {product.location || "N/A"}
+                        {product.nutrition.calories}
                       </Text>
                       <Text style={{ color: theme.muted, fontSize: 14 }}>
-                        Aisle
+                        kcal / 100g
                       </Text>
                     </View>
                   </View>
@@ -1238,28 +1214,6 @@ export default function ProductDetailScreen() {
                   {product.weight}
                 </Text>
               </View>
-
-              {product.location && (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    backgroundColor: theme.card,
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    ...lightShadow,
-                  }}
-                >
-                  <Feather name="map-pin" size={14} color={theme.brand} />
-                  <Text style={{ color: theme.ink, fontWeight: "800" }}>
-                    Rayon: {product.location}
-                  </Text>
-                </View>
-              )}
             </View>
 
             <Text
@@ -1287,10 +1241,9 @@ export default function ProductDetailScreen() {
                 </Text>
                 <View style={{ flexDirection: "row", gap: 12 }}>
                   <NutritionChip
-                    label="Rayon"
-                    value={product.location as any || "C1"}
-                    unit=""
-                    color={theme.brand}
+                    label="Cal"
+                    value={product.nutrition.calories}
+                    unit="kcal"
                   />
                   <NutritionChip
                     label="Prot"
