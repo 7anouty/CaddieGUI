@@ -3,6 +3,7 @@ import Header from "@/src/components/Header";
 import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
 import { showToast } from "@/src/utils/toast";
@@ -66,6 +67,7 @@ function FavoriteProductCard({
   product: Product;
   onToggleFavorite: (p: Product) => void;
   onPress: () => void;
+  onAddToCart: (p: Product) => void;
   theme: any;
   isDark: boolean;
 }) {
@@ -167,7 +169,7 @@ function FavoriteProductCard({
             <TouchableOpacity
               onPress={(e) => {
                 e.stopPropagation();
-                showToast("Ajoute au panier");
+                onAddToCart(product);
               }}
               style={{
                 backgroundColor: theme.brand,
@@ -191,6 +193,7 @@ export default function FavorisScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { client, toggleFavorite } = useAuth();
+  const { addToCart } = useCart();
   const router = useRouter();
 
   const [allProducts, setAllProducts] = useState<Product[]>([]);
@@ -281,6 +284,10 @@ export default function FavorisScreen() {
               product={item}
               onToggleFavorite={handleToggleFavorite}
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
+              onAddToCart={(p) => {
+                addToCart(p);
+                showToast("Ajoute au panier", p.name);
+              }}
               theme={theme}
               isDark={isDark}
             />

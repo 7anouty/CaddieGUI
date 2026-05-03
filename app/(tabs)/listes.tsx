@@ -1,6 +1,7 @@
 import { productsApi } from "@/src/api/products";
 import Header from "@/src/components/Header";
 import { SkeletonRow } from "@/src/components/SkeletonLoader";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
 import {
@@ -40,6 +41,8 @@ export default function ListesScreen() {
         toggleItemChecked,
         reuseList,
     } = useShoppingLists();
+
+    const { addToCart } = useCart();
 
     // ── Form state ─────────────────────────────────────────────────────────────
 
@@ -179,6 +182,44 @@ export default function ListesScreen() {
             if (updated) setSelectedList(updated);
         }
     }, [lists]);
+
+    const handleAddToCart = (item: ShoppingItem) => {
+        if (item.isCustom || !item.productId) {
+            showToast("Impossible d'ajouter cet article", "C'est un article personnalisé.");
+            return;
+        }
+        const product = allProducts.find((p) => p.id === item.productId);
+        if (product) {
+            addToCart(product);
+            showToast("Ajouté au panier", product.name);
+        } else {
+            showToast("Produit non trouvé", item.name);
+        }
+    };
+
+    const handleAddListToCart = (list: ShoppingList) => {
+        const itemsToAdd = list.items.filter(it => !it.isCustom && it.productId);
+        if (itemsToAdd.length === 0) {
+            showToast("Aucun produit à ajouter", "La liste ne contient que des articles personnalisés.");
+            return;
+        }
+
+        let addedCount = 0;
+        itemsToAdd.forEach(it => {
+            const product = allProducts.find(p => p.id === it.productId);
+            if (product) {
+                // We add it multiple times if quantity > 1
+                for (let i = 0; i < it.quantity; i++) {
+                    addToCart(product);
+                }
+                addedCount++;
+            }
+        });
+
+        if (addedCount > 0) {
+            showToast("Liste ajoutée", `${addedCount} produits ajoutés au panier.`);
+        }
+    };
 
     // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -774,6 +815,24 @@ export default function ListesScreen() {
                                             </Text>
                                         </View>
 
+                                        {/* Add to cart icon */}
+                                        {!item.isCustom && item.productId && (
+                                            <TouchableOpacity
+                                                onPress={() => handleAddToCart(item)}
+                                                style={{
+                                                    backgroundColor: theme.brandSoft,
+                                                    width: 30,
+                                                    height: 30,
+                                                    borderRadius: 8,
+                                                    alignItems: "center",
+                                                    justifyContent: "center",
+                                                    marginRight: 8,
+                                                }}
+                                            >
+                                                <Feather name="plus" size={16} color={theme.brand} />
+                                            </TouchableOpacity>
+                                        )}
+
                                         {/* Custom badge */}
                                         {item.isCustom && (
                                             <View
@@ -804,6 +863,31 @@ export default function ListesScreen() {
 
                         {/* Action buttons */}
                         <View style={{ gap: 10, marginTop: 20 }}>
+                            {/* Add all to cart button */}
+                            <TouchableOpacity
+                                onPress={() => selectedList && handleAddListToCart(selectedList)}
+                                style={{
+                                    backgroundColor: theme.brand,
+                                    borderRadius: 14,
+                                    paddingVertical: 14,
+                                    alignItems: "center",
+                                    flexDirection: "row",
+                                    justifyContent: "center",
+                                    gap: 8,
+                                }}
+                            >
+                                <Feather name="shopping-cart" size={16} color="#FFFFFF" />
+                                <Text
+                                    style={{
+                                        color: "#FFFFFF",
+                                        fontWeight: "800",
+                                        fontSize: 14,
+                                    }}
+                                >
+                                    Tout ajouter au panier
+                                </Text>
+                            </TouchableOpacity>
+
                             {/* Reuse button */}
                             <TouchableOpacity
                                 onPress={() => selectedList && handleReuse(selectedList.idList)}

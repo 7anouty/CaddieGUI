@@ -1,4 +1,5 @@
 import PreferencesPopup from "@/src/components/PreferencesPopup";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
@@ -38,6 +39,7 @@ function BadgeIcon({
   path: string;
   focused: boolean;
   badge: number;
+  theme: any;
 }) {
   return (
     <View style={{ marginTop: 14, width: 32, height: 24, alignItems: "center" }}>
@@ -46,7 +48,7 @@ function BadgeIcon({
         height={24}
         viewBox="0 0 24 24"
         fill="none"
-        stroke={focused ? "#FFFFFF" : "rgba(255,255,255,0.32)"}
+        stroke={focused ? theme.brand : theme.muted}
         strokeWidth={2.2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -59,7 +61,7 @@ function BadgeIcon({
             position: "absolute",
             top: -6,
             right: 0,
-            backgroundColor: "#EF4444",
+            backgroundColor: theme.brand,
             minWidth: 16,
             height: 16,
             borderRadius: 8,
@@ -67,7 +69,7 @@ function BadgeIcon({
             justifyContent: "center",
             paddingHorizontal: 3,
             borderWidth: 1.5,
-            borderColor: "#19211D",
+            borderColor: theme.card,
           }}
         >
           <Text
@@ -88,6 +90,7 @@ function BadgeIcon({
 
 export default function TabsLayout() {
   const { theme, isDark } = useTheme();
+  const { totalItems } = useCart();
   const insets = useSafeAreaInsets();
 
   return (
@@ -165,6 +168,21 @@ export default function TabsLayout() {
             title: "Offres",
             tabBarIcon: ({ focused }) => (
               <TabIcon name="tag" focused={focused} theme={theme} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="panier"
+          options={{
+            title: "Panier",
+            tabBarIcon: ({ focused }) => (
+              <BadgeIcon
+                path="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+                focused={focused}
+                badge={totalItems}
+                theme={theme}
+              />
             ),
           }}
         />

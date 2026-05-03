@@ -659,6 +659,31 @@ export default function HistoriqueScreen() {
                 theme={theme}
                 iconBg={iconBg}
                 screenBg={screenBg}
+                onAddToCart={(item) => {
+                    const product = mapBackendProduct({
+                        idProduit: item.idProduit,
+                        nomProduit: item.nomProduit,
+                        prixP: item.prixUnitaire,
+                        categorie: item.categorie,
+                    });
+                    addToCart(product);
+                    showToast("Ajoute au panier", item.nomProduit);
+                }}
+                onAddAllToCart={(purchase) => {
+                    purchase.items.forEach(item => {
+                        const product = mapBackendProduct({
+                            idProduit: item.idProduit,
+                            nomProduit: item.nomProduit,
+                            prixP: item.prixUnitaire,
+                            categorie: item.categorie,
+                        });
+                        // Add each item multiple times based on quantity
+                        for (let i = 0; i < item.qte; i++) {
+                            addToCart(product);
+                        }
+                    });
+                    showToast("Articles ajoutés", `${purchase.itemCount} articles ajoutés au panier.`);
+                }}
             />
         </SafeAreaView>
     );
@@ -678,6 +703,8 @@ function ReceiptModal({
     theme: ReturnType<typeof useTheme>["theme"];
     iconBg: string;
     screenBg: string;
+    onAddToCart: (item: any) => void;
+    onAddAllToCart: (purchase: PurchaseRecord) => void;
 }) {
     if (!purchase) return null;
 
@@ -834,6 +861,20 @@ function ReceiptModal({
                             >
                                 {formatDA(item.qte * item.prixUnitaire)}
                             </Text>
+                            <TouchableOpacity
+                                onPress={() => onAddToCart(item)}
+                                style={{
+                                    marginLeft: 12,
+                                    backgroundColor: theme.brandSoft,
+                                    width: 28,
+                                    height: 28,
+                                    borderRadius: 8,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                }}
+                            >
+                                <Feather name="plus" size={14} color={theme.brand} />
+                            </TouchableOpacity>
                         </View>
                     ))}
 
@@ -858,6 +899,33 @@ function ReceiptModal({
                             {formatDA(purchase.total)}
                         </Text>
                     </LinearGradient>
+
+                    <TouchableOpacity
+                        onPress={() => onAddAllToCart(purchase)}
+                        style={{
+                            backgroundColor: theme.brandSoft,
+                            borderRadius: 16,
+                            paddingVertical: 14,
+                            alignItems: "center",
+                            marginTop: 16,
+                            flexDirection: "row",
+                            justifyContent: "center",
+                            gap: 8,
+                            borderWidth: 1,
+                            borderColor: theme.brand,
+                        }}
+                    >
+                        <Feather name="shopping-cart" size={16} color={theme.brand} />
+                        <Text
+                            style={{
+                                color: theme.brand,
+                                fontWeight: "800",
+                                fontSize: 14,
+                            }}
+                        >
+                            Tout ajouter au panier
+                        </Text>
+                    </TouchableOpacity>
                 </ScrollView>
             </SafeAreaView>
         </Modal>

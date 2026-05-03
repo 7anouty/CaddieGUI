@@ -1,0 +1,264 @@
+import Header from "@/src/components/Header";
+import { useCart } from "@/src/context/CartContext";
+import { useTheme } from "@/src/context/ThemeContext";
+import { formatDA } from "@/src/utils/format";
+import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React from "react";
+import { useTranslation } from "react-i18next";
+import {
+    FlatList,
+    Image,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+export default function PanierScreen() {
+    const { t } = useTranslation();
+    const { theme, isDark } = useTheme();
+    const {
+        cart,
+        totalItems,
+        totalPrice,
+        incrementItem,
+        decrementItem,
+        removeItem,
+        clearCart,
+    } = useCart();
+    const router = useRouter();
+
+    const renderItem = ({ item }: { item: any }) => (
+        <View
+            style={[
+                styles.itemCard,
+                { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+        >
+            <Image source={{ uri: item.image }} style={styles.itemImage} />
+            <View style={styles.itemInfo}>
+                <Text style={[styles.itemName, { color: theme.ink }]}>{item.name}</Text>
+                <Text style={[styles.itemPrice, { color: theme.brand }]}>
+                    {formatDA(item.price)}
+                </Text>
+            </View>
+            <View style={styles.quantityContainer}>
+                <TouchableOpacity
+                    onPress={() => decrementItem(item.id)}
+                    style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
+                >
+                    <Feather name="minus" size={16} color={theme.brand} />
+                </TouchableOpacity>
+                <Text style={[styles.qtyText, { color: theme.ink }]}>{item.quantity}</Text>
+                <TouchableOpacity
+                    onPress={() => incrementItem(item.id)}
+                    style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
+                >
+                    <Feather name="plus" size={16} color={theme.brand} />
+                </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+                onPress={() => removeItem(item.id)}
+                style={styles.removeBtn}
+            >
+                <Feather name="trash-2" size={18} color={theme.danger} />
+            </TouchableOpacity>
+        </View>
+    );
+
+    return (
+        <SafeAreaView
+            style={{ flex: 1, backgroundColor: theme.screen }}
+            edges={["top"]}
+        >
+            <Header title={t("cart.myCart").toUpperCase()} />
+
+            {cart.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                    <View style={[styles.emptyIconContainer, { backgroundColor: theme.brandSoft }]}>
+                        <Feather name="shopping-cart" size={64} color={theme.brand} />
+                    </View>
+                    <Text style={[styles.emptyTitle, { color: theme.ink }]}>
+                        Votre panier est vide
+                    </Text>
+                    <Text style={[styles.emptySubtitle, { color: theme.muted }]}>
+                        Découvrez nos produits et ajoutez-les ici !
+                    </Text>
+                    <TouchableOpacity
+                        onPress={() => router.push("/(tabs)/" as any)}
+                        style={[styles.shopBtn, { backgroundColor: theme.brand }]}
+                    >
+                        <Text style={styles.shopBtnText}>Continuer mes achats</Text>
+                    </TouchableOpacity>
+                </View>
+            ) : (
+                <>
+                    <FlatList
+                        data={cart}
+                        renderItem={renderItem}
+                        keyExtractor={(item) => item.id}
+                        contentContainerStyle={styles.listContent}
+                    />
+
+                    <View
+                        style={[
+                            styles.footer,
+                            {
+                                backgroundColor: theme.card,
+                                borderTopColor: theme.border,
+                                shadowColor: theme.ink,
+                            },
+                        ]}
+                    >
+                        <View style={styles.footerRow}>
+                            <Text style={[styles.totalLabel, { color: theme.muted }]}>
+                                Total ({totalItems} articles)
+                            </Text>
+                            <Text style={[styles.totalValue, { color: theme.brand }]}>
+                                {formatDA(totalPrice)}
+                            </Text>
+                        </View>
+
+                        <TouchableOpacity
+                            onPress={() => router.push("/(cart)/checkout" as any)}
+                            style={[styles.checkoutBtn, { backgroundColor: theme.brand }]}
+                        >
+                            <Text style={styles.checkoutBtnText}>Passer à la caisse</Text>
+                            <Feather name="arrow-right" size={20} color="#FFF" />
+                        </TouchableOpacity>
+                    </View>
+                </>
+            )}
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    listContent: {
+        padding: 16,
+        paddingBottom: 100,
+    },
+    itemCard: {
+        flexDirection: "row",
+        alignItems: "center",
+        padding: 12,
+        borderRadius: 16,
+        borderWidth: 1,
+        marginBottom: 12,
+    },
+    itemImage: {
+        width: 60,
+        height: 60,
+        borderRadius: 12,
+        backgroundColor: "#f0f0f0",
+    },
+    itemInfo: {
+        flex: 1,
+        marginLeft: 12,
+    },
+    itemName: {
+        fontSize: 15,
+        fontWeight: "700",
+    },
+    itemPrice: {
+        fontSize: 14,
+        fontWeight: "800",
+        marginTop: 4,
+    },
+    quantityContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        marginHorizontal: 8,
+    },
+    qtyBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    qtyText: {
+        fontSize: 16,
+        fontWeight: "800",
+        minWidth: 20,
+        textAlign: "center",
+    },
+    removeBtn: {
+        padding: 8,
+    },
+    emptyContainer: {
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 40,
+    },
+    emptyIconContainer: {
+        width: 120,
+        height: 120,
+        borderRadius: 60,
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: 24,
+    },
+    emptyTitle: {
+        fontSize: 22,
+        fontWeight: "900",
+        textAlign: "center",
+    },
+    emptySubtitle: {
+        fontSize: 16,
+        textAlign: "center",
+        marginTop: 8,
+        lineHeight: 24,
+    },
+    shopBtn: {
+        marginTop: 32,
+        paddingHorizontal: 32,
+        paddingVertical: 16,
+        borderRadius: 16,
+    },
+    shopBtnText: {
+        color: "#FFF",
+        fontSize: 16,
+        fontWeight: "800",
+    },
+    footer: {
+        padding: 20,
+        paddingBottom: 100, // Account for tab bar
+        borderTopWidth: 1,
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 20,
+    },
+    footerRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginBottom: 16,
+    },
+    totalLabel: {
+        fontSize: 14,
+        fontWeight: "600",
+    },
+    totalValue: {
+        fontSize: 24,
+        fontWeight: "900",
+    },
+    checkoutBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 16,
+        borderRadius: 18,
+        gap: 12,
+    },
+    checkoutBtnText: {
+        color: "#FFF",
+        fontSize: 18,
+        fontWeight: "900",
+    },
+});
