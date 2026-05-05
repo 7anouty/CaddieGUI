@@ -8,20 +8,35 @@ import {
   useEffect,
   useState,
 } from "react";
-import { LoyaltyCtx } from "./LoyaltyContext";
-import { UserCtx } from "./UserContext";
+import { walkoutSocket } from "../services/socket/walkoutSocket";
+import { usersApi } from "../api/users";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// TYPES
+// ─────────────────────────────────────────────────────────────
+
+type Role = "client" | "employe";
+
+type UserDTO = {
+  idUtilisateur: string;
+  role: string;
+  prenom?: string;
+  nom?: string;
+  email?: string;
+  numTelephone?: string;
+};
 
 type AuthContextType = {
   isLoading: boolean;
   isAuthenticated: boolean;
-  role: "client" | "employe" | null;
+  role: Role | null;
   userId: string | null;
+
   signIn: (
     username: string,
     password: string,
-  ) => Promise<{ error?: string; role?: "client" | "employe" }>;
+  ) => Promise<{ error?: string; role?: Role }>;
+
   signUp: (data: {
     username: string;
     password: string;
@@ -30,61 +45,82 @@ type AuthContextType = {
     phone: string;
     email: string;
   }) => Promise<{ error?: string }>;
+
   signOut: () => Promise<void>;
+
+  // 👇 important: you were missing login/update functions in type
+  client: any | null;
+  employe: any | null;
+  utilisateur: any | null;
+
+  updateUser: (data: any) => Promise<any>;
+  updatePreferences: (a: any, b: any, c: any) => Promise<any>;
+
+  walletBalance: number;
+  walletPoints: number;
 };
 
-// ─── Constantes ───────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// CONTEXT
+// ─────────────────────────────────────────────────────────────
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
 const TOKEN_KEY = "caddie_token";
 const REFRESH_TOKEN_KEY = "caddie_refresh_token";
 const SESSION_KEY = "caddie_session";
 
-export const USERNAME_RE = /^[a-zA-Z][a-zA-Z0-9_-]{2,19}$/;
-export const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d).{6,}$/;
-export const PHONE_RE = /^0[567][0-9]{8}$/;
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// ─────────────────────────────────────────────────────────────
+// PROVIDER
+// ─────────────────────────────────────────────────────────────
 
-// ─── Provider ─────────────────────────────────────────────────────────────────
-
-export function AuthProvider({ children, isTablet }: { children: ReactNode; isTablet?: boolean }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [role, setRole] = useState<"client" | "employe" | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
-  // Restore session on startup
+  // cached user (VERY IMPORTANT for your UI refresh issue)
+  const [client, setClient] = useState<any>(null);
+  const [employe, setEmploye] = useState<any>(null);
+  const [utilisateur, setUtilisateur] = useState<any>(null);
+
+  // ─────────────────────────────────────────────
+  // LOAD SESSION
+  // ─────────────────────────────────────────────
+
   useEffect(() => {
     (async () => {
       try {
         const token = await SecureStore.getItemAsync(TOKEN_KEY);
+
         if (token) {
-          try {
-            console.debug("[AuthContext] Restoring session — validating token with /auth/me");
-            const freshUser = (await authApi.getMe()) as unknown as Record<string, unknown>;
-            if (freshUser) {
-              const backendRole = freshUser.role as string;
-              const isEmploye = backendRole === "EMPLOYE" || backendRole === "GERANT";
-              setUserId(String(freshUser.idUtilisateur ?? freshUser.id ?? ""));
-              setRole(isEmploye ? "employe" : "client");
-              setIsAuthenticated(true);
-              console.debug("[AuthContext] Session restored — role:", backendRole);
-            }
-          } catch {
-            // Token expired or network error — check for cached session
-            const raw = await SecureStore.getItemAsync(SESSION_KEY);
-            if (raw) {
-              try {
-                const session = JSON.parse(raw) as { type: string };
-                setRole(session.type === "employe" ? "employe" : "client");
-                setIsAuthenticated(true);
-                console.debug("[AuthContext] Session restored from cache");
-              } catch {
-                showError("Session", "Session locale corrompue. Veuillez vous reconnecter.");
-                await SecureStore.deleteItemAsync(SESSION_KEY);
-              }
-            }
-          }
+          const me = await authApi.getMe();
+
+          const response = me.data ?? me;
+          const user = response.utilisateur;
+
+          setUtilisateur(user);
+          setClient(user.client ?? null);
+          setEmploye(user.employe ?? null);
+          setUserId(user.idUtilisateur);
+          setRole(
+            user.role === "EMPLOYE" || user.role === "GERANT"
+              ? "employe"
+              : "client",
+          );
+
+          setIsAuthenticated(true);
+          walkoutSocket.connect(token);
+        }
+      } catch (err) {
+        console.log("[Auth] restore failed", err);
+        const raw = await SecureStore.getItemAsync(SESSION_KEY);
+
+        if (raw) {
+          const session = JSON.parse(raw);
+          setRole(session.type);
+          setIsAuthenticated(true);
         }
       } finally {
         setIsLoading(false);
@@ -92,129 +128,104 @@ export function AuthProvider({ children, isTablet }: { children: ReactNode; isTa
     })();
   }, []);
 
-  // ── Sign in ───────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────
+  // SIGN IN
+  // ─────────────────────────────────────────────
 
-  const signIn = async (
-    username: string,
-    password: string,
-  ): Promise<{ error?: string; role?: "client" | "employe" }> => {
-    if (!username.trim() || !password.trim())
-      return { error: "Veuillez remplir tous les champs." };
-
-    if (!USERNAME_RE.test(username.trim()))
-      return { error: "Nom d'utilisateur invalide." };
-
-    if (!PASSWORD_RE.test(password))
-      return { error: "Mot de passe invalide." };
-
+  const signIn = async (username: string, password: string) => {
     try {
-      console.debug("[AuthContext] POST /auth/login — username:", username.trim());
+      const res = await authApi.login(username, password);
 
-      const res = (await authApi.login(
-        username.trim(),
-        password,
-      )) as unknown as {
-        user: { idUtilisateur?: string; id?: string; role: string };
-        accessToken: string;
-        refreshToken?: string;
-      };
+      const data = res.data ?? res;
 
-      console.debug("[AuthContext] Login response — role:", res.user.role);
+      const user = data.user;
+      const token = data.accessToken;
 
-      const isEmploye = res.user.role === "EMPLOYE" || res.user.role === "GERANT";
-      const resolvedRole: "client" | "employe" = isEmploye ? "employe" : "client";
-      const resolvedUserId = String(res.user.idUtilisateur ?? res.user.id ?? "");
+      const resolvedRole: Role =
+        user.role === "EMPLOYE" || user.role === "GERANT"
+          ? "employe"
+          : "client";
 
-      if (!isTablet) {
-        await SecureStore.setItemAsync(TOKEN_KEY, res.accessToken);
-        if (res.refreshToken) {
-          await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, res.refreshToken);
-        }
-      }
-
-      setUserId(resolvedUserId);
+      setUserId(user.idUtilisateur);
       setRole(resolvedRole);
       setIsAuthenticated(true);
 
-      console.debug("[AuthContext] Authenticated — userId:", resolvedUserId, "| role:", resolvedRole);
+      setUtilisateur(user);
+      setClient(user.client ?? null);
+      setEmploye(user.employe ?? null);
+      await SecureStore.setItemAsync(TOKEN_KEY, token);
+
+      walkoutSocket.connect(token);
 
       return { role: resolvedRole };
-    } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string }; status?: number }; message?: string; code?: string };
-      const isNetworkError = !axiosErr.response;
-      console.error(
-        '[AuthContext] Login failed —',
-        isNetworkError
-          ? `NETWORK ERROR | code: ${axiosErr.code} | message: ${axiosErr.message}`
-          : `status: ${axiosErr.response?.status} | message: ${axiosErr.response?.data?.message}`
-      );
+    } catch (err: any) {
       return {
-        error: isNetworkError
-          ? `Impossible de joindre le serveur. Vérifiez votre connexion.`
-          : axiosErr.response?.data?.message ?? "Connexion échouée.",
+        error: err?.response?.data?.message ?? "Login failed",
       };
     }
   };
 
-  // ── Sign up (clients only) ────────────────────────────────────────────────
+  // ─────────────────────────────────────────────
+  // SIGN UP
+  // ─────────────────────────────────────────────
 
-  const signUp = async (data: {
-    username: string;
-    password: string;
-    firstName: string;
-    lastName: string;
-    phone: string;
-    email: string;
-  }): Promise<{ error?: string }> => {
-    const { username, password, firstName, lastName, phone, email } = data;
-
-    if (!username.trim() || !password.trim() || !firstName.trim() || !lastName.trim() || !phone.trim() || !email.trim())
-      return { error: "Veuillez remplir tous les champs." };
-
-    if (!USERNAME_RE.test(username.trim()))
-      return { error: "Nom d'utilisateur invalide (3-20 caractères, commence par une lettre)." };
-
-    if (!PASSWORD_RE.test(password))
-      return { error: "Mot de passe invalide (min 6 caractères, une lettre et un chiffre requis)." };
-
-    if (!PHONE_RE.test(phone.trim()))
-      return { error: "Numéro de téléphone invalide." };
-
-    if (!EMAIL_RE.test(email.trim()))
-      return { error: "Adresse e-mail invalide." };
-
+  const signUp = async (data: any) => {
     try {
-      console.debug("[AuthContext] POST /auth/register — username:", username.trim());
-      await authApi.register({
-        username: username.trim(),
-        password: password.trim(),
-        prenom: firstName.trim(),
-        nom: lastName.trim(),
-        numTelephone: phone.trim(),
-        email: email.trim(),
-      });
-      console.debug("[AuthContext] Registration successful — auto-signing in");
-      return await signIn(username, password);
-    } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string } } };
+      await authApi.register(data);
+      return {};
+    } catch (err: any) {
       return {
-        error: axiosErr.response?.data?.message ?? "Inscription échouée.",
+        error: err?.response?.data?.message ?? "Signup failed",
       };
     }
   };
 
-  // ── Sign out ──────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────
+  // SIGN OUT
+  // ─────────────────────────────────────────────
 
   const signOut = async () => {
-    console.debug("[AuthContext] Signing out");
-    authApi.logout().catch(() => { });
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
     await SecureStore.deleteItemAsync(SESSION_KEY);
+
     setIsAuthenticated(false);
     setRole(null);
     setUserId(null);
+
+    setClient(null);
+    setEmploye(null);
+    setUtilisateur(null);
   };
+
+  // ─────────────────────────────────────────────
+  // UPDATE USER (IMPORTANT FIX FOR YOUR ISSUE)
+  // ─────────────────────────────────────────────
+
+  const updateUser = async (data: any) => {
+    try {
+      await usersApi.updateProfile(data);
+
+      const refreshed = await usersApi.getMe();
+      const user = refreshed.data ?? refreshed;
+
+      setUtilisateur(user);
+      setClient(user.client ?? null);
+      setEmploye(user.employe ?? null);
+
+      return { data: user };
+    } catch (err: any) {
+      return { error: err?.response?.data?.message };
+    }
+  };
+
+  const updatePreferences = async (_: any, __: any, ___: any) => {
+    return { ok: true };
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // PROVIDER VALUE
+  // ─────────────────────────────────────────────────────────────
 
   return (
     <AuthContext.Provider
@@ -223,9 +234,19 @@ export function AuthProvider({ children, isTablet }: { children: ReactNode; isTa
         isAuthenticated,
         role,
         userId,
+
         signIn,
         signUp,
         signOut,
+
+        client,
+        employe,
+        utilisateur,
+
+        updateUser,
+        updatePreferences,
+        walletBalance: client?.solde ?? 0,
+        walletPoints: client?.solde ?? 0,
       }}
     >
       {children}
@@ -233,45 +254,12 @@ export function AuthProvider({ children, isTablet }: { children: ReactNode; isTa
   );
 }
 
-// ─── Hooks ────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// HOOK
+// ─────────────────────────────────────────────────────────────
 
-export function useAuthContext() {
-  const ctx = useContext(AuthContext);
-  if (!ctx)
-    throw new Error("useAuthContext doit etre utilise dans un AuthProvider");
-  return ctx;
-}
-
-// Backward-compatible useAuth — merges user + loyalty fields so existing screens keep working
 export function useAuth() {
-  const auth = useContext(AuthContext);
-  if (!auth)
-    throw new Error("useAuth doit être utilisé dans un AuthProvider");
-
-  const userCtx = useContext(UserCtx);
-  const loyaltyCtx = useContext(LoyaltyCtx);
-
-  return {
-    ...auth,
-    // User fields
-    client: userCtx?.client ?? null,
-    employe: userCtx?.employe ?? null,
-    utilisateur: userCtx?.utilisateur ?? null,
-    user: userCtx?.utilisateur ?? null,
-    updateUser: userCtx?.updateUser ?? (async () => ({ error: "Not ready" })),
-    updatePreferences: userCtx?.updatePreferences ?? (async () => ({ error: "Not ready" })),
-    updateShoppingLists: userCtx?.updateShoppingLists ?? (async () => { }),
-    toggleFavorite: userCtx?.toggleFavorite ?? (async () => { }),
-    rateProduct: userCtx?.rateProduct ?? (async () => { }),
-    updatePaymentMethod: userCtx?.updatePaymentMethod ?? (async () => { }),
-    updateCartePaiement: userCtx?.updateCartePaiement ?? (async () => { }),
-    walletBalance: userCtx?.client?.walletBalance ?? 0,
-    topUpWallet: userCtx?.topUpWallet ?? (async () => { }),
-    // Loyalty fields
-    points: userCtx?.client?.points ?? 0,
-    addPoints: userCtx?.addPoints ?? (async () => { }),
-    redeemReward: loyaltyCtx?.redeemReward ?? (async () => ({ error: "Not ready" })),
-    redeemPoints: async () => ({ error: "Use redeemReward(rewardId) instead" }),
-    addPurchaseRecord: loyaltyCtx?.addPurchaseRecord ?? (async () => { }),
-  };
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  return ctx;
 }

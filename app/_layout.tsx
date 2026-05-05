@@ -1,5 +1,5 @@
 import "@/globals.css";
-import { AuthProvider, useAuthContext } from "@/src/context/AuthContext";
+import { AuthProvider, useAuth } from "@/src/context/AuthContext";
 import { CartProvider } from "@/src/context/CartContext";
 import { LoyaltyProvider } from "@/src/context/LoyaltyContext";
 import { ThemeProvider } from "@/src/context/ThemeContext";
@@ -21,7 +21,7 @@ if (Platform.OS === "android") {
 
 // Inner component that can access AuthContext
 function AppProviders({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, userId, role } = useAuthContext();
+  const { isAuthenticated, userId, role } = useAuth();
   const { isTablet } = useDeviceType();
 
 
