@@ -1,28 +1,59 @@
-export type Poste = 'Agent de sécurité' | 'Caissier' | 'Responsable de rayon';
+export type Poste = "Agent de sécurité" | "Caissier" | "Responsable de rayon";
 
-export type MethodeDePaiement = 'Carte de Crédit' | 'Espèces';
+export type MethodeDePaiement = "Carte de Crédit" | "Espèces";
 
-export type TypeNotif = 'Succes' | 'Echec' | 'Info';
+export type TypeNotif = "Succes" | "Echec" | "Info";
 
-export type TypeOffre = 'Promotion' | 'Reduction';
+export type TypeOffre = "Promotion" | "Reduction";
 
 export type CategorieProduit =
-  | 'Produits Laitiers'
-  | 'Boulangerie'
-  | 'Boucherie'
-  | 'Fruits et Légumes'
-  | 'Boissons'
-  | 'Épicerie'
-  | 'Snack'
-  | 'Surgelés';
+  | "Produits Laitiers"
+  | "Boulangerie"
+  | "Boucherie"
+  | "Fruits et Légumes"
+  | "Boissons"
+  | "Épicerie"
+  | "Snack"
+  | "Surgelés";
 
-export type PreferenceAlimentaire = 'Bio' | 'Végétarien' | 'Sans colorant' | 'Sans arôme' | 'Vegan';
-export type Event = 'NORMAL' | 'RAMADAN' | 'AID_EL_FITR' | 'VENDREDI';
-export type Alergene = 'Gluten' | 'Lactose' | 'Sucre' | 'Noix' | 'Soja' | 'Poisson';
+export type PreferenceAlimentaire =
+  | "Bio"
+  | "Végétarien"
+  | "Sans colorant"
+  | "Sans arôme"
+  | "Vegan";
+export type Event = "NORMAL" | "RAMADAN" | "AID_EL_FITR" | "VENDREDI";
+export type Alergene =
+  | "Gluten"
+  | "Lactose"
+  | "Sucre"
+  | "Noix"
+  | "Soja"
+  | "Poisson";
 
-export type Composant = 'Eau' | 'Sucre' | 'Sel' | 'Farine de blé' | 'Huile végétale' | 'Lait' | 'Beurre' | "Œufs" | "arome" | "gelatine" | "farine" | "gluten";
-export type Emplacement = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'C9';
-
+export type Composant =
+  | "Eau"
+  | "Sucre"
+  | "Sel"
+  | "Farine de blé"
+  | "Huile végétale"
+  | "Lait"
+  | "Beurre"
+  | "Œufs"
+  | "arome"
+  | "gelatine"
+  | "farine"
+  | "gluten";
+export type Emplacement =
+  | "C1"
+  | "C2"
+  | "C3"
+  | "C4"
+  | "C5"
+  | "C6"
+  | "C7"
+  | "C8"
+  | "C9";
 
 export type ProduitRecu = {
   idProduit: number;
@@ -42,7 +73,7 @@ export interface Recu {
   total: number;
   pointsGagnes: number;
   methodePaiement: MethodeDePaiement;
-  source?: 'Caddie Intelligent' | 'Caisse';
+  source?: "Caddie Intelligent" | "Caisse";
   economiesCourse?: number; // Calculated by backend, marked for display
 }
 
@@ -88,7 +119,7 @@ export interface Utilisateur {
   numTelephone: string;
   username: string;
   password: string; // hashed
-  role: 'client' | 'employe';
+  role: "client" | "employe";
   createdAt: string;
   updatedAt: string;
   avis?: Record<string, number>;
@@ -105,6 +136,14 @@ export interface Client extends Utilisateur {
   allergies?: Alergene[];
   cartePaiement?: CartePaiement;
   walletBalance?: number;
+}
+export interface ClientUpdatePayload {
+  prenom?: string;
+  nom?: string;
+  email?: string;
+  numTelephone?: string;
+  allergies?: Alergene[];
+  preferencesAlimentaires?: PreferenceAlimentaire[];
 }
 
 export interface CartePaiement {
@@ -140,7 +179,7 @@ export interface Caddie {
   dateCreation: string;
 }
 
-export type StatutPanier = 'ouvert' | 'valide' | 'termine' | 'annule';
+export type StatutPanier = "ouvert" | "valide" | "termine" | "annule";
 
 export interface Panier {
   idPanier: string;

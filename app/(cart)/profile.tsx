@@ -57,6 +57,7 @@ const HISTORIQUE_POINTS: EntreePoints[] = [
     pts: +100,
   },
 ];
+
 const RING_SIZE = 180;
 const STROKE = 14;
 const RADIUS = (RING_SIZE - STROKE) / 2;
@@ -64,17 +65,23 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function CartProfileScreen() {
   const { t } = useTranslation();
-  const { client, signOut, addPoints, points: displayPoints, walletBalance, topUpWallet } = useAuth();
+  const { client, utilisateur, signOut, walletBalance } = useAuth();
+
+  const displayPoints = client?.points ?? 0;
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const router = useRouter();
 
-  console.log(isTablet);
-
-  const initiales =
-    `${client?.prenom?.[0] ?? ""}${client?.nom?.[0] ?? ""}`.toUpperCase();
+  const firstName = utilisateur?.prenom ?? client?.prenom ?? "";
+  const lastName = utilisateur?.nom ?? client?.nom ?? "";
   const screenBg = theme.screen;
-
+  const initiales =
+    `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase() ||
+    utilisateur?.username?.[0]?.toUpperCase() ||
+    "?";
+  const displayName = `${utilisateur?.prenom ?? client?.prenom ?? ""} ${
+    utilisateur?.nom ?? client?.nom ?? ""
+  }`.trim();
   const MAX_RING_PTS = 5000;
   const thresholds = [2000, 4000, 5000];
   const CENTER = RING_SIZE / 2;
@@ -119,21 +126,32 @@ export default function CartProfileScreen() {
       },
     ]);
 
-  const createdAt = client?.createdAt ? new Date(client.createdAt) : null;
-  const infoRows: {
-    icone: React.ComponentProps<typeof Feather>["name"];
-    label: string;
-    valeur: string | undefined;
-  }[] = [
-      {
-        icone: "user",
-        label: t("profile.fullName"),
-        valeur: `${client?.prenom ?? ""} ${client?.nom ?? ""}`.trim() || "—",
-      },
-      { icone: "at-sign", label: t("profile.username"), valeur: client?.username },
-      { icone: "phone", label: t("profile.phone"), valeur: client?.numTelephone },
-      { icone: "mail", label: t("profile.email"), valeur: client?.email },
-    ];
+  const createdAtRaw = utilisateur?.createdAt ?? client?.createdAt ?? null;
+
+  const createdAt = createdAtRaw ? new Date(createdAtRaw) : null;
+  const infoRows = [
+    {
+      icone: "user",
+      label: t("profile.fullName"),
+      valeur:
+        `${utilisateur?.prenom ?? ""} ${utilisateur?.nom ?? ""}`.trim() || "—",
+    },
+    {
+      icone: "at-sign",
+      label: t("profile.username"),
+      valeur: utilisateur?.username,
+    },
+    {
+      icone: "phone",
+      label: t("profile.phone"),
+      valeur: utilisateur?.numTelephone,
+    },
+    {
+      icone: "mail",
+      label: t("profile.email"),
+      valeur: utilisateur?.email,
+    },
+  ];
 
   return (
     <SafeAreaView
@@ -196,6 +214,7 @@ export default function CartProfileScreen() {
                 {initiales}
               </Text>
             </LinearGradient>
+            {displayName && (
             <Text
               style={{
                 color: theme.ink,
@@ -205,8 +224,8 @@ export default function CartProfileScreen() {
                 textAlign: "center",
               }}
             >
-              {client?.prenom} {client?.nom}
-            </Text>
+              {displayName}
+            </Text>)}
             <View
               style={{
                 flexDirection: "row",
@@ -231,6 +250,7 @@ export default function CartProfileScreen() {
               </Text>
             </View>
           </View>
+
           <View
             style={{
               backgroundColor: theme.card,
@@ -327,53 +347,6 @@ export default function CartProfileScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-          {/* Allergen settings */}
-          <TouchableOpacity
-            onPress={() => router.push("/(cart)/allergen-settings" as any)}
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 20,
-              borderWidth: 1,
-              borderColor: theme.border,
-              flexDirection: "row",
-              alignItems: "center",
-              paddingHorizontal: 20,
-              paddingVertical: 18,
-              gap: 14,
-            }}
-            activeOpacity={0.8}
-          >
-            <View
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 12,
-                backgroundColor: isDark ? "rgba(239,68,68,0.1)" : "#FEF2F2",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Feather name="shield" size={20} color={C.danger} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{ color: theme.ink, fontSize: 15, fontWeight: "800" }}
-              >
-                {t("profile.allergens")}
-              </Text>
-              <Text
-                style={{
-                  color: theme.muted,
-                  fontSize: 12,
-                  fontWeight: "600",
-                  marginTop: 2,
-                }}
-              >
-                {t("profile.allergensDesc")}
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={18} color={theme.muted} />
-          </TouchableOpacity>
 
           <TouchableOpacity
             onPress={handleSignOut}
@@ -405,6 +378,7 @@ export default function CartProfileScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
         <View style={{ flex: 1, flexDirection: "column", gap: 24 }}>
           {/* Wallet Card */}
           <View
@@ -421,56 +395,61 @@ export default function CartProfileScreen() {
               elevation: 0,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{ backgroundColor: "rgba(5, 150, 105, 0.1)", padding: 10, borderRadius: 12 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 24,
+              }}
+            >
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+              >
+                <View
+                  style={{
+                    backgroundColor: "rgba(5, 150, 105, 0.1)",
+                    padding: 10,
+                    borderRadius: 12,
+                  }}
+                >
                   <Feather name="credit-card" size={24} color="#059669" />
                 </View>
                 <View>
-                  <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}>{t("wallet.title")}</Text>
-                  <Text style={{ color: theme.muted, fontSize: 13, fontWeight: "600" }}>{t("wallet.balance")}</Text>
+                  <Text
+                    style={{
+                      color: theme.ink,
+                      fontSize: 18,
+                      fontWeight: "900",
+                    }}
+                  >
+                    {t("wallet.title")}
+                  </Text>
+                  <Text
+                    style={{
+                      color: theme.muted,
+                      fontSize: 13,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {t("wallet.balance")}
+                  </Text>
                 </View>
               </View>
               <View style={{ alignItems: "flex-end" }}>
-                <Text style={{ color: "#059669", fontSize: 28, fontWeight: "900" }}>
-                  {walletBalance.toLocaleString("fr-FR")} <Text style={{ fontSize: 16, color: theme.muted }}>DA</Text>
+                <Text
+                  style={{ color: "#059669", fontSize: 28, fontWeight: "900" }}
+                >
+                  {walletBalance.toLocaleString("fr-FR")}{" "}
+                  <Text style={{ fontSize: 16, color: theme.muted }}>DA</Text>
                 </Text>
               </View>
-            </View>
-
-            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800", marginBottom: 4 }}>{t("wallet.topUp")}</Text>
-            <Text style={{ color: theme.muted, fontSize: 12, fontWeight: "500", marginBottom: 16 }}>{t("wallet.topUpDesc")}</Text>
-
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
-              {[500, 1000, 2000, 5000].map((amount) => (
-                <TouchableOpacity
-                  key={amount}
-                  onPress={async () => {
-                    await topUpWallet(amount);
-
-                  }}
-                  style={{
-                    flex: 1,
-                    minWidth: "20%",
-                    backgroundColor: theme.bg,
-                    paddingVertical: 14,
-                    borderRadius: 16,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text style={{ color: theme.ink, fontWeight: "900", fontSize: 16 }}>+{amount} DA</Text>
-                </TouchableOpacity>
-              ))}
             </View>
 
             <TouchableOpacity
               onPress={() => {
                 Alert.prompt(
-                  t("wallet.customAmount"),
+                  t("wallet.topUp"),
                   t("wallet.topUpDesc"),
                   [
                     { text: t("common.cancel"), style: "cancel" },
@@ -480,14 +459,13 @@ export default function CartProfileScreen() {
                         const amount = parseInt(val || "0");
                         if (amount > 0) {
                           await topUpWallet(amount);
-
                         }
-                      }
-                    }
+                      },
+                    },
                   ],
                   "plain-text",
                   "",
-                  "number-pad"
+                  "number-pad",
                 );
               }}
               style={{
@@ -502,306 +480,176 @@ export default function CartProfileScreen() {
                 elevation: 4,
                 flexDirection: "row",
                 justifyContent: "center",
-                gap: 10
+                gap: 10,
               }}
               activeOpacity={0.8}
             >
               <Feather name="plus-circle" size={20} color="white" />
-              <Text style={{ color: "white", fontWeight: "900", fontSize: 16 }}>{t("wallet.addMoney")}</Text>
+              <Text style={{ color: "white", fontWeight: "900", fontSize: 16 }}>
+                {t("wallet.topUp")}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          <View style={{ flexDirection: "column", gap: 24 }}>
+          {/* Loyalty Points Ring */}
+          <View
+            style={{
+              flex: 0,
+              backgroundColor: theme.card,
+              borderRadius: 24,
+              padding: 24,
+              borderWidth: 1,
+              borderColor: theme.border,
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: isDark ? 0.2 : 0.04,
+              shadowRadius: 10,
+              elevation: 0,
+            }}
+          >
             <View
               style={{
-                flex: 0,
-                backgroundColor: theme.card,
-                borderRadius: 24,
-                padding: 24,
-                borderWidth: 1,
-                borderColor: theme.border,
-                flexDirection: "column",
+                width: RING_SIZE + 40,
+                height: RING_SIZE + 40,
                 alignItems: "center",
                 justifyContent: "center",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: isDark ? 0.2 : 0.04,
-                shadowRadius: 10,
-                elevation: 0,
+                position: "relative",
               }}
             >
               <View
                 style={{
-                  width: RING_SIZE + 40,
-                  height: RING_SIZE + 40,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  position: "relative",
+                  position: "absolute",
+                  width: RING_SIZE - 20,
+                  height: RING_SIZE - 20,
+                  borderRadius: (RING_SIZE - 20) / 2,
+                  backgroundColor: isDark
+                    ? "rgba(34,197,94,0.05)"
+                    : "rgba(34,197,94,0.03)",
                 }}
-              >
-                <View
-                  style={{
-                    position: "absolute",
-                    width: RING_SIZE - 20,
-                    height: RING_SIZE - 20,
-                    borderRadius: (RING_SIZE - 20) / 2,
-                    backgroundColor: isDark
-                      ? "rgba(34,197,94,0.05)"
-                      : "rgba(34,197,94,0.03)",
-                  }}
+              />
+
+              <Svg width={RING_SIZE} height={RING_SIZE}>
+                <Defs>
+                  <SvgGradient
+                    id="ringGradientDesktop"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="100%"
+                  >
+                    <Stop offset="0%" stopColor={theme.brand} />
+                    <Stop offset="100%" stopColor="#8BFFAB" />
+                  </SvgGradient>
+                </Defs>
+                <Circle
+                  cx={CENTER}
+                  cy={CENTER}
+                  r={RADIUS}
+                  stroke={
+                    isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)"
+                  }
+                  strokeWidth={STROKE}
+                  fill="none"
                 />
-
-                <Svg width={RING_SIZE} height={RING_SIZE}>
-                  <Defs>
-                    <SvgGradient
-                      id="ringGradientDesktop"
-                      x1="0%"
-                      y1="0%"
-                      x2="100%"
-                      y2="100%"
-                    >
-                      <Stop offset="0%" stopColor={theme.brand} />
-                      <Stop offset="100%" stopColor="#8BFFAB" />
-                    </SvgGradient>
-                  </Defs>
-                  <Circle
-                    cx={CENTER}
-                    cy={CENTER}
-                    r={RADIUS}
-                    stroke={
-                      isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)"
-                    }
-                    strokeWidth={STROKE}
-                    fill="none"
-                  />
-                  <Circle
-                    cx={CENTER}
-                    cy={CENTER}
-                    r={RADIUS}
-                    stroke="url(#ringGradientDesktop)"
-                    strokeWidth={STROKE}
-                    strokeDasharray={CIRCUMFERENCE}
-                    strokeDashoffset={strokeDashoffset}
-                    strokeLinecap="round"
-                    fill="none"
-                    transform={`rotate(-90 ${CENTER} ${CENTER})`}
-                  />
-                  <SvgLine
-                    {...l2000}
-                    stroke={
-                      displayPoints >= 2000
-                        ? "#94A3B8"
-                        : "rgba(148,163,184,0.3)"
-                    }
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                  />
-                  <SvgLine
-                    {...l4000}
-                    stroke={
-                      displayPoints >= 4000 ? "#F59E0B" : "rgba(245,158,11,0.3)"
-                    }
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                  />
-                  <SvgLine
-                    {...l5000}
-                    stroke={
-                      displayPoints >= 5000 ? "#10B981" : "rgba(16,185,129,0.3)"
-                    }
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-
-                <View style={{ position: "absolute", alignItems: "center" }}>
-                  <Text
-                    style={{
-                      color: theme.ink,
-                      fontWeight: "900",
-                      fontSize: 44,
-                    }}
-                  >
-                    {displayPoints}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.muted,
-                      fontSize: 14,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {t("loyalty.points")}
-                  </Text>
-                </View>
-              </View>
-
-              <View
-                style={{
-                  flex: 1,
-                  paddingLeft: 0,
-                  paddingTop: 20,
-                  gap: 16,
-                }}
-              >
-                <View>
-                  <Text
-                    style={{
-                      color: theme.ink,
-                      fontSize: 24,
-                      fontWeight: "900",
-                      marginBottom: 8,
-                    }}
-                  >
-                    {manquants > 0
-                      ? t("loyalty.onTheWay")
-                      : t("loyalty.rewardReady")}
-                  </Text>
-                  <Text
-                    style={{ color: theme.muted, fontSize: 15, lineHeight: 22 }}
-                  >
-                    {manquants > 0
-                      ? t("loyalty.keepGoing", {
-                        count: manquants.toLocaleString("fr-FR"),
-                      })
-                      : t("loyalty.congrats")}
-                  </Text>
-                </View>
-
-                {progressRatio < 1 && (
-                  <TouchableOpacity
-                    onPress={() => addPoints(100)}
-                    style={{ alignSelf: "flex-start" }}
-                  >
-                    <Text
-                      style={{
-                        color: theme.muted,
-                        fontSize: 12,
-                        textDecorationLine: "underline",
-                      }}
-                    >
-                      Simuler +100 points
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-            <View
-              style={{
-                flex: 0,
-                backgroundColor: theme.card,
-                borderRadius: 24,
-                borderWidth: 1,
-                borderColor: theme.border,
-                overflow: "hidden",
-                justifyContent: "space-between",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: isDark ? 0.2 : 0.04,
-                shadowRadius: 10,
-                elevation: 0,
-              }}
-            >
-              <LinearGradient
-                colors={
-                  displayPoints >= 2000
-                    ? [C.brandDeep, theme.brand]
-                    : [
-                      isDark ? "#1C2E24" : "#E8F3EE",
-                      isDark ? "#11221A" : "#F4F9F7",
-                    ]
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={{
-                  padding: 24,
-                  flex: 1,
-                  justifyContent: "center",
-                  alignItems: "center",
-                }}
-              >
-                <Feather
-                  name="gift"
-                  size={48}
-                  color={displayPoints >= 2000 ? "#FFFFFF" : theme.brand}
-                  style={{ marginBottom: 16 }}
+                <Circle
+                  cx={CENTER}
+                  cy={CENTER}
+                  r={RADIUS}
+                  stroke="url(#ringGradientDesktop)"
+                  strokeWidth={STROKE}
+                  strokeDasharray={CIRCUMFERENCE}
+                  strokeDashoffset={strokeDashoffset}
+                  strokeLinecap="round"
+                  fill="none"
+                  transform={`rotate(-90 ${CENTER} ${CENTER})`}
                 />
+                <SvgLine
+                  {...l2000}
+                  stroke={
+                    displayPoints >= 2000 ? "#94A3B8" : "rgba(148,163,184,0.3)"
+                  }
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+                <SvgLine
+                  {...l4000}
+                  stroke={
+                    displayPoints >= 4000 ? "#F59E0B" : "rgba(245,158,11,0.3)"
+                  }
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+                <SvgLine
+                  {...l5000}
+                  stroke={
+                    displayPoints >= 5000 ? "#10B981" : "rgba(16,185,129,0.3)"
+                  }
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+              </Svg>
+
+              <View style={{ position: "absolute", alignItems: "center" }}>
                 <Text
                   style={{
-                    color: displayPoints >= 2000 ? "#FFFFFF" : theme.ink,
-                    fontSize: 18,
+                    color: theme.ink,
                     fontWeight: "900",
-                    textAlign: "center",
+                    fontSize: 44,
+                  }}
+                >
+                  {displayPoints}
+                </Text>
+                <Text
+                  style={{
+                    color: theme.muted,
+                    fontSize: 14,
+                    fontWeight: "700",
+                  }}
+                >
+                  {t("loyalty.points")}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={{
+                flex: 1,
+                paddingLeft: 0,
+                paddingTop: 20,
+                gap: 16,
+                width: "100%",
+              }}
+            >
+              <View>
+                <Text
+                  style={{
+                    color: theme.ink,
+                    fontSize: 24,
+                    fontWeight: "900",
                     marginBottom: 8,
                   }}
                 >
-                  {t("loyalty.rewards")}
+                  {manquants > 0
+                    ? t("loyalty.onTheWay")
+                    : t("loyalty.rewardReady")}
                 </Text>
                 <Text
-                  style={{
-                    color:
-                      displayPoints >= 2000
-                        ? "rgba(255,255,255,0.8)"
-                        : theme.muted,
-                    fontSize: 14,
-                    textAlign: "center",
-                  }}
+                  style={{ color: theme.muted, fontSize: 15, lineHeight: 22 }}
                 >
-                  {t("loyalty.rewardsDesc")}
+                  {manquants > 0
+                    ? t("loyalty.keepGoing", {
+                        count: manquants.toLocaleString("fr-FR"),
+                      })
+                    : t("loyalty.congrats")}
                 </Text>
-              </LinearGradient>
-
-              <TouchableOpacity
-                onPress={() => router.push("/(cart)/coupons" as any)}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 12,
-                  paddingVertical: 20,
-                  backgroundColor: theme.bg,
-                  borderTopWidth: 1,
-                  borderTopColor: theme.border,
-                }}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={{ color: theme.ink, fontWeight: "900", fontSize: 16 }}
-                >
-                  {displayPoints >= 2000
-                    ? t("loyalty.rewardReady")
-                    : t("loyalty.viewCoupons")}
-                </Text>
-                <Feather name="chevron-right" size={20} color={theme.ink} />
-
-                <View style={{ position: "absolute", right: 24 }}>
-                  {displayPoints >= 2000 ? (
-                    <View
-                      style={{
-                        backgroundColor: theme.danger,
-                        width: 12,
-                        height: 12,
-                        borderRadius: 6,
-                      }}
-                    />
-                  ) : (
-                    client?.Coupons &&
-                    client.Coupons.filter((c) => c.status === "active").length >
-                    0 && (
-                      <View
-                        style={{
-                          backgroundColor: theme.danger,
-                          width: 10,
-                          height: 10,
-                          borderRadius: 5,
-                        }}
-                      />
-                    )
-                  )}
-                </View>
-              </TouchableOpacity>
+              </View>
             </View>
           </View>
+
+          {/* Points History */}
           <View
             style={{
               backgroundColor: theme.card,
@@ -837,7 +685,7 @@ export default function CartProfileScreen() {
                 <Text
                   style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}
                 >
-                  Historique des points
+                  {t("loyalty.history")}
                 </Text>
               </View>
               <View
@@ -856,7 +704,7 @@ export default function CartProfileScreen() {
                   }}
                 >
                   {(client?.pointsHistory ?? HISTORIQUE_POINTS).length}{" "}
-                  transactions
+                  {t("loyalty.transactions")}
                 </Text>
               </View>
             </View>

@@ -278,4 +278,7 @@ export default {
   "product.toast_added_to_cart": "تمت الإضافة إلى السلة",
   "product.toast_thanks_review": "شكراً لتقييمك!",
   "product.toast_rating_saved": "تم حفظ التقييم!",
+
+  "loyalty.history": "سجل النقاط",
+  "loyalty.transactions": "معاملات",
 };

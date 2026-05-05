@@ -198,7 +198,8 @@ export default {
   "cashier.paymentValidated": "Paiement Validé",
   "cashier.purchaseValidated": "Achat Validé",
   "cashier.confirmAndFinish": "CONFIRMER ET TERMINER",
-  "cashier.validationDesc": "Veuillez confirmer que le paiement a été reçu et que les articles ont été vérifiés.",
+  "cashier.validationDesc":
+    "Veuillez confirmer que le paiement a été reçu et que les articles ont été vérifiés.",
   "common.backToHome": "Retour à l'accueil",
 
   // New Cart
@@ -361,25 +362,28 @@ export default {
 
   "product.frequently_bought": "Souvent achetés ensemble",
 
-"product.nutrition_title": "Analyse nutritionnelle",
-"product.nutrition_calories": "Calories",
-"product.nutrition_protein": "Protéines",
-"product.nutrition_carbs": "Glucides",
-"product.nutrition_fat": "Lipides",
-"product.nutrition_unit": "kcal / 100g",
+  "product.nutrition_title": "Analyse nutritionnelle",
+  "product.nutrition_calories": "Calories",
+  "product.nutrition_protein": "Protéines",
+  "product.nutrition_carbs": "Glucides",
+  "product.nutrition_fat": "Lipides",
+  "product.nutrition_unit": "kcal / 100g",
 
-"product.ingredients": "Ingrédients",
+  "product.ingredients": "Ingrédients",
 
-"product.reviews_title": "Avis des clients",
-"product.reviews_rate": "Notez ce produit",
-"product.reviews_no_reviews": "Pas encore d'avis",
-"product.reviews_your_rating": "Votre note enregistrée",
-"product.reviews_your_note": "Votre note",
+  "product.reviews_title": "Avis des clients",
+  "product.reviews_rate": "Notez ce produit",
+  "product.reviews_no_reviews": "Pas encore d'avis",
+  "product.reviews_your_rating": "Votre note enregistrée",
+  "product.reviews_your_note": "Votre note",
 
-"product.add_to_cart": "Ajouter au panier",
-"product.in_cart": "DANS LE PANIER",
+  "product.add_to_cart": "Ajouter au panier",
+  "product.in_cart": "DANS LE PANIER",
 
-"product.toast_added_to_cart": "Ajouté au panier",
-"product.toast_thanks_review": "Merci pour votre avis !",
-"product.toast_rating_saved": "Note enregistrée !"
+  "product.toast_added_to_cart": "Ajouté au panier",
+  "product.toast_thanks_review": "Merci pour votre avis !",
+  "product.toast_rating_saved": "Note enregistrée !",
+
+  "loyalty.history": "Historique des points",
+  "loyalty.transactions": "transactions",
 };

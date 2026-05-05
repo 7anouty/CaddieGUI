@@ -1,13 +1,14 @@
-import { Alergene, PreferenceAlimentaire } from "@/interfaces/interfaces";
+import { Alergene } from "@/interfaces/interfaces";
+import { Composants } from "@/src/api/users";
 import Header from "@/src/components/Header";
-import { EMAIL_RE, PHONE_RE, useAuth } from "@/src/context/AuthContext";
+import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -20,6 +21,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
 type Field = {
   key: "prenom" | "nom" | "email" | "numTelephone";
   label: string;
@@ -37,34 +39,98 @@ const ALLERGIES: Alergene[] = [
   "Soja",
   "Poisson",
 ];
-const PREFERENCES: PreferenceAlimentaire[] = [
+
+const PREFERENCES: string[] = [
   "Bio",
   "Végétarien",
   "Vegan",
-  "Sans colorant",
-  "Sans arôme",
+  "Sans gluten",
+  "Sans sucre",
+  "Sans lactose",
 ];
+
+const allergyMap: Record<Alergene, Composants> = {
+  Gluten: Composants.GLUTEN,
+  Lactose: Composants.LAIT,
+  Sucre: Composants.SUCRE,
+  Noix: Composants.NOIX,
+  Poisson: Composants.POISSON,
+  Soja: Composants.AROME,
+};
+
+const preferencesMap = {
+  Bio: "BIO",
+  Végétarien: "VEGETARIEN",
+  Vegan: "VEGAN",
+  "Sans gluten": "SANS_GLUTEN",
+  "Sans sucre": "SANS_SUCRE",
+  "Sans lactose": "SANS_LACTOSE",
+};
+
+// ✅ Reverse map for converting backend enum strings to display names
+const reversePreferencesMap = {
+  BIO: "Bio",
+  VEGETARIEN: "Végétarien",
+  VEGAN: "Vegan",
+  SANS_GLUTEN: "Sans gluten",
+  SANS_SUCRE: "Sans sucre",
+  SANS_LACTOSE: "Sans lactose",
+} as const;
+
+const reverseAllergyMap: Partial<Record<Composants, Alergene>> = {
+  [Composants.GLUTEN]: "Gluten",
+  [Composants.LAIT]: "Lactose",
+  [Composants.SUCRE]: "Sucre",
+  [Composants.NOIX]: "Noix",
+  [Composants.POISSON]: "Poisson",
+  [Composants.AROME]: "Soja",
+};
 
 export default function CartEditProfileScreen() {
   const { t } = useTranslation();
-  const { client, updateUser, updatePreferences } = useAuth();
+  const { client, utilisateur, updateUser } = useAuth();
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const router = useRouter();
 
   const [form, setForm] = useState({
-    prenom: client?.prenom ?? "",
-    nom: client?.nom ?? "",
-    email: client?.email ?? "",
-    numTelephone: client?.numTelephone ?? "",
+    prenom: utilisateur?.prenom ?? "",
+    nom: utilisateur?.nom ?? "",
+    email: utilisateur?.email ?? "",
+    numTelephone: utilisateur?.numTelephone ?? "",
   });
-  const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>(
-    client?.allergies ?? [],
-  );
-  const [selectedPreferences, setSelectedPreferences] = useState<
-    PreferenceAlimentaire[]
-  >(client?.preferences ?? []);
+  const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>([]);
+  const [selectedPreferences, setSelectedPreferences] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+
+  // ✅ Sync form with client data on mount and when client changes
+  useEffect(() => {
+    setForm({
+      prenom: utilisateur?.prenom ?? "",
+      nom: utilisateur?.nom ?? "",
+      email: utilisateur?.email ?? "",
+      numTelephone: utilisateur?.numTelephone ?? "",
+    });
+
+    // Convert backend allergies (Composants enums) to display names
+    const mappedAllergies = (client?.allergies ?? [])
+      .map((a: string) => {
+        const displayName =
+          reverseAllergyMap[a as keyof typeof reverseAllergyMap];
+        return displayName as Alergene | undefined;
+      })
+      .filter((a: string): a is Alergene => Boolean(a));
+    setSelectedAllergies(mappedAllergies);
+
+    // Convert backend preferences (enums) to display names
+    const mappedPreferences = (client?.preferences ?? [])
+      .map((p: string) => {
+        const key = p as keyof typeof reversePreferencesMap;
+        return reversePreferencesMap[key];
+      })
+      .filter(Boolean) as string[];
+    setSelectedPreferences(mappedPreferences);
+  }, [client, utilisateur]);
 
   const screenBg = theme.screen;
   const iconBg = isDark ? "rgba(34,197,94,0.12)" : "#E6F4EF";
@@ -103,15 +169,19 @@ export default function CartEditProfileScreen() {
       keyboardType: "phone-pad",
     },
   ];
+  const normalizedSelectedPreferences = selectedPreferences
+    .map((p) => preferencesMap[p as keyof typeof preferencesMap])
+    .sort();
+
+  const normalizedClientPreferences = (client?.preferences ?? []).sort();
   const hasChanges =
     form.prenom !== (client?.prenom ?? "") ||
     form.nom !== (client?.nom ?? "") ||
-    form.email !== (client?.email ?? "") ||
     form.numTelephone !== (client?.numTelephone ?? "") ||
     JSON.stringify(selectedAllergies.sort()) !==
       JSON.stringify([...(client?.allergies ?? [])].sort()) ||
-    JSON.stringify(selectedPreferences.sort()) !==
-      JSON.stringify([...(client?.preferences ?? [])].sort());
+    JSON.stringify(normalizedSelectedPreferences) !==
+      JSON.stringify(normalizedClientPreferences);
 
   const toggleAllergy = (a: Alergene) => {
     setSelectedAllergies((prev) =>
@@ -119,58 +189,83 @@ export default function CartEditProfileScreen() {
     );
   };
 
-  const togglePreference = (p: PreferenceAlimentaire) => {
+  const togglePreference = (p: string) => {
     setSelectedPreferences((prev) =>
       prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p],
     );
   };
 
   const handleSave = async () => {
-    const trimmed = {
-      prenom: form.prenom.trim(),
-      nom: form.nom.trim(),
-      email: form.email.trim(),
-      numTelephone: form.numTelephone.trim(),
-    };
+    const payload: any = {};
 
+    // ✅ Only send changed fields
+    if (form.prenom.trim() !== (client?.prenom ?? "")) {
+      payload.prenom = form.prenom.trim();
+    }
+
+    if (form.nom.trim() !== (client?.nom ?? "")) {
+      payload.nom = form.nom.trim();
+    }
+
+    if (form.numTelephone.trim() !== (client?.numTelephone ?? "")) {
+      payload.numTelephone = form.numTelephone.trim();
+    }
+
+    // ✅ Allergies mapping → backend enum
     if (
-      !trimmed.prenom ||
-      !trimmed.nom ||
-      !trimmed.email ||
-      !trimmed.numTelephone
+      JSON.stringify(selectedAllergies.sort()) !==
+      JSON.stringify([...(client?.allergies ?? [])].sort())
     ) {
-      Alert.alert(t("common.error"), t("form.fillAllFields"));
+      payload.allergies = selectedAllergies.map((a) => allergyMap[a]);
+    }
+
+    // ✅ Preferences mapping → backend enum (display names → enum values)
+    if (
+      JSON.stringify(selectedPreferences.sort()) !==
+      JSON.stringify([...(client?.preferences ?? [])].sort())
+    ) {
+      payload.preferencesAlimentaires = selectedPreferences
+        .map((p) => {
+          const key = p as keyof typeof preferencesMap;
+          return preferencesMap[key];
+        })
+        .filter(Boolean);
+    }
+
+    // 🚫 Nothing changed
+    if (Object.keys(payload).length === 0) {
       return;
     }
 
-    if (!EMAIL_RE.test(trimmed.email)) {
+    // ✅ Validation - validate email and phone format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phoneRegex = /^(?:\+213|0)[567]\d{8}$/; // Algerian phone: +213 or 0, then 5/6/7, then 8 digits
+
+    if (payload.email && !emailRegex.test(payload.email)) {
       Alert.alert(t("common.error"), t("auth.invalidEmail"));
       return;
     }
 
-    if (!PHONE_RE.test(trimmed.numTelephone)) {
+    if (
+      payload.numTelephone &&
+      !phoneRegex.test(payload.numTelephone.replace(/\s/g, ""))
+    ) {
       Alert.alert(t("common.error"), t("auth.invalidPhone"));
       return;
     }
-    setSaving(true);
-    const result = await updateUser(trimmed);
-    const prefResult = await updatePreferences(
-      "done",
-      selectedAllergies,
-      selectedPreferences,
-    );
-    setSaving(false);
 
-    if (result.error || prefResult.error) {
-      Alert.alert(
-        t("common.error"),
-        result.error || prefResult.error || t("common.error"),
-      );
-      return;
+    try {
+      setSaving(true);
+
+      await updateUser(payload);
+      console.log("client preferences after save:", client?.preferences);
+      if (router.canGoBack()) router.back();
+      else router.replace("/(cart)");
+    } catch (e) {
+      Alert.alert(t("common.error"), "Update failed");
+    } finally {
+      setSaving(false);
     }
-
-    if (router.canGoBack()) router.back();
-    else router.replace("/(cart)");
   };
 
   return (
@@ -327,22 +422,29 @@ export default function CartEditProfileScreen() {
                       <TextInput
                         value={form[field.key]}
                         onChangeText={(text) =>
+                          field.key !== "email" &&
                           setForm((prev) => ({ ...prev, [field.key]: text }))
                         }
+                        editable={field.key !== "email"}
                         placeholder={field.placeholder}
                         placeholderTextColor={theme.muted + "80"}
                         keyboardType={field.keyboardType ?? "default"}
                         autoCapitalize={field.autoCapitalize ?? "words"}
                         style={{
-                          backgroundColor: inputBg,
+                          backgroundColor:
+                            field.key === "email"
+                              ? theme.muted + "15"
+                              : inputBg,
                           borderRadius: 14,
                           borderWidth: 1,
                           borderColor: theme.border,
                           paddingHorizontal: 16,
                           paddingVertical: 12,
-                          color: theme.ink,
+                          color:
+                            field.key === "email" ? theme.muted : theme.ink,
                           fontSize: 15,
                           fontWeight: "600",
+                          opacity: field.key === "email" ? 0.6 : 1,
                         }}
                       />
                     </View>
@@ -473,6 +575,7 @@ export default function CartEditProfileScreen() {
                     </View>
                   </View>
                 </View>
+
                 <View
                   style={{
                     backgroundColor: theme.card,
