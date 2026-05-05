@@ -1,5 +1,6 @@
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product } from "@/src/data/products";
+import { formatDA } from "@/src/utils/format";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
@@ -191,7 +192,7 @@ export default function ProductOverlay({
                             {product.name}
                         </Text>
                         <Text style={[styles.productPrice, { color: theme.brand }]}>
-                            {product.price.toLocaleString("fr-FR")} DA
+                            {formatDA(product.price)}
                         </Text>
                         {product.weight && (
                             <Text style={[styles.productWeight, { color: theme.muted }]}>

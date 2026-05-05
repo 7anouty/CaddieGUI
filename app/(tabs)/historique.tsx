@@ -13,6 +13,7 @@ import {
     usePurchaseHistory
 } from "@/src/hooks/usePurchaseHistory";
 import { C } from "@/src/theme";
+import { formatDA, formatDate } from "@/src/utils/format";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -32,17 +33,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatDate(d: Date): string {
-    return d.toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
-
-function formatDA(amount: number): string {
-    return `${Math.round(amount).toLocaleString("fr-FR")} DA`;
-}
 
 function shortRecu(numRecu: string): string {
     return numRecu.slice(-8).toUpperCase();

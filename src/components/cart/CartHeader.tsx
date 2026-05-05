@@ -1,6 +1,7 @@
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useAuth } from "@/src/context/AuthContext";
+import { formatDA } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -181,7 +182,7 @@ export default function CartHeader({
               {t("wallet.balanceLabel")}
             </Text>
             <Text style={{ color: "white", fontSize: 15, fontWeight: "900" }}>
-              {walletBalance.toLocaleString("fr-FR")} DA
+              {formatDA(walletBalance)}
             </Text>
           </View>
           <View

@@ -1,6 +1,7 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { CATEGORIES, Product } from "@/src/data/products";
+import { formatDA } from "@/src/utils/format";
 import { C } from "@/src/theme";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -40,7 +41,7 @@ export default function ProductCard({
       id: product.id,
       icon: product.icon,
       name: product.name,
-      price: `${product.price} DA`,
+      price: formatDA(product.price),
       cat: catInfo?.label ?? product.category,
       catColor: theme.brand,
       catBg: theme.brandSoft,
@@ -245,14 +246,14 @@ export default function ProductCard({
             marginBottom: 10,
           }}
         >
-          <Text
+            <Text
             style={{
               color: isDark ? theme.ink : theme.muted,
               fontSize: isTablet ? 18 : 15,
               fontWeight: "900",
             }}
           >
-            {product.price.toLocaleString("fr-FR")} DA
+            {formatDA(product.price)}
           </Text>
           {product.originalPrice && (
             <Text
@@ -263,7 +264,7 @@ export default function ProductCard({
                 textDecorationLine: "line-through",
               }}
             >
-              {product.originalPrice.toLocaleString("fr-FR")}
+              {formatDA(product.originalPrice)}
             </Text>
           )}
         </View>

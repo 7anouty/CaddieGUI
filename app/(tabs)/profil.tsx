@@ -2,6 +2,7 @@ import Header from "@/src/components/Header";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { formatDate } from "@/src/utils/format";
 import { C } from "@/src/theme";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -271,11 +272,7 @@ export default function ProfilScreen() {
             {
                 icone: "calendar",
                 label: t("profile.memberSince"),
-                valeur: createdAt?.toLocaleDateString("fr-FR", {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                }),
+                valeur: createdAt ? formatDate(createdAt) : "—",
             },
         ];
 

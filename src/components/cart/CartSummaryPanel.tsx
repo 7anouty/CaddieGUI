@@ -1,5 +1,6 @@
 import { CartItem, useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { formatDA } from "@/src/utils/format";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -299,7 +300,7 @@ export default function CartSummaryPanel({
                           fontWeight: "600",
                         }}
                       >
-                        {item.product.price.toLocaleString("fr-FR")} DA /{" "}
+                        {formatDA(item.product.price)} /{" "}
                         {item.product.unit}
                       </Text>
                     </View>
@@ -411,10 +412,7 @@ export default function CartSummaryPanel({
                         fontWeight: "900",
                       }}
                     >
-                      {(
-                        item.product.price * (item.weight ?? item.qty)
-                      ).toLocaleString("fr-FR")}{" "}
-                      DA
+                      {formatDA(item.product.price * (item.weight ?? item.qty))}
                     </Text>
                   </View>
                 </View>
@@ -441,7 +439,7 @@ export default function CartSummaryPanel({
               {t("cashier.receiptSubtotal")}
             </Text>
             <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>
-              {subtotal.toLocaleString("fr-FR")} DA
+              {formatDA(subtotal)}
             </Text>
           </View>
 
@@ -468,7 +466,7 @@ export default function CartSummaryPanel({
                   fontWeight: "800",
                 }}
               >
-                -{savings.toLocaleString("fr-FR")} DA
+                -{formatDA(savings)}
               </Text>
             </View>
           )}
@@ -511,7 +509,7 @@ export default function CartSummaryPanel({
                 {t("cart.total").toUpperCase()}
               </Text>
               <Text style={{ color: C.white, fontSize: 24, fontWeight: "900" }}>
-                {(subtotal - savings).toLocaleString("fr-FR")} DA
+                {formatDA(subtotal - savings)}
               </Text>
             </View>
             <View

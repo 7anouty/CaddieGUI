@@ -1,5 +1,6 @@
 import { CartItem } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { formatDA } from "@/src/utils/format";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
@@ -199,7 +200,7 @@ export default function ScannerCartSidebar({
                       <Text
                         style={[styles.itemPrice, { color: theme.muted }]}
                       >
-                        {item.product.price.toLocaleString("fr-FR")} DA
+                        {formatDA(item.product.price)}
                       </Text>
                     </View>
                     <TouchableOpacity
@@ -249,10 +250,7 @@ export default function ScannerCartSidebar({
                       </TouchableOpacity>
                     </View>
                     <Text style={[styles.lineTotal, { color: theme.ink }]}>
-                      {(item.product.price * item.qty).toLocaleString(
-                        "fr-FR",
-                      )}{" "}
-                      DA
+                      {formatDA(item.product.price * item.qty)}
                     </Text>
                   </View>
                 </View>
@@ -268,7 +266,7 @@ export default function ScannerCartSidebar({
               Total
             </Text>
             <Text style={[styles.totalValue, { color: theme.ink }]}>
-              {subtotal.toLocaleString("fr-FR")} DA
+              {formatDA(subtotal)}
             </Text>
           </View>
           <TouchableOpacity

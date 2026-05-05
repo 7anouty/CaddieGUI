@@ -1,5 +1,6 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { formatDA } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
@@ -88,7 +89,7 @@ const Header = ({
             }}
           >
             <Text style={{ color: "white", fontSize: 13, fontWeight: "800" }}>
-              {walletBalance.toLocaleString("fr-FR")} DA
+              {formatDA(walletBalance)}
             </Text>
           </TouchableOpacity>
         )}

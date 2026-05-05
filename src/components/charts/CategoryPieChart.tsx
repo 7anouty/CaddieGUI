@@ -1,6 +1,7 @@
 import { useTheme } from '@/src/context/ThemeContext';
 import { PurchaseRecord } from '@/src/hooks/usePurchaseHistory';
 import { C } from '@/src/theme';
+import { formatDA } from '@/src/utils/format';
 import { Feather } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
@@ -89,9 +90,6 @@ function describeArc(cx: number, cy: number, r: number, startAngle: number, endA
   return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
 }
 
-function formatDA(amount: number): string {
-  return `${Math.round(amount).toLocaleString('fr-FR')} DA`;
-}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 

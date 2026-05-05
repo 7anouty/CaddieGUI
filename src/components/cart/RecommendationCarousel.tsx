@@ -2,6 +2,7 @@ import { productsApi } from "@/src/api/products";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
+import { formatDA } from "@/src/utils/format";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -396,10 +397,10 @@ export default function RecommendationCarousel({
             </TouchableOpacity>
 
             <View style={{ alignItems: "flex-end", gap: 6 }}>
-              <Text
+                <Text
                 style={{ color: theme.brand, fontSize: 16, fontWeight: "900" }}
               >
-                {product.price.toLocaleString("fr-FR")} DA
+                {formatDA(product.price)}
               </Text>
               {qty === 0 ? (
                 <TouchableOpacity
