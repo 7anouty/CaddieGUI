@@ -1,20 +1,20 @@
 import { fideliteApi } from "@/src/api/fidelite";
+import { productsApi } from "@/src/api/products";
 import { recusApi } from "@/src/api/recus";
 import Header from "@/src/components/Header";
+import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { Product, mapBackendProduct } from "@/src/data/products";
 import { formatDate } from "@/src/utils/format";
+import { showToast } from "@/src/utils/toast";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { productsApi } from "@/src/api/products";
-import { SkeletonGrid } from "@/src/components/SkeletonLoader";
-import { useCart } from "@/src/context/CartContext";
-import { Product, mapBackendProduct } from "@/src/data/products";
-import { showToast } from "@/src/utils/toast";
 import {
     Alert,
     Dimensions,
@@ -436,29 +436,34 @@ export default function ProfilScreen() {
         icone: React.ComponentProps<typeof Feather>["name"];
         label: string;
         valeur: string | undefined;
+        isEditable?: boolean;
     }[] = [
             {
                 icone: "user",
                 label: t("profile.fullName"),
                 valeur: `${client?.prenom ?? ""} ${client?.nom ?? ""}`.trim() || "—",
+                isEditable: true,
             },
-            { icone: "at-sign", label: t("profile.username"), valeur: client?.username },
-            { icone: "phone", label: t("profile.phone"), valeur: client?.numTelephone },
-            { icone: "mail", label: t("profile.email"), valeur: client?.email },
+            { icone: "at-sign", label: t("profile.username"), valeur: client?.username, isEditable: true },
+            { icone: "phone", label: t("profile.phone"), valeur: client?.numTelephone, isEditable: true },
+            { icone: "mail", label: t("profile.email"), valeur: client?.email, isEditable: false },
             {
                 icone: "alert-triangle",
                 label: "Allergies",
                 valeur: (client?.allergies && client.allergies.length > 0) ? client.allergies.join(", ") : "Aucune",
+                isEditable: true,
             },
             {
                 icone: "settings",
                 label: "Préférences",
                 valeur: (client?.preferences && client.preferences.length > 0) ? client.preferences.join(", ") : "Aucune",
+                isEditable: true,
             },
             {
                 icone: "calendar",
                 label: t("profile.memberSince"),
                 valeur: createdAt ? formatDate(createdAt) : "—",
+                isEditable: false,
             },
         ];
 
@@ -641,7 +646,9 @@ export default function ProfilScreen() {
                                                 {row.valeur ?? "—"}
                                             </Text>
                                         </View>
-                                        <Feather name="chevron-right" size={15} color={theme.muted} />
+                                        {row.isEditable !== false && (
+                                            <Feather name="chevron-right" size={15} color={theme.muted} />
+                                        )}
                                     </View>
                                 ))}
                                 <View
@@ -864,526 +871,528 @@ export default function ProfilScreen() {
                                                 fontWeight: "700",
                                                 letterSpacing: 1.2,
                                                 textTransform: "uppercase",
-                                                Historique des points
-                                        </Text>
-                                    <View
-                                        style={{
-                                            backgroundColor: theme.bg,
-                                            borderRadius: 20,
-                                            paddingHorizontal: 8,
-                                            paddingVertical: 3,
-                                        }}
-                                    >
-                                        <Text
-                                            style={{
-                                                color: theme.brand,
-                                                fontSize: 11,
-                                                fontWeight: "700",
                                             }}
                                         >
-                                            {pointsHistory.length}
+                                            Historique des points
                                         </Text>
-                                    </View>
-                                </View>
-
-                                {pointsHistory.length === 0 ? (
-                                    <View style={{ padding: 24, alignItems: 'center' }}>
-                                        <Text style={{ color: theme.muted }}>Aucun historique disponible</Text>
-                                    </View>
-                                ) : pointsHistory.map((entree, i) => {
-                                    const amount = Number(entree.amount) || 0;
-                                    const positif = amount > 0;
-                                    return (
                                         <View
-                                            key={entree.id || i}
                                             style={{
-                                                flexDirection: "row",
-                                                alignItems: "center",
-                                                paddingHorizontal: 16,
-                                                paddingVertical: 13,
-                                                gap: 12,
-                                                borderBottomWidth: i < pointsHistory.length - 1 ? 1 : 0,
-                                                borderBottomColor: theme.border,
+                                                backgroundColor: theme.bg,
+                                                borderRadius: 20,
+                                                paddingHorizontal: 8,
+                                                paddingVertical: 3,
                                             }}
                                         >
-                                            <View
-                                                style={{
-                                                    width: 36,
-                                                    height: 36,
-                                                    borderRadius: 10,
-                                                    flexShrink: 0,
-                                                    alignItems: "center",
-                                                    justifyContent: "center",
-                                                    backgroundColor: positif ? theme.bg : theme.danger + "1A",
-                                                }}
-                                            >
-                                                <Feather
-                                                    name={positif ? "plus-circle" : "minus-circle"}
-                                                    size={14}
-                                                    color={positif ? theme.brand : theme.danger}
-                                                />
-                                            </View>
-                                            <View style={{ flex: 1 }}>
-                                                <Text
-                                                    style={{
-                                                        color: theme.ink,
-                                                        fontSize: 13,
-                                                        fontWeight: "600",
-                                                    }}
-                                                >
-                                                    {entree.description || (positif ? "Gain de points" : "Utilisation de points")}
-                                                </Text>
-                                                <Text
-                                                    style={{ color: theme.muted, fontSize: 11, marginTop: 2 }}
-                                                >
-                                                    {formatDate(new Date(entree.createdAt))}
-                                                </Text>
-                                            </View>
                                             <Text
                                                 style={{
-                                                    fontSize: 13,
-                                                    fontWeight: "900",
-                                                    color: positif ? theme.brand : theme.danger,
+                                                    color: theme.brand,
+                                                    fontSize: 11,
+                                                    fontWeight: "700",
                                                 }}
                                             >
-                                                {positif ? "+" : ""}
-                                                {amount.toLocaleString("fr-FR")} pts
+                                                {pointsHistory.length}
                                             </Text>
                                         </View>
-                                    );
-                                })}
-                            </View>
+                                    </View>
+
+                                    {pointsHistory.length === 0 ? (
+                                        <View style={{ padding: 24, alignItems: 'center' }}>
+                                            <Text style={{ color: theme.muted }}>Aucun historique disponible</Text>
+                                        </View>
+                                    ) : pointsHistory.map((entree, i) => {
+                                        const amount = Number(entree.amount) || 0;
+                                        const positif = amount > 0;
+                                        return (
+                                            <View
+                                                key={entree.id || i}
+                                                style={{
+                                                    flexDirection: "row",
+                                                    alignItems: "center",
+                                                    paddingHorizontal: 16,
+                                                    paddingVertical: 13,
+                                                    gap: 12,
+                                                    borderBottomWidth: i < pointsHistory.length - 1 ? 1 : 0,
+                                                    borderBottomColor: theme.border,
+                                                }}
+                                            >
+                                                <View
+                                                    style={{
+                                                        width: 36,
+                                                        height: 36,
+                                                        borderRadius: 10,
+                                                        flexShrink: 0,
+                                                        alignItems: "center",
+                                                        justifyContent: "center",
+                                                        backgroundColor: positif ? theme.bg : theme.danger + "1A",
+                                                    }}
+                                                >
+                                                    <Feather
+                                                        name={positif ? "plus-circle" : "minus-circle"}
+                                                        size={14}
+                                                        color={positif ? theme.brand : theme.danger}
+                                                    />
+                                                </View>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text
+                                                        style={{
+                                                            color: theme.ink,
+                                                            fontSize: 13,
+                                                            fontWeight: "600",
+                                                        }}
+                                                    >
+                                                        {entree.description || (positif ? "Gain de points" : "Utilisation de points")}
+                                                    </Text>
+                                                    <Text
+                                                        style={{ color: theme.muted, fontSize: 11, marginTop: 2 }}
+                                                    >
+                                                        {formatDate(new Date(entree.createdAt))}
+                                                    </Text>
+                                                </View>
+                                                <Text
+                                                    style={{
+                                                        fontSize: 13,
+                                                        fontWeight: "900",
+                                                        color: positif ? theme.brand : theme.danger,
+                                                    }}
+                                                >
+                                                    {positif ? "+" : ""}
+                                                    {amount.toLocaleString("fr-FR")} pts
+                                                </Text>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
                             </View>
                         )}
 
-                    {/* ── Onglet Favoris ── */}
-                    {tab === "favoris" && (
-                        <View style={{ gap: 14 }}>
-                            {favLoading ? (
-                                <View style={{ paddingTop: 16 }}>
-                                    <SkeletonGrid columns={2} rows={3} cardWidth={CARD_WIDTH} />
-                                </View>
-                            ) : favoriteProducts.length === 0 ? (
-                                <View style={{ alignItems: "center", marginTop: 40, paddingHorizontal: 40, paddingBottom: 40 }}>
-                                    <View style={{ backgroundColor: theme.brandSoft, padding: 24, borderRadius: 100, marginBottom: 16 }}>
-                                        <Feather name="heart" size={36} color={theme.muted} />
+                        {/* ── Onglet Favoris ── */}
+                        {tab === "favoris" && (
+                            <View style={{ gap: 14 }}>
+                                {favLoading ? (
+                                    <View style={{ paddingTop: 16 }}>
+                                        <SkeletonGrid columns={2} rows={3} cardWidth={CARD_WIDTH} />
                                     </View>
-                                    <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900", textAlign: "center" }}>
-                                        Aucun favori
-                                    </Text>
-                                    <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center", marginTop: 6, lineHeight: 20 }}>
-                                        Appuyez sur le coeur d'un produit pour l'ajouter ici.
-                                    </Text>
+                                ) : favoriteProducts.length === 0 ? (
+                                    <View style={{ alignItems: "center", marginTop: 40, paddingHorizontal: 40, paddingBottom: 40 }}>
+                                        <View style={{ backgroundColor: theme.brandSoft, padding: 24, borderRadius: 100, marginBottom: 16 }}>
+                                            <Feather name="heart" size={36} color={theme.muted} />
+                                        </View>
+                                        <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900", textAlign: "center" }}>
+                                            Aucun favori
+                                        </Text>
+                                        <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center", marginTop: 6, lineHeight: 20 }}>
+                                            Appuyez sur le coeur d'un produit pour l'ajouter ici.
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                                        {favoriteProducts.map(item => (
+                                            <FavoriteProductCard
+                                                key={item.id}
+                                                product={item}
+                                                onToggleFavorite={handleToggleFavorite}
+                                                onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
+                                                onAddToCart={(p) => {
+                                                    addToCart(p);
+                                                    showToast("Ajouté au panier", p.name);
+                                                }}
+                                                theme={theme}
+                                                isDark={isDark}
+                                            />
+                                        ))}
+                                    </View>
+                                )}
+                            </View>
+                        )}
+                    </View>
+
+                    {/* ── Déconnexion ── */}
+                    {/* ── Section Wallet ── */}
+                    {tab === "wallet" && (
+                        <View style={{ gap: 24 }}>
+                            <LinearGradient
+                                colors={isDark ? ["#059669", "#064E3B"] : ["#10B981", "#059669"]}
+                                style={{
+                                    padding: 30,
+                                    borderRadius: 32,
+                                    shadowColor: "#059669",
+                                    shadowOpacity: 0.3,
+                                    shadowRadius: 20,
+                                    shadowOffset: { width: 0, height: 10 },
+                                    elevation: 10,
+                                }}
+                            >
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                    <View>
+                                        <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '800', letterSpacing: 1 }}>SOLDE DISPONIBLE</Text>
+                                        <Text style={{ color: 'white', fontSize: 42, fontWeight: '900', marginTop: 8 }}>{walletBalance.toLocaleString("fr-FR")} <Text style={{ fontSize: 24 }}>DA</Text></Text>
+                                    </View>
+                                    <View style={{ backgroundColor: 'rgba(255,255,255,0.2)', width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
+                                        <Feather name="wallet" size={28} color="white" />
+                                    </View>
                                 </View>
-                            ) : (
-                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                                    {favoriteProducts.map(item => (
-                                        <FavoriteProductCard
-                                            key={item.id}
-                                            product={item}
-                                            onToggleFavorite={handleToggleFavorite}
-                                            onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
-                                            onAddToCart={(p) => {
-                                                addToCart(p);
-                                                showToast("Ajouté au panier", p.name);
-                                            }}
-                                            theme={theme}
-                                            isDark={isDark}
-                                        />
+
+                                <TouchableOpacity
+                                    activeOpacity={0.9}
+                                    onPress={() => setWalletModalVisible(true)}
+                                    style={{
+                                        backgroundColor: 'white',
+                                        borderRadius: 20,
+                                        paddingVertical: 18,
+                                        alignItems: 'center',
+                                        marginTop: 30,
+                                        flexDirection: 'row',
+                                        justifyContent: 'center',
+                                        gap: 10
+                                    }}
+                                >
+                                    <Feather name="plus-circle" size={20} color="#059669" />
+                                    <Text style={{ color: '#059669', fontSize: 16, fontWeight: '900' }}>RECHARGER LE WALLET</Text>
+                                </TouchableOpacity>
+                            </LinearGradient>
+
+                            <View style={{ backgroundColor: theme.card, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: theme.border }}>
+                                <Text style={{ color: theme.ink, fontSize: 18, fontWeight: '900', marginBottom: 20 }}>Dernières Transactions</Text>
+                                <View style={{ gap: 16 }}>
+                                    {walletHistory.length === 0 ? (
+                                        <View style={{ padding: 20, alignItems: 'center' }}>
+                                            <Text style={{ color: theme.muted }}>Aucune transaction récente</Text>
+                                        </View>
+                                    ) : walletHistory.map((recu, i) => (
+                                        <View key={recu.id || i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                                            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+                                                <Feather name="shopping-bag" size={20} color={theme.brand} />
+                                            </View>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '800' }}>Achat Caddie</Text>
+                                                <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600' }}>{formatDate(new Date(recu.dateCreation || recu.createdAt))}</Text>
+                                            </View>
+                                            <Text style={{ color: theme.danger, fontSize: 16, fontWeight: '900' }}>-{recu.total?.toLocaleString("fr-FR") ?? "0"} DA</Text>
+                                        </View>
                                     ))}
                                 </View>
-                            )}
+                            </View>
                         </View>
                     )}
-                </View>
 
-                {/* ── Déconnexion ── */}
-                {/* ── Section Wallet ── */}
-                {tab === "wallet" && (
-                    <View style={{ gap: 24 }}>
-                        <LinearGradient
-                            colors={isDark ? ["#059669", "#064E3B"] : ["#10B981", "#059669"]}
+                    <TouchableOpacity
+                        onPress={handleSignOut}
+                        style={{
+                            marginTop: 10,
+                            marginBottom: 20,
+                            borderRadius: 14,
+                            borderWidth: 1,
+                            borderColor: theme.danger,
+                            backgroundColor: theme.danger + "10",
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 8,
+                            paddingVertical: 14,
+                        }}
+                        activeOpacity={0.8}
+                    >
+                        <Feather name="log-out" size={16} color={theme.danger} />
+                        <Text
                             style={{
-                                padding: 30,
-                                borderRadius: 32,
-                                shadowColor: "#059669",
-                                shadowOpacity: 0.3,
-                                shadowRadius: 20,
-                                shadowOffset: { width: 0, height: 10 },
-                                elevation: 10,
+                                color: theme.danger,
+                                fontSize: 13,
+                                fontWeight: "700",
+                                letterSpacing: 0.5,
                             }}
                         >
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                <View>
-                                    <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '800', letterSpacing: 1 }}>SOLDE DISPONIBLE</Text>
-                                    <Text style={{ color: 'white', fontSize: 42, fontWeight: '900', marginTop: 8 }}>{walletBalance.toLocaleString("fr-FR")} <Text style={{ fontSize: 24 }}>DA</Text></Text>
-                                </View>
-                                <View style={{ backgroundColor: 'rgba(255,255,255,0.2)', width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
-                                    <Feather name="wallet" size={28} color="white" />
-                                </View>
-                            </View>
-
-                            <TouchableOpacity
-                                activeOpacity={0.9}
-                                onPress={() => setWalletModalVisible(true)}
-                                style={{
-                                    backgroundColor: 'white',
-                                    borderRadius: 20,
-                                    paddingVertical: 18,
-                                    alignItems: 'center',
-                                    marginTop: 30,
-                                    flexDirection: 'row',
-                                    justifyContent: 'center',
-                                    gap: 10
-                                }}
-                            >
-                                <Feather name="plus-circle" size={20} color="#059669" />
-                                <Text style={{ color: '#059669', fontSize: 16, fontWeight: '900' }}>RECHARGER LE WALLET</Text>
-                            </TouchableOpacity>
-                        </LinearGradient>
-
-                        <View style={{ backgroundColor: theme.card, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: theme.border }}>
-                            <Text style={{ color: theme.ink, fontSize: 18, fontWeight: '900', marginBottom: 20 }}>Dernières Transactions</Text>
-                            <View style={{ gap: 16 }}>
-                                {walletHistory.length === 0 ? (
-                                    <View style={{ padding: 20, alignItems: 'center' }}>
-                                        <Text style={{ color: theme.muted }}>Aucune transaction récente</Text>
-                                    </View>
-                                ) : walletHistory.map((recu, i) => (
-                                    <View key={recu.id || i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                                        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-                                            <Feather name="shopping-bag" size={20} color={theme.brand} />
-                                        </View>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '800' }}>Achat Caddie</Text>
-                                            <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600' }}>{formatDate(new Date(recu.dateCreation || recu.createdAt))}</Text>
-                                        </View>
-                                        <Text style={{ color: theme.danger, fontSize: 16, fontWeight: '900' }}>-{recu.total?.toLocaleString("fr-FR") ?? "0"} DA</Text>
-                                    </View>
-                                ))}
-                            </View>
-                        </View>
-                    </View>
-                )}
-
-                <TouchableOpacity
-                    onPress={handleSignOut}
-                    style={{
-                        marginTop: 10,
-                        marginBottom: 20,
-                        borderRadius: 14,
-                        borderWidth: 1,
-                        borderColor: theme.danger,
-                        backgroundColor: theme.danger + "10",
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8,
-                        paddingVertical: 14,
-                    }}
-                    activeOpacity={0.8}
-                >
-                    <Feather name="log-out" size={16} color={theme.danger} />
-                    <Text
-                        style={{
-                            color: theme.danger,
-                            fontSize: 13,
-                            fontWeight: "700",
-                            letterSpacing: 0.5,
-                        }}
-                    >
-                        {t("profile.logout")}
-                    </Text>
-                </TouchableOpacity>
-            </View>
-
-            {/* Modal Paiement */}
-            <Modal
-                visible={payModalVisible}
-                animationType="slide"
-                transparent
-                onRequestClose={() => setPayModalVisible(false)}
-            >
-                <View
-                    style={{
-                        flex: 1,
-                        backgroundColor: "rgba(0,0,0,0.5)",
-                        justifyContent: "flex-end",
-                    }}
-                >
-                    <KeyboardAvoidingView
-                        behavior={Platform.OS === "ios" ? "padding" : "height"}
-                        style={{
-                            backgroundColor: theme.card,
-                            borderTopLeftRadius: 32,
-                            borderTopRightRadius: 32,
-                            padding: 24,
-                            paddingBottom: Platform.OS === "ios" ? 40 : 24,
-                        }}
-                    >
-                        <View
-                            style={{
-                                flexDirection: "row",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                marginBottom: 24,
-                            }}
-                        >
-                            <Text
-                                style={{ color: theme.ink, fontSize: 20, fontWeight: "900" }}
-                            >
-                                Détails de la carte
-                            </Text>
-                            <TouchableOpacity onPress={() => setPayModalVisible(false)}>
-                                <Feather name="x" size={24} color={theme.muted} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <View style={{ gap: 20 }}>
-                            <View>
-                                <Text
-                                    style={{
-                                        color: theme.muted,
-                                        fontSize: 12,
-                                        fontWeight: "700",
-                                        marginBottom: 8,
-                                    }}
-                                >
-                                    NUMÉRO DE CARTE
-                                </Text>
-                                <View
-                                    style={{
-                                        flexDirection: "row",
-                                        alignItems: "center",
-                                        backgroundColor: theme.bg,
-                                        borderRadius: 16,
-                                        borderWidth: 1,
-                                        borderColor: theme.border,
-                                        paddingHorizontal: 16,
-                                    }}
-                                >
-                                    <Feather name="credit-card" size={18} color={theme.brand} />
-                                    <TextInput
-                                        style={{
-                                            flex: 1,
-                                            height: 54,
-                                            marginLeft: 12,
-                                            color: theme.ink,
-                                            fontSize: 16,
-                                            fontWeight: "600",
-                                        }}
-                                        placeholder="0000 0000 0000 0000"
-                                        placeholderTextColor={theme.muted + "80"}
-                                        keyboardType="numeric"
-                                        value={cardNumber}
-                                        onChangeText={(t) => setCardNumber(formatCardNumber(t))}
-                                    />
-                                    <Text style={{ color: theme.brand, fontWeight: '800', fontSize: 10 }}>{cardNumber.length > 0 ? getCardBrand(cardNumber) : ''}</Text>
-                                </View>
-                            </View>
-
-                            <View style={{ flexDirection: "row", gap: 16 }}>
-                                <View style={{ flex: 1 }}>
-                                    <Text
-                                        style={{
-                                            color: theme.muted,
-                                            fontSize: 12,
-                                            fontWeight: "700",
-                                            marginBottom: 8,
-                                        }}
-                                    >
-                                        EXPIRATION
-                                    </Text>
-                                    <TextInput
-                                        style={{
-                                            backgroundColor: theme.bg,
-                                            borderRadius: 16,
-                                            borderWidth: 1,
-                                            borderColor: theme.border,
-                                            height: 54,
-                                            paddingHorizontal: 16,
-                                            color: theme.ink,
-                                            fontSize: 16,
-                                            fontWeight: "600",
-                                        }}
-                                        placeholder="MM/YY"
-                                        placeholderTextColor={theme.muted + "80"}
-                                        keyboardType="numeric"
-                                        value={cardExpiry}
-                                        onChangeText={(t) => setCardExpiry(formatExpiry(t))}
-                                    />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text
-                                        style={{
-                                            color: theme.muted,
-                                            fontSize: 12,
-                                            fontWeight: "700",
-                                            marginBottom: 8,
-                                        }}
-                                    >
-                                        CVV
-                                    </Text>
-                                    <TextInput
-                                        style={{
-                                            backgroundColor: theme.bg,
-                                            borderRadius: 16,
-                                            borderWidth: 1,
-                                            borderColor: theme.border,
-                                            height: 54,
-                                            paddingHorizontal: 16,
-                                            color: theme.ink,
-                                            fontSize: 16,
-                                            fontWeight: "600",
-                                        }}
-                                        placeholder="123"
-                                        placeholderTextColor={theme.muted + "80"}
-                                        keyboardType="numeric"
-                                        secureTextEntry
-                                        maxLength={3}
-                                        value={cardCvv}
-                                        onChangeText={setCardCvv}
-                                    />
-                                </View>
-                            </View>
-
-                            <TouchableOpacity
-                                onPress={handleSaveCard}
-                                style={{
-                                    backgroundColor: theme.brand,
-                                    borderRadius: 18,
-                                    height: 58,
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    marginTop: 8,
-                                }}
-                            >
-                                <Text
-                                    style={{ color: "#FFF", fontSize: 16, fontWeight: "900" }}
-                                >
-                                    Enregistrer la carte
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-                    </KeyboardAvoidingView>
+                            {t("profile.logout")}
+                        </Text>
+                    </TouchableOpacity>
                 </View>
-            </Modal>
 
-
-
-            <View style={{ height: 20 }}></View>
-            {/* Modal Recharge Wallet */}
-            <Modal
-                visible={walletModalVisible}
-                animationType="fade"
-                transparent
-                onRequestClose={() => setWalletModalVisible(false)}
-            >
-                <View
-                    style={{
-                        flex: 1,
-                        backgroundColor: "rgba(0,0,0,0.6)",
-                        justifyContent: "center",
-                        padding: 24,
-                    }}
+                {/* Modal Paiement */}
+                <Modal
+                    visible={payModalVisible}
+                    animationType="slide"
+                    transparent
+                    onRequestClose={() => setPayModalVisible(false)}
                 >
-                    <KeyboardAvoidingView
-                        behavior={Platform.OS === "ios" ? "padding" : "height"}
+                    <View
+                        style={{
+                            flex: 1,
+                            backgroundColor: "rgba(0,0,0,0.5)",
+                            justifyContent: "flex-end",
+                        }}
                     >
-                        <View
+                        <KeyboardAvoidingView
+                            behavior={Platform.OS === "ios" ? "padding" : "height"}
                             style={{
                                 backgroundColor: theme.card,
-                                borderRadius: 32,
+                                borderTopLeftRadius: 32,
+                                borderTopRightRadius: 32,
                                 padding: 24,
-                                shadowColor: "#000",
-                                shadowOpacity: 0.2,
-                                shadowRadius: 15,
-                                elevation: 10,
+                                paddingBottom: Platform.OS === "ios" ? 40 : 24,
                             }}
                         >
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-                                <Text style={{ color: theme.ink, fontSize: 20, fontWeight: '900' }}>Recharger mon Wallet</Text>
-                                <TouchableOpacity onPress={() => setWalletModalVisible(false)}>
+                            <View
+                                style={{
+                                    flexDirection: "row",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    marginBottom: 24,
+                                }}
+                            >
+                                <Text
+                                    style={{ color: theme.ink, fontSize: 20, fontWeight: "900" }}
+                                >
+                                    Détails de la carte
+                                </Text>
+                                <TouchableOpacity onPress={() => setPayModalVisible(false)}>
                                     <Feather name="x" size={24} color={theme.muted} />
                                 </TouchableOpacity>
                             </View>
 
-                            <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 16 }}>SÉLECTIONNER UN MONTANT</Text>
-
-                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
-                                {["1000", "2000", "5000", "10000"].map((amt) => (
-                                    <TouchableOpacity
-                                        key={amt}
-                                        onPress={() => setTopUpAmount(amt)}
+                            <View style={{ gap: 20 }}>
+                                <View>
+                                    <Text
                                         style={{
-                                            flex: 1,
-                                            minWidth: '45%',
-                                            paddingVertical: 14,
-                                            borderRadius: 16,
-                                            borderWidth: 2,
-                                            borderColor: topUpAmount === amt ? theme.brand : theme.border,
-                                            backgroundColor: topUpAmount === amt ? theme.brandSoft : theme.bg,
-                                            alignItems: 'center'
+                                            color: theme.muted,
+                                            fontSize: 12,
+                                            fontWeight: "700",
+                                            marginBottom: 8,
                                         }}
                                     >
-                                        <Text style={{ color: topUpAmount === amt ? theme.brand : theme.ink, fontSize: 16, fontWeight: '900' }}>{amt} DA</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
+                                        NUMÉRO DE CARTE
+                                    </Text>
+                                    <View
+                                        style={{
+                                            flexDirection: "row",
+                                            alignItems: "center",
+                                            backgroundColor: theme.bg,
+                                            borderRadius: 16,
+                                            borderWidth: 1,
+                                            borderColor: theme.border,
+                                            paddingHorizontal: 16,
+                                        }}
+                                    >
+                                        <Feather name="credit-card" size={18} color={theme.brand} />
+                                        <TextInput
+                                            style={{
+                                                flex: 1,
+                                                height: 54,
+                                                marginLeft: 12,
+                                                color: theme.ink,
+                                                fontSize: 16,
+                                                fontWeight: "600",
+                                            }}
+                                            placeholder="0000 0000 0000 0000"
+                                            placeholderTextColor={theme.muted + "80"}
+                                            keyboardType="numeric"
+                                            value={cardNumber}
+                                            onChangeText={(t) => setCardNumber(formatCardNumber(t))}
+                                        />
+                                        <Text style={{ color: theme.brand, fontWeight: '800', fontSize: 10 }}>{cardNumber.length > 0 ? getCardBrand(cardNumber) : ''}</Text>
+                                    </View>
+                                </View>
 
-                            <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8 }}>MONTANT PERSONNALISÉ</Text>
-                            <View style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                backgroundColor: theme.bg,
-                                borderRadius: 16,
-                                borderWidth: 1,
-                                borderColor: theme.border,
-                                paddingHorizontal: 16,
-                                marginBottom: 32
-                            }}>
-                                <Text style={{ color: theme.muted, fontSize: 18, fontWeight: '800' }}>DA</Text>
-                                <TextInput
-                                    style={{ flex: 1, height: 60, marginLeft: 12, color: theme.ink, fontSize: 20, fontWeight: '900' }}
-                                    placeholder="0.00"
-                                    placeholderTextColor={theme.muted + '80'}
-                                    keyboardType="numeric"
-                                    value={topUpAmount}
-                                    onChangeText={setTopUpAmount}
-                                />
-                            </View>
+                                <View style={{ flexDirection: "row", gap: 16 }}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text
+                                            style={{
+                                                color: theme.muted,
+                                                fontSize: 12,
+                                                fontWeight: "700",
+                                                marginBottom: 8,
+                                            }}
+                                        >
+                                            EXPIRATION
+                                        </Text>
+                                        <TextInput
+                                            style={{
+                                                backgroundColor: theme.bg,
+                                                borderRadius: 16,
+                                                borderWidth: 1,
+                                                borderColor: theme.border,
+                                                height: 54,
+                                                paddingHorizontal: 16,
+                                                color: theme.ink,
+                                                fontSize: 16,
+                                                fontWeight: "600",
+                                            }}
+                                            placeholder="MM/YY"
+                                            placeholderTextColor={theme.muted + "80"}
+                                            keyboardType="numeric"
+                                            value={cardExpiry}
+                                            onChangeText={(t) => setCardExpiry(formatExpiry(t))}
+                                        />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text
+                                            style={{
+                                                color: theme.muted,
+                                                fontSize: 12,
+                                                fontWeight: "700",
+                                                marginBottom: 8,
+                                            }}
+                                        >
+                                            CVV
+                                        </Text>
+                                        <TextInput
+                                            style={{
+                                                backgroundColor: theme.bg,
+                                                borderRadius: 16,
+                                                borderWidth: 1,
+                                                borderColor: theme.border,
+                                                height: 54,
+                                                paddingHorizontal: 16,
+                                                color: theme.ink,
+                                                fontSize: 16,
+                                                fontWeight: "600",
+                                            }}
+                                            placeholder="123"
+                                            placeholderTextColor={theme.muted + "80"}
+                                            keyboardType="numeric"
+                                            secureTextEntry
+                                            maxLength={3}
+                                            value={cardCvv}
+                                            onChangeText={setCardCvv}
+                                        />
+                                    </View>
+                                </View>
 
-                            <TouchableOpacity
-                                activeOpacity={0.9}
-                                onPress={async () => {
-                                    const amt = parseFloat(topUpAmount);
-                                    if (isNaN(amt) || amt <= 0) {
-                                        Alert.alert("Erreur", "Veuillez entrer un montant valide.");
-                                        return;
-                                    }
-                                    await topUpWallet(amt);
-                                    setWalletModalVisible(false);
-                                    setTopUpAmount("");
-                                    Alert.alert("Succès", `Votre wallet a été rechargé de ${amt} DA.`);
-                                }}
+                                <TouchableOpacity
+                                    onPress={handleSaveCard}
+                                    style={{
+                                        backgroundColor: theme.brand,
+                                        borderRadius: 18,
+                                        height: 58,
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        marginTop: 8,
+                                    }}
+                                >
+                                    <Text
+                                        style={{ color: "#FFF", fontSize: 16, fontWeight: "900" }}
+                                    >
+                                        Enregistrer la carte
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </KeyboardAvoidingView>
+                    </View>
+                </Modal>
+
+
+
+                <View style={{ height: 20 }}></View>
+                {/* Modal Recharge Wallet */}
+                <Modal
+                    visible={walletModalVisible}
+                    animationType="fade"
+                    transparent
+                    onRequestClose={() => setWalletModalVisible(false)}
+                >
+                    <View
+                        style={{
+                            flex: 1,
+                            backgroundColor: "rgba(0,0,0,0.6)",
+                            justifyContent: "center",
+                            padding: 24,
+                        }}
+                    >
+                        <KeyboardAvoidingView
+                            behavior={Platform.OS === "ios" ? "padding" : "height"}
+                        >
+                            <View
                                 style={{
-                                    backgroundColor: theme.brand,
-                                    borderRadius: 20,
-                                    paddingVertical: 18,
-                                    alignItems: 'center',
-                                    shadowColor: theme.brand,
-                                    shadowOpacity: 0.3,
-                                    shadowRadius: 10,
-                                    elevation: 5
+                                    backgroundColor: theme.card,
+                                    borderRadius: 32,
+                                    padding: 24,
+                                    shadowColor: "#000",
+                                    shadowOpacity: 0.2,
+                                    shadowRadius: 15,
+                                    elevation: 10,
                                 }}
                             >
-                                <Text style={{ color: 'white', fontSize: 16, fontWeight: '900' }}>CONFIRMER LA RECHARGE</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </KeyboardAvoidingView>
-                </View>
-            </Modal>
-        </ScrollView>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+                                    <Text style={{ color: theme.ink, fontSize: 20, fontWeight: '900' }}>Recharger mon Wallet</Text>
+                                    <TouchableOpacity onPress={() => setWalletModalVisible(false)}>
+                                        <Feather name="x" size={24} color={theme.muted} />
+                                    </TouchableOpacity>
+                                </View>
+
+                                <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 16 }}>SÉLECTIONNER UN MONTANT</Text>
+
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+                                    {["1000", "2000", "5000", "10000"].map((amt) => (
+                                        <TouchableOpacity
+                                            key={amt}
+                                            onPress={() => setTopUpAmount(amt)}
+                                            style={{
+                                                flex: 1,
+                                                minWidth: '45%',
+                                                paddingVertical: 14,
+                                                borderRadius: 16,
+                                                borderWidth: 2,
+                                                borderColor: topUpAmount === amt ? theme.brand : theme.border,
+                                                backgroundColor: topUpAmount === amt ? theme.brandSoft : theme.bg,
+                                                alignItems: 'center'
+                                            }}
+                                        >
+                                            <Text style={{ color: topUpAmount === amt ? theme.brand : theme.ink, fontSize: 16, fontWeight: '900' }}>{amt} DA</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+
+                                <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8 }}>MONTANT PERSONNALISÉ</Text>
+                                <View style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    backgroundColor: theme.bg,
+                                    borderRadius: 16,
+                                    borderWidth: 1,
+                                    borderColor: theme.border,
+                                    paddingHorizontal: 16,
+                                    marginBottom: 32
+                                }}>
+                                    <Text style={{ color: theme.muted, fontSize: 18, fontWeight: '800' }}>DA</Text>
+                                    <TextInput
+                                        style={{ flex: 1, height: 60, marginLeft: 12, color: theme.ink, fontSize: 20, fontWeight: '900' }}
+                                        placeholder="0.00"
+                                        placeholderTextColor={theme.muted + '80'}
+                                        keyboardType="numeric"
+                                        value={topUpAmount}
+                                        onChangeText={setTopUpAmount}
+                                    />
+                                </View>
+
+                                <TouchableOpacity
+                                    activeOpacity={0.9}
+                                    onPress={async () => {
+                                        const amt = parseFloat(topUpAmount);
+                                        if (isNaN(amt) || amt <= 0) {
+                                            Alert.alert("Erreur", "Veuillez entrer un montant valide.");
+                                            return;
+                                        }
+                                        await topUpWallet(amt);
+                                        setWalletModalVisible(false);
+                                        setTopUpAmount("");
+                                        Alert.alert("Succès", `Votre wallet a été rechargé de ${amt} DA.`);
+                                    }}
+                                    style={{
+                                        backgroundColor: theme.brand,
+                                        borderRadius: 20,
+                                        paddingVertical: 18,
+                                        alignItems: 'center',
+                                        shadowColor: theme.brand,
+                                        shadowOpacity: 0.3,
+                                        shadowRadius: 10,
+                                        elevation: 5
+                                    }}
+                                >
+                                    <Text style={{ color: 'white', fontSize: 16, fontWeight: '900' }}>CONFIRMER LA RECHARGE</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </KeyboardAvoidingView>
+                    </View>
+                </Modal>
+            </ScrollView>
         </SafeAreaView >
     );
 }

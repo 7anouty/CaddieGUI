@@ -154,13 +154,10 @@ export default function WeightScaleModal({
         );
 
         try {
-          console.log("➡️ BEFORE API CALL");
-          const res = await iotApi.getLatestWeight(idCaddie, {
+          const reading = await iotApi.getLatestWeight(idCaddie, {
             stableOnly: false,
           });
-          const reading = res?.data;
-          console.log("⬅️ AFTER API CALL:", reading);
-          console.log("[WeightScale] RAW:", reading);
+          console.log("[WeightScale] reading:", reading);
 
           if (!reading?.idWeightReading) return;
 

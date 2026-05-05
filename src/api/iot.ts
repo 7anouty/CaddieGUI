@@ -11,11 +11,9 @@ export interface WeightReading {
 
 export const iotApi = {
   getLatestWeight: async (
-    idCaddie = "cmoa8urxy000434wjtitwr3mj",
+    idCaddie: string,
     params?: { stableOnly?: boolean },
-  ) => {
-    const res = await api.get(`/iot/weight/${idCaddie}`, { params });
-    console.log(res.data)
-    return res.data.data;
+  ): Promise<WeightReading> => {
+    return api.get<WeightReading>(`/iot/weight/${idCaddie}`, { params }) as unknown as WeightReading;
   },
 };
