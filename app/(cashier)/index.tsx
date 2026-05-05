@@ -2,6 +2,8 @@ import { Client, MethodeDePaiement, Utilisateur } from "@/interfaces/interfaces"
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { buildPurchaseRecord } from "@/src/utils/cashier";
+import { productsApi } from "@/src/api/products";
+import { usersApi } from "@/src/api/users";
 import { showError } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
@@ -127,28 +129,14 @@ export default function CashierScreen() {
       // If no client identified yet, try to identify scanned user
       if (!client) {
         try {
-          const potentialUser: Utilisateur = JSON.parse(code);
-          if (potentialUser.idUtilisateur && potentialUser.username) {
-            identifyClient(potentialUser);
+          const res = await usersApi.getById(code);
+          const userData = (res as any).data ?? res;
+          if (userData) {
+            identifyClient(userData as unknown as Utilisateur);
             return;
           }
         } catch {
-          // Dev bypass
-          if (code === "u_1234567890") {
-            identifyClient({
-              idUtilisateur: code,
-              prenom: "Test",
-              nom: "User",
-              username: code,
-              numTelephone: "0600000000",
-              points: 9999,
-              couponsUtilises: [],
-              methodePaiement: "Espèces",
-            } as unknown as Utilisateur);
-            return;
-          }
-
-          // identifyClient lookup (Backend removed)
+          // Normal lookup failed, try SecureStore as fallback for recently logged in users
           const raw = await SecureStore.getItemAsync("caddie_user");
           if (raw) {
             const u: Utilisateur = JSON.parse(raw);
@@ -173,28 +161,30 @@ export default function CashierScreen() {
         return;
       lastScannedRef.current = { code, time: now };
 
-      // Look up product by ID (Backend removed - Using Dev Mock)
+      // Look up product by ID or Barcode
       try {
-        // Mock product for dev
-        const mockProduct = {
-          id: code,
-          name: `Produit ${code.slice(-4)}`,
-          price: 150,
+        const res = await productsApi.getByBarcode(code);
+        const productData = res.data ?? res;
+        
+        const product = {
+          id: productData.idProduit,
+          name: productData.nomProduit,
+          price: productData.prixP,
         };
 
         Vibration.vibrate(50);
         setLastScannedResult({
           code,
-          name: mockProduct.name,
-          price: mockProduct.price,
+          name: product.name,
+          price: product.price,
         });
         setTimeout(() => setLastScannedResult(null), 3500);
 
         setItems((prev) => {
-          const existing = prev.find((i) => i.productId === mockProduct.id);
+          const existing = prev.find((i) => i.productId === product.id);
           if (existing) {
             return prev.map((i) =>
-              i.productId === mockProduct.id
+              i.productId === product.id
                 ? { ...i, qty: i.qty + multiplier }
                 : i,
             );
@@ -202,9 +192,9 @@ export default function CashierScreen() {
           return [
             ...prev,
             {
-              productId: mockProduct.id,
-              name: mockProduct.name,
-              unitPrice: mockProduct.price,
+              productId: product.id,
+              name: product.name,
+              unitPrice: product.price,
               qty: multiplier,
             },
           ];
@@ -226,33 +216,28 @@ export default function CashierScreen() {
   const handleManualLookup = async () => {
     const input = manualIdInput.trim();
     if (!input) return;
-    // Dev bypass
-    if (input === "u_1234567890") {
-      identifyClient({
-        idUtilisateur: input,
-        prenom: "Test",
-        nom: "User",
-        username: input,
-        numTelephone: "0600000000",
-        points: 9999,
-        couponsUtilises: [],
-        methodePaiement: "Espèces",
-      } as unknown as Utilisateur);
-      setManualIdInput("");
-      return;
-    }
 
-    // Dev mock lookup
-    const raw = await SecureStore.getItemAsync("caddie_user");
-    if (raw) {
-      try {
-        const u = JSON.parse(raw) as Utilisateur;
-        if (u.idUtilisateur === 'u_1234567890' || u.numTelephone === input) {
-          identifyClient(u);
-          setManualIdInput("");
+    try {
+      const res = await usersApi.getById(input);
+      const userData = (res as any).data ?? res;
+      if (userData) {
+        identifyClient(userData as unknown as Utilisateur);
+        setManualIdInput("");
+        return;
+      }
+    } catch {
+      // Fallback to SecureStore
+      const raw = await SecureStore.getItemAsync("caddie_user");
+      if (raw) {
+        try {
+          const u = JSON.parse(raw) as Utilisateur;
+          if (u.numTelephone === input || u.idUtilisateur === input) {
+            identifyClient(u);
+            setManualIdInput("");
+          }
+        } catch {
+          Alert.alert(t("common.error"), t("cashier.clientValidateError"));
         }
-      } catch {
-        Alert.alert(t("common.error"), t("cashier.clientValidateError"));
       }
     }
   };
@@ -302,26 +287,28 @@ export default function CashierScreen() {
     const code = barcodeInput.trim();
     if (!code) return;
     try {
-      // Mock product for dev
-      const mockProduct = {
-        id: code,
-        name: `Article ${code.slice(-4)}`,
-        price: 300,
+      const res = await productsApi.getByBarcode(code);
+      const productData = res.data ?? res;
+      
+      const product = {
+        id: productData.idProduit,
+        name: productData.nomProduit,
+        price: productData.prixP,
       };
 
       setItems((prev) => {
-        const existing = prev.find((i) => i.productId === mockProduct.id);
+        const existing = prev.find((i) => i.productId === product.id);
         if (existing) {
           return prev.map((i) =>
-            i.productId === mockProduct.id ? { ...i, qty: i.qty + multiplier } : i,
+            i.productId === product.id ? { ...i, qty: i.qty + multiplier } : i,
           );
         }
         return [
           ...prev,
           {
-            productId: mockProduct.id,
-            name: mockProduct.name,
-            unitPrice: mockProduct.price,
+            productId: product.id,
+            name: product.name,
+            unitPrice: product.price,
             qty: multiplier,
           },
         ];
@@ -331,8 +318,8 @@ export default function CashierScreen() {
       barcodeRef.current?.focus();
     } catch {
       Alert.alert(
-        "Produit non trouve",
-        `Aucun produit ne correspond au code "${code}".`,
+        t("cashier.productNotFound"),
+        t("cashier.productNotFoundDesc", { code }),
       );
       setBarcodeInput("");
     }

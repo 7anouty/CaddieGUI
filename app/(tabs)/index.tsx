@@ -1,7 +1,7 @@
 import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import HeroCard from "@/src/components/HeroCard";
-import OffersBanner from "@/src/components/OffersBanner";
+import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import { SkeletonCarousel, SkeletonRow } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
@@ -23,7 +23,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -270,8 +269,6 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: 140 }}
       >
         <Header title="ACCUEIL" />
-        <OffersBanner />
-
         <HeroCard points={displayPoints} />
 
         {/* ── Recommendations Carousel ── */}
@@ -446,33 +443,6 @@ export default function HomeScreen() {
                 {displayUser?.idUtilisateur ?? "---"}
               </Text>
             </View>
-
-            {isAuthenticated && (
-              <TouchableOpacity
-                onPress={refreshQr}
-                activeOpacity={0.7}
-                style={{
-                  backgroundColor: iconBg,
-                  borderRadius: 20,
-                  paddingHorizontal: 12,
-                  paddingVertical: 7,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 4,
-                }}
-              >
-                <Feather name="refresh-cw" size={12} color={theme.brand} />
-                <Text
-                  style={{
-                    color: theme.brand,
-                    fontSize: 11,
-                    fontWeight: "700",
-                  }}
-                >
-                  Rafraichir
-                </Text>
-              </TouchableOpacity>
-            )}
           </View>
         </TextureOverlay>
 

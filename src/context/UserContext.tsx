@@ -12,7 +12,6 @@ import {
   ClientUpdatePayload
 } from "@/interfaces/interfaces";
 import { usersApi } from "@/src/api/users";
-import { MOCK_PURCHASE_HISTORY, MOCK_SHOPPING_LISTS } from "@/src/data/mockUserData";
 import * as SecureStore from "expo-secure-store";
 import React, {
   createContext,
@@ -88,11 +87,11 @@ function construireClient(base: Utilisateur, extra?: Partial<Client>): Client {
     ...base,
     idClient: extra?.idClient ?? `c_${Date.now()}`,
     points: base.points ?? 0,
-    listeAchats: extra?.listeAchats ?? MOCK_SHOPPING_LISTS,
+    listeAchats: extra?.listeAchats ?? [],
     preferences: extra?.preferences ?? [],
     allergies: extra?.allergies ?? [],
     favoris: extra?.favoris ?? [],
-    purchaseHistory: extra?.purchaseHistory ?? MOCK_PURCHASE_HISTORY,
+    purchaseHistory: extra?.purchaseHistory ?? [],
     walletBalance: extra?.walletBalance ?? 0,
   };
 }
@@ -133,14 +132,16 @@ export function UserProvider({
       (async () => {
         try {
           // Restore cached session first for fast startup
-          const raw = await SecureStore.getItemAsync(SESSION_KEY);
-          if (raw) {
-            try {
-              const session: SessionStockee = JSON.parse(raw);
-              if (session.type === "client") setClient(session.client);
-              else if (session.type === "employe") setEmploye(session.employe);
-            } catch {
-              // Corrupt session -- will be rebuilt from API
+          if (!isTablet) {
+            const raw = await SecureStore.getItemAsync(SESSION_KEY);
+            if (raw) {
+              try {
+                const session: SessionStockee = JSON.parse(raw);
+                if (session.type === "client") setClient(session.client);
+                else if (session.type === "employe") setEmploye(session.employe);
+              } catch {
+                // Corrupt session -- will be rebuilt from API
+              }
             }
           }
 

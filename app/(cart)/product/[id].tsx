@@ -179,7 +179,7 @@ function FrequentlyBoughtTogether({
   );
 }
 
-import { MOCK_PRODUCTS } from "@/src/data/mockProducts";
+
 import { useTranslation } from "react-i18next";
 
 export default function ProductDetailScreen() {
@@ -199,14 +199,6 @@ export default function ProductDetailScreen() {
   useEffect(() => {
     if (!id) return;
     setIsLoadingProduct(true);
-
-    // Check mock products first
-    const mockProduct = MOCK_PRODUCTS.find((p) => p.id === String(id));
-    if (mockProduct) {
-      setProduct(mockProduct);
-      setIsLoadingProduct(false);
-      return;
-    }
 
     productsApi
       .getById(String(id))

@@ -28,7 +28,7 @@ interface RecommendationCarouselProps {
   recommendedIds?: number[];
 }
 
-import { MOCK_PRODUCTS } from "@/src/data/mockProducts";
+
 import { useRouter } from "expo-router";
 
 export default function RecommendationCarousel({
@@ -48,14 +48,13 @@ export default function RecommendationCarousel({
         const all = (Array.isArray(data) ? data : []).map((p: any) =>
           mapBackendProduct(p),
         );
-        const combined = [...all, ...MOCK_PRODUCTS];
         const filtered = recommendedIds
-          .map((id) => combined.find((p) => p.id === String(id)))
+          .map((id) => all.find((p) => p.id === String(id)))
           .filter(Boolean) as Product[];
-        setProducts(filtered.length > 0 ? filtered : combined.slice(0, 5));
+        setProducts(filtered.length > 0 ? filtered : all.slice(0, 5));
       })
       .catch(() => {
-        setProducts(MOCK_PRODUCTS.slice(0, 5));
+        setProducts([]);
       });
   }, [recommendedIds]);
 

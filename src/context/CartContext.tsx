@@ -37,7 +37,6 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 import WeightScaleModal from "../components/cart/WeightScaleModal";
-import { MOCK_PRODUCTS } from "../data/mockProducts";
 
 interface CartProviderProps {
   children: ReactNode;
@@ -51,10 +50,7 @@ interface CartProviderProps {
 }
 
 export function CartProvider({ children, idCaddie }: CartProviderProps) {
-  const [cart, setCart] = useState<CartItem[]>([
-    { product: MOCK_PRODUCTS[0], qty: 2 },
-    { product: MOCK_PRODUCTS[1], qty: 1 },
-  ]);
+  const [cart, setCart] = useState<CartItem[]>([]);
 
   const [pendingWeightedProduct, setPendingWeightedProduct] =
     useState<Product | null>(null);

@@ -211,29 +211,7 @@ export default function IndexScreen() {
         return;
       }
 
-      // --- LOGIC ADDED HERE ---
-      let targetUser;
-      if (userId === "1234567890") {
-        // Manually grant access for this specific ID (Client)
-        targetUser = {
-          id: "1234567890",
-          prenom: "Test",
-          nom: "Master",
-          role: "client",
-        };
-      } else if (userId === "9876543210") {
-        // Manually grant access for this specific ID (Cashier)
-        targetUser = {
-          id: "9876543210",
-          prenom: "Caisse",
-          nom: "Admin",
-          role: "employe",
-        };
-      } else {
-        // Normal backend lookup
-        targetUser = await usersApi.getById(userId);
-      }
-      // --- END OF ADDED LOGIC ---
+      const targetUser = await usersApi.getById(userId);
 
       if (targetUser) {
         if ((targetUser as any).role !== "client") {
@@ -314,7 +292,7 @@ export default function IndexScreen() {
   const renderContent = () => (
     <View style={{ width: "100%", maxWidth: isTablet ? 480 : 420 }}>
       <Animated.View
-        style={{ transform: [{ translateY: titleAnim }], opacity: fadeAnim, left: 40 }}
+        style={{ transform: [{ translateY: titleAnim }], opacity: fadeAnim }}
       >
         <Animated.Image
           source={
@@ -323,12 +301,12 @@ export default function IndexScreen() {
               : require("@/assets/images/7anouty-dev-logo-light.png")
           }
           style={{
-            width: isTablet ? 450 : 160,
-            height: isTablet ? 400 : 160,
+            width: isTablet ? 450 : 180,
+            height: isTablet ? 400 : 180,
             resizeMode: "contain",
-            marginBottom: -145,
-            marginTop:-140,
-            left: -100,
+            alignSelf: isTablet ? "flex-start" : "center",
+            marginBottom: isTablet ? -145 : -40,
+            marginTop: isTablet ? -140 : 0,
             opacity: 1,
             transform: [{ translateY: 0 }],
           }}
@@ -340,7 +318,6 @@ export default function IndexScreen() {
           transform: [{ translateY: subtitleAnim }],
           opacity: fadeAnim,
           marginBottom: isTablet ? 30 : 36,
-          left : 10
         }}
       >
         <Text
@@ -357,7 +334,7 @@ export default function IndexScreen() {
       </Animated.View>
 
       <Animated.View
-        style={{ transform: [{ translateY: formAnim }], opacity: fadeAnim, left:-40 }}
+        style={{ transform: [{ translateY: formAnim }], opacity: fadeAnim }}
       >
         <BlurView
           intensity={Platform.OS === "ios" ? 80 : 100}

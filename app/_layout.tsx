@@ -61,7 +61,7 @@ export default function RootLayout() {
     }
   }, []);
   return (
-    <AuthProvider>
+    <AuthProvider isTablet={isTablet}>
       <AppProviders>
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />

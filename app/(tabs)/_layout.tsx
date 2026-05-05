@@ -1,15 +1,16 @@
 import PreferencesPopup from "@/src/components/PreferencesPopup";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Text, View } from "react-native";
+import { Dimensions, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from 'react-native-svg';
 
 function TabIcon({ name, focused, theme }: { name: any; focused: boolean; theme: any }) {
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 12 }}>
+    <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 0 }}>
       <Ionicons
         name={focused ? name : `${name}-outline`}
         size={24}
@@ -17,32 +18,17 @@ function TabIcon({ name, focused, theme }: { name: any; focused: boolean; theme:
         style={{ opacity: focused ? 1 : 0.7 }}
       />
       {focused && (
-        <View
-          style={{
-            marginTop: 4,
-            width: 4,
-            height: 4,
-            borderRadius: 2,
-            backgroundColor: theme.brand,
-          }}
-        />
+        <View style={{ marginTop: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.brand, }} />
       )}
     </View>
   );
 }
 
-function BadgeIcon({
-  path,
-  focused,
-  badge,
-}: {
-  path: string;
-  focused: boolean;
-  badge: number;
-  theme: any;
-}) {
+function BadgeIcon({ path, focused, badge, }: { path: string; focused: boolean; badge: number; theme: any; }) {
+
+  const { theme } = useTheme();
   return (
-    <View style={{ marginTop: 14, width: 32, height: 24, alignItems: "center" }}>
+    <View style={{ marginTop: 6, width: 32, height: 24, alignItems: "center" }}>
       <Svg
         width={24}
         height={24}
@@ -72,14 +58,7 @@ function BadgeIcon({
             borderColor: theme.card,
           }}
         >
-          <Text
-            style={{
-              color: "#FFF",
-              fontSize: 9,
-              fontWeight: "900",
-              lineHeight: 11,
-            }}
-          >
+          <Text style={{ color: "#FFF", fontSize: 9, fontWeight: "900", lineHeight: 11 }}>
             {badge > 99 ? "99+" : badge}
           </Text>
         </View>
@@ -91,12 +70,18 @@ function BadgeIcon({
 export default function TabsLayout() {
   const { theme, isDark } = useTheme();
   const { totalItems } = useCart();
+  const { isTablet } = useDeviceType();
   const insets = useSafeAreaInsets();
+  const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+  const MAX_WIDTH = 600;
+  const contentWidth = isTablet ? Math.min(SCREEN_WIDTH, MAX_WIDTH) : "100%";
 
   return (
     <View style={{ flex: 1 }}>
       <PreferencesPopup />
       <Tabs
+        creenContainerStyle={isTablet ? { width: contentWidth, alignSelf: "center", backgroundColor: theme.screen, } : {}}
         screenOptions={{
           headerShown: false,
           tabBarStyle: {
@@ -104,13 +89,13 @@ export default function TabsLayout() {
             shadowColor: theme.brand,
             shadowOffset: { width: 0, height: 10 },
             shadowOpacity: 0.12,
-            shadowRadius: 20,
-            height: 76,
-            paddingBottom: 10,
-            paddingTop: 6,
-            borderRadius: 38,
+            height: 84,
+            paddingBottom: insets.bottom > 0 ? 12 : 0,
+            paddingTop: 14,
+            borderRadius: 42,
             marginBottom: insets.bottom > 0 ? insets.bottom : 20,
-            marginHorizontal: 18,
+            marginHorizontal: isTablet ? (SCREEN_WIDTH - (typeof contentWidth === 'number' ? contentWidth : SCREEN_WIDTH) + 36) / 2 : 18,
+            width: isTablet ? (typeof contentWidth === 'number' ? contentWidth - 36 : '100%') : "auto",
             elevation: 10,
             borderTopWidth: 0,
             borderWidth: 1,
@@ -119,6 +104,7 @@ export default function TabsLayout() {
           },
           tabBarActiveTintColor: theme.brand,
           tabBarInactiveTintColor: theme.muted,
+          tabBarItemStyle: { justifyContent: 'center' },
           tabBarLabelStyle: { display: "none" },
         }}
       >
@@ -145,6 +131,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="favoris"
           options={{
+            href: null,
             title: "Favoris",
             tabBarIcon: ({ focused }) => (
               <TabIcon name="heart" focused={focused} theme={theme} />

@@ -1,22 +1,17 @@
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import LanguageSwitcher from "@/src/components/LanguageSwitcher";
 import PremiumButton from "@/src/components/PremiumButton";
-import {
-  DEMO_CREDENTIALS,
-  OFFLINE_DEMO_ENABLED,
-} from "@/src/config/offlineDemo";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import { BarcodeScanningResult, useCameraPermissions } from "expo-camera";
+import { BarcodeScanningResult } from "expo-camera";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
-  Image,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
@@ -24,7 +19,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 const AnimatedInput = ({
@@ -148,8 +143,6 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const [qrLive, setQrLive] = useState(false);
-  const [permission, requestPermission] = useCameraPermissions();
   const lastScanRef = useRef<{ value: string; time: number }>({
     value: "",
     time: 0,
@@ -248,7 +241,7 @@ export default function Login() {
       <View
         style={{
           alignItems: isTablet ? "flex-start" : "center",
-          marginBottom: isTablet ? 190 : 40,
+          marginBottom: isTablet ? 190 : 20,
         }}
       >
         <Animated.Image
@@ -258,11 +251,11 @@ export default function Login() {
               : require("@/assets/images/7anouty-dev-logo-light.png")
           }
           style={{
-            width: isTablet ? 560 : 160,
+            width: isTablet ? 560 : 200,
             height: isTablet ? 400 : 160,
             resizeMode: "contain",
-            marginBottom: -100,
-            left: -50,
+            marginBottom: isTablet ? -100 : -30,
+            alignSelf: isTablet ? "flex-start" : "center",
             opacity: fadeAnim,
             transform: [{ translateY: cardAnim }],
           }}
@@ -372,34 +365,7 @@ export default function Login() {
           onPress={handleLogin}
         />
 
-        {OFFLINE_DEMO_ENABLED ? (
-          <Text
-            style={{
-              color: theme.muted,
-              fontSize: 13,
-              fontWeight: "500",
-              marginTop: 16,
-              lineHeight: 20,
-            }}
-          >
-            Démo sans serveur : client{" "}
-            <Text style={{ color: theme.ink, fontWeight: "700" }}>
-              {DEMO_CREDENTIALS.client.username}
-            </Text>{" "}
-            /{" "}
-            <Text style={{ color: theme.ink, fontWeight: "700" }}>
-              {DEMO_CREDENTIALS.client.password}
-            </Text>
-            {" · "}caisse{" "}
-            <Text style={{ color: theme.ink, fontWeight: "700" }}>
-              {DEMO_CREDENTIALS.employe.username}
-            </Text>{" "}
-            /{" "}
-            <Text style={{ color: theme.ink, fontWeight: "700" }}>
-              {DEMO_CREDENTIALS.employe.password}
-            </Text>
-          </Text>
-        ) : null}
+
 
         <View
           style={{

@@ -13,7 +13,7 @@ interface HeroCardProps {
 }
 
 export default function HeroCard({ points = 0 }: HeroCardProps) {
-  const { user } = useAuth();
+  const { client } = useAuth();
   const { theme, isDark } = useTheme();
   const router = useRouter();
   const MAX_PTS = 5000;
@@ -76,8 +76,8 @@ export default function HeroCard({ points = 0 }: HeroCardProps) {
               </Text>
             </View>
 
-            <Text style={{ color: theme.ink, fontSize: 24, fontWeight: '900', marginBottom: 16 }}>
-              Bonjour, {user?.username ?? 'Client'}
+            <Text style={{ color: theme.ink, fontSize: 24, fontWeight: '900', marginBottom: 16 }} numberOfLines={1}>
+              Bonjour, {client?.prenom || client?.username || 'Client'}
             </Text>
 
             <View style={{ flexDirection: 'column', flexWrap: 'wrap', gap: 10 }}>

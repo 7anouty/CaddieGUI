@@ -26,7 +26,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { MOCK_PRODUCTS } from "@/src/data/mockProducts";
+
 
 export default function CartScreen() {
   const { t } = useTranslation();
@@ -55,10 +55,10 @@ export default function CartScreen() {
         const mapped = (Array.isArray(data) ? data : []).map((p: any) =>
           mapBackendProduct(p),
         );
-        setAllProducts([...mapped, ...MOCK_PRODUCTS]);
+        setAllProducts(mapped);
       })
       .catch(() => {
-        setAllProducts(MOCK_PRODUCTS);
+        setAllProducts([]);
       });
   }, []);
 

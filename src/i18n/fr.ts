@@ -255,7 +255,7 @@ export default {
   "profile.signOutBtn": "Déconnecter",
 
   // New Home
-  "home.recommended": "Recommandé pour vous",
+  "home.recommended": "Recommandations",
   "home.forYou": "Pour vous",
   "home.addedToCart": "Ajouté au panier",
   "home.quickConnect": "Connexion Rapide",

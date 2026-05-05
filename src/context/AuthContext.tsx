@@ -40,9 +40,9 @@ type AuthContextType = {
   signUp: (data: {
     username: string;
     password: string;
-    firstName: string;
-    lastName: string;
-    phone: string;
+    prenom: string;
+    nom: string;
+    numTelephone: string;
     email: string;
   }) => Promise<{ error?: string }>;
 
@@ -58,6 +58,7 @@ type AuthContextType = {
 
   walletBalance: number;
   walletPoints: number;
+  points: number;
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -74,7 +75,13 @@ const SESSION_KEY = "caddie_session";
 // PROVIDER
 // ─────────────────────────────────────────────────────────────
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ 
+  children,
+  isTablet = false,
+}: { 
+  children: ReactNode;
+  isTablet?: boolean;
+}) {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [role, setRole] = useState<Role | null>(null);
@@ -92,6 +99,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
+        if (isTablet) {
+          setIsLoading(false);
+          return;
+        }
         const token = await SecureStore.getItemAsync(TOKEN_KEY);
 
         if (token) {
@@ -100,8 +111,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const response = me.data ?? me;
           const user = response.utilisateur;
 
+          const reverseMapping: Record<string, string> = {
+            "GLUTEN": "Gluten",
+            "LAIT": "Lactose",
+            "SUCRE": "Sucre",
+            "NOIX": "Noix",
+            "SOJA": "Soja",
+            "POISSON": "Poisson",
+            "BIO": "Bio",
+            "VEGETARIEN": "Végétarien",
+            "VEGAN": "Vegan",
+            "SANS_COLORANT": "Sans colorant",
+            "SANS_AROME": "Sans arôme"
+          };
+
+          const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+
+          const mergedClient = {
+            ...user,
+            ...(user.client ?? {}),
+            preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+            allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
+          };
+
           setUtilisateur(user);
-          setClient(user.client ?? null);
+          setClient(mergedClient);
           setEmploye(user.employe ?? null);
           setUserId(user.idUtilisateur);
           setRole(
@@ -151,9 +185,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsAuthenticated(true);
 
       setUtilisateur(user);
-      setClient(user.client ?? null);
+      
+      const reverseMapping: Record<string, string> = {
+        "GLUTEN": "Gluten",
+        "LAIT": "Lactose",
+        "SUCRE": "Sucre",
+        "NOIX": "Noix",
+        "SOJA": "Soja",
+        "POISSON": "Poisson",
+        "BIO": "Bio",
+        "VEGETARIEN": "Végétarien",
+        "VEGAN": "Vegan",
+        "SANS_COLORANT": "Sans colorant",
+        "SANS_AROME": "Sans arôme"
+      };
+      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+
+      const mergedClient = {
+        ...user,
+        ...(user.client ?? {}),
+        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
+      };
+      setClient(mergedClient);
       setEmploye(user.employe ?? null);
-      await SecureStore.setItemAsync(TOKEN_KEY, token);
+
+      if (!isTablet) {
+        await SecureStore.setItemAsync(TOKEN_KEY, token);
+      }
 
       walkoutSocket.connect(token);
 
@@ -174,8 +233,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await authApi.register(data);
       return {};
     } catch (err: any) {
+      const errorData = err?.response?.data;
+      if (err?.response?.status === 400 || Array.isArray(errorData?.message)) {
+        return {
+          error: "Données d'inscription invalides. Veuillez vérifier vos informations.",
+        };
+      }
       return {
-        error: err?.response?.data?.message ?? "Signup failed",
+        error: errorData?.message ?? "Signup failed",
       };
     }
   };
@@ -210,7 +275,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const user = refreshed.data ?? refreshed;
 
       setUtilisateur(user);
-      setClient(user.client ?? null);
+
+      const reverseMapping: Record<string, string> = {
+        "GLUTEN": "Gluten",
+        "LAIT": "Lactose",
+        "SUCRE": "Sucre",
+        "NOIX": "Noix",
+        "SOJA": "Soja",
+        "POISSON": "Poisson",
+        "BIO": "Bio",
+        "VEGETARIEN": "Végétarien",
+        "VEGAN": "Vegan",
+        "SANS_COLORANT": "Sans colorant",
+        "SANS_AROME": "Sans arôme"
+      };
+      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+
+      const mergedClient = {
+        ...user,
+        ...(user.client ?? {}),
+        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
+      };
+      setClient(mergedClient);
       setEmploye(user.employe ?? null);
 
       return { data: user };
@@ -219,8 +306,68 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updatePreferences = async (_: any, __: any, ___: any) => {
-    return { ok: true };
+  const updatePreferences = async (
+    status: string,
+    allergies: string[],
+    preferences: string[],
+  ) => {
+    try {
+      // Map frontend strings to backend enums
+      const mapping: Record<string, string> = {
+        "Gluten": "GLUTEN",
+        "Lactose": "LAIT",
+        "Sucre": "SUCRE",
+        "Noix": "NOIX",
+        "Soja": "SOJA",
+        "Poisson": "POISSON",
+        "Bio": "BIO",
+        "Végétarien": "VEGETARIEN",
+        "Vegan": "VEGAN",
+        "Sans colorant": "SANS_COLORANT",
+        "Sans arôme": "SANS_AROME"
+      };
+
+      const mappedAllergies = allergies.map(a => mapping[a] || a.toUpperCase().replace(/\s+/g, "_"));
+      const mappedPreferences = preferences.map(p => mapping[p] || p.toUpperCase().replace(/\s+/g, "_"));
+
+      await usersApi.updateProfile({
+        allergies: mappedAllergies as any,
+        preferencesAlimentaires: mappedPreferences as any,
+      });
+
+      const refreshed = await usersApi.getMe();
+      const user = refreshed.data ?? refreshed;
+
+      setUtilisateur(user);
+
+      const reverseMapping: Record<string, string> = {
+        "GLUTEN": "Gluten",
+        "LAIT": "Lactose",
+        "SUCRE": "Sucre",
+        "NOIX": "Noix",
+        "SOJA": "Soja",
+        "POISSON": "Poisson",
+        "BIO": "Bio",
+        "VEGETARIEN": "Végétarien",
+        "VEGAN": "Vegan",
+        "SANS_COLORANT": "Sans colorant",
+        "SANS_AROME": "Sans arôme"
+      };
+      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+
+      const mergedClient = {
+        ...user,
+        ...(user.client ?? {}),
+        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
+      };
+      setClient(mergedClient);
+      setEmploye(user.employe ?? null);
+
+      return { ok: true };
+    } catch (err: any) {
+      return { error: err?.response?.data?.message ?? "Update failed" };
+    }
   };
 
   // ─────────────────────────────────────────────────────────────
@@ -246,7 +393,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateUser,
         updatePreferences,
         walletBalance: client?.solde ?? 0,
-        walletPoints: client?.solde ?? 0,
+        walletPoints: client?.points ?? 0,
+        points: client?.points ?? 0,
       }}
     >
       {children}

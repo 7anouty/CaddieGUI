@@ -254,16 +254,21 @@ export default function Register() {
     const res = await signUp({
       username,
       password,
-      firstName,
-      lastName,
-      phone,
+      prenom: firstName,
+      nom: lastName,
+      numTelephone: phone,
       email,
     });
     setLoading(false);
 
     if (res.error) {
-      // Afficher "réservé au personnel" comme erreur globale bien visible
-      setGlobalError(res.error);
+      // Hide detailed technical errors (security) and show a user-friendly message
+      const isDetailedError = Array.isArray(res.error) || (typeof res.error === 'string' && res.error.includes('property'));
+      const displayError = isDetailedError 
+        ? "Informations d'inscription invalides. Veuillez vérifier les champs." 
+        : res.error;
+      
+      setGlobalError(displayError);
       return;
     }
     // Inscription réussie → toujours client → route selon device
@@ -290,11 +295,11 @@ export default function Register() {
                 : require("@/assets/images/7anouty-dev-logo-light.png")
             }
             style={{
-              width: isTablet ? 560 : 160,
+              width: isTablet ? 560 : 200,
               height: isTablet ? 400 : 160,
               resizeMode: "contain",
-              marginBottom: -120,
-              left: -60,
+              marginBottom: isTablet ? -120 : -30,
+              alignSelf: isTablet ? "flex-start" : "center",
               opacity: 1,
               transform: [{ translateY: 0 }], 
             }}
@@ -322,7 +327,7 @@ export default function Register() {
         transform: [{ translateY: cardAnim }],
         opacity: cardOpacity,
         width: "100%",
-        maxWidth: isTablet ? 550 : 450,
+        maxWidth: isTablet ? 550 : 500,
         alignSelf: "center",
       }}
     >
