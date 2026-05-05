@@ -284,4 +284,7 @@ export default {
   "product.toast_added_to_cart": "Added to cart",
   "product.toast_thanks_review": "Thank you for your review!",
   "product.toast_rating_saved": "Rating saved!",
+
+  "loyalty.history": "Points History",
+  "loyalty.transactions": "transactions",
 };

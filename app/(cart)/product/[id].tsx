@@ -40,7 +40,6 @@ function RelatedProductCard({
   onAddToCart: () => void;
   theme: any;
 }) {
-  
   return (
     <TouchableOpacity
       activeOpacity={0.9}
@@ -151,7 +150,7 @@ function FrequentlyBoughtTogether({
             fontWeight: "900",
           }}
         >
-          {t('product.frequently_bought')}
+          {t("product.frequently_bought")}
         </Text>
       </View>
 
@@ -170,7 +169,7 @@ function FrequentlyBoughtTogether({
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
               onAddToCart={() => {
                 addToCart(item);
-                showToast(t('product.added_to_cart'), item.name);
+                showToast(t("product.added_to_cart"), item.name);
               }}
             />
           )}
@@ -576,7 +575,7 @@ export default function ProductDetailScreen() {
                 <TouchableOpacity
                   onPress={() => {
                     addToCart(product);
-                    showToast(t('product.added_to_cart'), product.name);
+                    showToast(t("product.added_to_cart"), product.name);
                   }}
                   style={{
                     backgroundColor: theme.brand,
@@ -597,7 +596,7 @@ export default function ProductDetailScreen() {
                   <Text
                     style={{ color: "#FFF", fontSize: 20, fontWeight: "900" }}
                   >
-                    {t('product.add_to_cart')}
+                    {t("product.add_to_cart")}
                   </Text>
                 </TouchableOpacity>
               ) : (
@@ -643,7 +642,7 @@ export default function ProductDetailScreen() {
                         fontWeight: "700",
                       }}
                     >
-                      {t('product.in_cart')}
+                      {t("product.in_cart")}
                     </Text>
                   </View>
                   <TouchableOpacity
@@ -670,6 +669,8 @@ export default function ProductDetailScreen() {
             maxWidth: screenWidth * 0.95,
             alignSelf: "center",
             width: "100%",
+            paddingHorizontal: 32,
+            paddingVertical: 24,
           }}
           showsVerticalScrollIndicator={false}
         >
@@ -757,30 +758,6 @@ export default function ProductDetailScreen() {
                   {product.weight}
                 </Text>
               </View>
-
-              {product.location && (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    backgroundColor: theme.card,
-                    paddingHorizontal: 24,
-                    paddingVertical: 18,
-                    borderRadius: 20,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    ...lightShadow,
-                  }}
-                >
-                  <Feather name="map-pin" size={20} color={theme.brand} />
-                  <Text
-                    style={{ color: theme.ink, fontWeight: "800", fontSize: 18 }}
-                  >
-                    Rayon: {product.location}
-                  </Text>
-                </View>
-              )}
             </View>
 
             <Text
@@ -804,7 +781,7 @@ export default function ProductDetailScreen() {
                     marginBottom: 32,
                   }}
                 >
-                  {t('product.nutrition_title')}
+                  {t("product.nutrition_title")}
                 </Text>
                 <View
                   style={{
@@ -835,25 +812,25 @@ export default function ProductDetailScreen() {
                           marginBottom: 8,
                         }}
                       >
-                        RAYON
+                        {t("product.nutrition_calories")}
                       </Text>
                       <Text
                         style={{
-                          color: theme.brand,
+                          color: theme.ink,
                           fontSize: 32,
                           fontWeight: "900",
                         }}
                       >
-                        {product.location || "N/A"}
+                        {product.nutrition.calories}
                       </Text>
                       <Text style={{ color: theme.muted, fontSize: 14 }}>
-                        Aisle
+                        kcal / 100g
                       </Text>
                     </View>
                   </View>
 
                   <NutrientRow
-                    label={t('product.proteins')}
+                    label={t("product.proteins")}
                     value={product.nutrition.protein}
                     unit="g"
                     percentage={Math.min(
@@ -873,7 +850,7 @@ export default function ProductDetailScreen() {
                     color="#F59E0B"
                   />
                   <NutrientRow
-                    label={t('product.fats')}
+                    label={t("product.fats")}
                     value={product.nutrition.fat}
                     unit="g"
                     percentage={Math.min(
@@ -938,7 +915,7 @@ export default function ProductDetailScreen() {
                   marginBottom: 24,
                 }}
               >
-                {t('product.reviews_title')}
+                {t("product.reviews_title")}
               </Text>
               <View
                 style={{
@@ -997,7 +974,7 @@ export default function ProductDetailScreen() {
                       marginBottom: 16,
                     }}
                   >
-                    {t('product.reviews_rate')}
+                    {t("product.reviews_rate")}
                   </Text>
                   <RatingStars
                     rating={client?.avis?.[product.id] || 0}
@@ -1009,8 +986,8 @@ export default function ProductDetailScreen() {
                     }}
                     label={
                       client?.avis?.[product.id]
-                        ? t('product.your_rating_saved')
-                        : t('product.tap_to_rate')
+                        ? t("product.your_rating_saved")
+                        : t("product.tap_to_rate")
                     }
                   />
                 </View>
@@ -1205,7 +1182,7 @@ export default function ProductDetailScreen() {
                 }
                 onRate={(r: number) => {
                   rateProduct(product.id, r);
-                  showToast(t('product.rating_saved'));
+                  showToast(t("product.rating_saved"));
                 }}
               />
             </View>
@@ -1237,28 +1214,6 @@ export default function ProductDetailScreen() {
                   {product.weight}
                 </Text>
               </View>
-
-              {product.location && (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    backgroundColor: theme.card,
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    ...lightShadow,
-                  }}
-                >
-                  <Feather name="map-pin" size={14} color={theme.brand} />
-                  <Text style={{ color: theme.ink, fontWeight: "800" }}>
-                    Rayon: {product.location}
-                  </Text>
-                </View>
-              )}
             </View>
 
             <Text
@@ -1282,14 +1237,13 @@ export default function ProductDetailScreen() {
                     marginBottom: 16,
                   }}
                 >
-                  {t('product.nutrition_table')}
+                  {t("product.nutrition_table")}
                 </Text>
                 <View style={{ flexDirection: "row", gap: 12 }}>
                   <NutritionChip
-                    label="Rayon"
-                    value={product.location as any || "C1"}
-                    unit=""
-                    color={theme.brand}
+                    label="Cal"
+                    value={product.nutrition.calories}
+                    unit="kcal"
                   />
                   <NutritionChip
                     label="Prot"
@@ -1413,7 +1367,7 @@ export default function ProductDetailScreen() {
                 <Text
                   style={{ color: "#FFF", fontSize: 18, fontWeight: "900" }}
                 >
-                  {t('product.add_to_cart')}
+                  {t("product.add_to_cart")}
                 </Text>
               </TouchableOpacity>
             ) : (
@@ -1452,7 +1406,7 @@ export default function ProductDetailScreen() {
                       fontWeight: "900",
                     }}
                   >
-                    {quantity} {t('product.in_cart')}
+                    {quantity} {t("product.in_cart")}
                   </Text>
                 </View>
                 <TouchableOpacity

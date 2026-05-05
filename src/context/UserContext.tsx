@@ -9,6 +9,7 @@ import {
   Produit,
   Recu,
   Utilisateur,
+  ClientUpdatePayload
 } from "@/interfaces/interfaces";
 import { usersApi } from "@/src/api/users";
 import { MOCK_PURCHASE_HISTORY, MOCK_SHOPPING_LISTS } from "@/src/data/mockUserData";
@@ -34,7 +35,7 @@ export type UserContextType = {
   employe: Employe | null;
   utilisateur: Client | Employe | null;
   updateUser: (
-    data: Partial<Pick<Client, "nom" | "prenom" | "email" | "numTelephone">>,
+    data: ClientUpdatePayload
   ) => Promise<{ error?: string }>;
   updatePreferences: (
     status: "wait" | "skip-phone" | "skip-cart" | "done",

@@ -1,6 +1,9 @@
 // Backend-aligned TypeScript DTOs
 // Matches Prisma schema + controller response shapes
 
+import { PreferenceAlimentaire } from "@/interfaces/interfaces";
+import { Composants } from "../api/users";
+
 export interface UserDTO {
   id: string;
   nom: string;
@@ -13,6 +16,15 @@ export interface UserDTO {
   createdAt: string;
   allergies: string[];
   preferencesAlimentaires: string[];
+  client?: {
+    allergies: Composants[];
+    preferencesAlimentaires: PreferenceAlimentaire[];
+    points?: number;
+    solde?: number;
+  } | null;
+
+  employe?: any | null;
+  gerant?: any | null;
 }
 
 export interface LoginResponseDTO {
@@ -36,7 +48,6 @@ export interface FideliteRewardDTO {
   discountPercent: number;
   isActive: boolean;
 }
-
 
 export interface PointsTransactionDTO {
   id: string;
