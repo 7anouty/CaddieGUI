@@ -10,6 +10,7 @@ import {
 } from "react";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
 import { usersApi } from "../api/users";
+import { setAuthToken } from "../api/client";
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -75,10 +76,10 @@ const SESSION_KEY = "caddie_session";
 // PROVIDER
 // ─────────────────────────────────────────────────────────────
 
-export function AuthProvider({ 
+export function AuthProvider({
   children,
   isTablet = false,
-}: { 
+}: {
   children: ReactNode;
   isTablet?: boolean;
 }) {
@@ -112,25 +113,30 @@ export function AuthProvider({
           const user = response.utilisateur;
 
           const reverseMapping: Record<string, string> = {
-            "GLUTEN": "Gluten",
-            "LAIT": "Lactose",
-            "SUCRE": "Sucre",
-            "NOIX": "Noix",
-            "SOJA": "Soja",
-            "POISSON": "Poisson",
-            "BIO": "Bio",
-            "VEGETARIEN": "Végétarien",
-            "VEGAN": "Vegan",
-            "SANS_COLORANT": "Sans colorant",
-            "SANS_AROME": "Sans arôme"
+            GLUTEN: "Gluten",
+            LAIT: "Lactose",
+            SUCRE: "Sucre",
+            NOIX: "Noix",
+            SOJA: "Soja",
+            POISSON: "Poisson",
+            BIO: "Bio",
+            VEGETARIEN: "Végétarien",
+            VEGAN: "Vegan",
+            SANS_COLORANT: "Sans colorant",
+            SANS_AROME: "Sans arôme",
           };
 
-          const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+          const mapBack = (arr: string[]) =>
+            (arr || []).map((val) => reverseMapping[val] || val);
 
           const mergedClient = {
             ...user,
             ...(user.client ?? {}),
-            preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+            preferences: mapBack(
+              user.client?.preferencesAlimentaires ??
+                user.preferencesAlimentaires ??
+                [],
+            ),
             allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
           };
 
@@ -174,7 +180,7 @@ export function AuthProvider({
 
       const user = data.user;
       const token = data.accessToken;
-
+      setAuthToken(token);
       const resolvedRole: Role =
         user.role === "EMPLOYE" || user.role === "GERANT"
           ? "employe"
@@ -185,26 +191,31 @@ export function AuthProvider({
       setIsAuthenticated(true);
 
       setUtilisateur(user);
-      
+
       const reverseMapping: Record<string, string> = {
-        "GLUTEN": "Gluten",
-        "LAIT": "Lactose",
-        "SUCRE": "Sucre",
-        "NOIX": "Noix",
-        "SOJA": "Soja",
-        "POISSON": "Poisson",
-        "BIO": "Bio",
-        "VEGETARIEN": "Végétarien",
-        "VEGAN": "Vegan",
-        "SANS_COLORANT": "Sans colorant",
-        "SANS_AROME": "Sans arôme"
+        GLUTEN: "Gluten",
+        LAIT: "Lactose",
+        SUCRE: "Sucre",
+        NOIX: "Noix",
+        SOJA: "Soja",
+        POISSON: "Poisson",
+        BIO: "Bio",
+        VEGETARIEN: "Végétarien",
+        VEGAN: "Vegan",
+        SANS_COLORANT: "Sans colorant",
+        SANS_AROME: "Sans arôme",
       };
-      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+      const mapBack = (arr: string[]) =>
+        (arr || []).map((val) => reverseMapping[val] || val);
 
       const mergedClient = {
         ...user,
         ...(user.client ?? {}),
-        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        preferences: mapBack(
+          user.client?.preferencesAlimentaires ??
+            user.preferencesAlimentaires ??
+            [],
+        ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
       setClient(mergedClient);
@@ -236,7 +247,8 @@ export function AuthProvider({
       const errorData = err?.response?.data;
       if (err?.response?.status === 400 || Array.isArray(errorData?.message)) {
         return {
-          error: "Données d'inscription invalides. Veuillez vérifier vos informations.",
+          error:
+            "Données d'inscription invalides. Veuillez vérifier vos informations.",
         };
       }
       return {
@@ -277,24 +289,29 @@ export function AuthProvider({
       setUtilisateur(user);
 
       const reverseMapping: Record<string, string> = {
-        "GLUTEN": "Gluten",
-        "LAIT": "Lactose",
-        "SUCRE": "Sucre",
-        "NOIX": "Noix",
-        "SOJA": "Soja",
-        "POISSON": "Poisson",
-        "BIO": "Bio",
-        "VEGETARIEN": "Végétarien",
-        "VEGAN": "Vegan",
-        "SANS_COLORANT": "Sans colorant",
-        "SANS_AROME": "Sans arôme"
+        GLUTEN: "Gluten",
+        LAIT: "Lactose",
+        SUCRE: "Sucre",
+        NOIX: "Noix",
+        SOJA: "Soja",
+        POISSON: "Poisson",
+        BIO: "Bio",
+        VEGETARIEN: "Végétarien",
+        VEGAN: "Vegan",
+        SANS_COLORANT: "Sans colorant",
+        SANS_AROME: "Sans arôme",
       };
-      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+      const mapBack = (arr: string[]) =>
+        (arr || []).map((val) => reverseMapping[val] || val);
 
       const mergedClient = {
         ...user,
         ...(user.client ?? {}),
-        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        preferences: mapBack(
+          user.client?.preferencesAlimentaires ??
+            user.preferencesAlimentaires ??
+            [],
+        ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
       setClient(mergedClient);
@@ -314,21 +331,25 @@ export function AuthProvider({
     try {
       // Map frontend strings to backend enums
       const mapping: Record<string, string> = {
-        "Gluten": "GLUTEN",
-        "Lactose": "LAIT",
-        "Sucre": "SUCRE",
-        "Noix": "NOIX",
-        "Soja": "SOJA",
-        "Poisson": "POISSON",
-        "Bio": "BIO",
-        "Végétarien": "VEGETARIEN",
-        "Vegan": "VEGAN",
+        Gluten: "GLUTEN",
+        Lactose: "LAIT",
+        Sucre: "SUCRE",
+        Noix: "NOIX",
+        Soja: "SOJA",
+        Poisson: "POISSON",
+        Bio: "BIO",
+        Végétarien: "VEGETARIEN",
+        Vegan: "VEGAN",
         "Sans colorant": "SANS_COLORANT",
-        "Sans arôme": "SANS_AROME"
+        "Sans arôme": "SANS_AROME",
       };
 
-      const mappedAllergies = allergies.map(a => mapping[a] || a.toUpperCase().replace(/\s+/g, "_"));
-      const mappedPreferences = preferences.map(p => mapping[p] || p.toUpperCase().replace(/\s+/g, "_"));
+      const mappedAllergies = allergies.map(
+        (a) => mapping[a] || a.toUpperCase().replace(/\s+/g, "_"),
+      );
+      const mappedPreferences = preferences.map(
+        (p) => mapping[p] || p.toUpperCase().replace(/\s+/g, "_"),
+      );
 
       await usersApi.updateProfile({
         allergies: mappedAllergies as any,
@@ -341,24 +362,29 @@ export function AuthProvider({
       setUtilisateur(user);
 
       const reverseMapping: Record<string, string> = {
-        "GLUTEN": "Gluten",
-        "LAIT": "Lactose",
-        "SUCRE": "Sucre",
-        "NOIX": "Noix",
-        "SOJA": "Soja",
-        "POISSON": "Poisson",
-        "BIO": "Bio",
-        "VEGETARIEN": "Végétarien",
-        "VEGAN": "Vegan",
-        "SANS_COLORANT": "Sans colorant",
-        "SANS_AROME": "Sans arôme"
+        GLUTEN: "Gluten",
+        LAIT: "Lactose",
+        SUCRE: "Sucre",
+        NOIX: "Noix",
+        SOJA: "Soja",
+        POISSON: "Poisson",
+        BIO: "Bio",
+        VEGETARIEN: "Végétarien",
+        VEGAN: "Vegan",
+        SANS_COLORANT: "Sans colorant",
+        SANS_AROME: "Sans arôme",
       };
-      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+      const mapBack = (arr: string[]) =>
+        (arr || []).map((val) => reverseMapping[val] || val);
 
       const mergedClient = {
         ...user,
         ...(user.client ?? {}),
-        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        preferences: mapBack(
+          user.client?.preferencesAlimentaires ??
+            user.preferencesAlimentaires ??
+            [],
+        ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
       setClient(mergedClient);

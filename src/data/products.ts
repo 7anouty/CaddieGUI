@@ -8,91 +8,106 @@ export type Category = {
 
 export const CATEGORIES: Category[] = [
   { id: "all", label: "Tous", icon: "grid" },
-  { id: "fruits", label: "Fruits & Legumes", icon: "sun" },
-  { id: "laitier", label: "Laitier", icon: "droplet" },
-  { id: "epicerie", label: "Epicerie", icon: "package" },
-  { id: "boissons", label: "Boissons", icon: "coffee" },
-  { id: "boulangerie", label: "Boulangerie", icon: "feather" },
-  { id: "viandes", label: "Viandes", icon: "heart" },
-  { id: "surgeles", label: "Surgeles", icon: "thermometer" },
-  { id: "snack", label: "Snack", icon: "zap" },
+  { id: "FRUITS_LEGUMES", label: "Fruits & Légumes", icon: "sun" },
+  { id: "LAITIER", label: "Laitier", icon: "droplet" },
+  { id: "EPICERIE", label: "Épicerie", icon: "package" },
+  { id: "BOISSON", label: "Boissons", icon: "coffee" },
+  { id: "BOULANGERIE", label: "Boulangerie", icon: "feather" },
+  { id: "VIANDE", label: "Viandes", icon: "heart" },
+  { id: "SURGELE", label: "Surgelés", icon: "thermometer" },
+  { id: "SNACK", label: "Snack", icon: "zap" },
 ];
 
-// Maps backend categorie enum to local category id for filtering
-export const BACKEND_CATEGORY_MAP: Record<string, string> = {
-  FRUITS_LEGUMES: "fruits",
-  LAITIER: "laitier",
-  EPICERIE: "epicerie",
-  BOISSON: "boissons",
-  BOULANGERIE: "boulangerie",
-  VIANDE: "viandes",
-  SURGELE: "surgeles",
-  SNACK: "snack",
+// Maps backend CategorieProduit enum to display names
+export const CATEGORY_LABELS: Record<string, string> = {
+  FRUITS_LEGUMES: "Fruits & Légumes",
+  LAITIER: "Laitier",
+  EPICERIE: "Épicerie",
+  BOISSON: "Boissons",
+  BOULANGERIE: "Boulangerie",
+  VIANDE: "Viandes",
+  SURGELE: "Surgelés",
+  SNACK: "Snack",
 };
 
-// Client-side product shape used across UI components.
-// Backend data is mapped to this shape via mapBackendProduct().
+// Icon lookup by backend category enum
+const CATEGORY_ICONS: Record<string, string> = {
+  FRUITS_LEGUMES: "sun",
+  LAITIER: "droplet",
+  EPICERIE: "package",
+  BOISSON: "coffee",
+  BOULANGERIE: "feather",
+  VIANDE: "heart",
+  SURGELE: "thermometer",
+  SNACK: "zap",
+};
+
+// Client-side product shape used across UI components
+// Backend data is mapped to this shape via mapBackendProduct()
 export type Product = {
   id: string;
   name: string;
   price: number;
-  originalPrice?: number;
   category: string;
   unit: string;
-  icon: string | ImageSourcePropType;
-  inStock: boolean;
+  icon: string;
+  inStock: string;
   discount?: number;
   description: string;
   weight?: string;
   location?: string;
-  image?: string;
+  image?: string | null;
   barcode?: string;
-  nutrition?: {
-    calories: number;
-    protein: number;
-    fat: number;
-    carbs: number;
-  };
+  quantity: number;
+  proteins?: number;
+  glucides?: number;
+  lipides?: number;
   ingredients?: string[];
-  tags?: string[];
+  preferences?: string[];
   rating: number;
-  ratingCount: number;
+  vectorEmbeddings?: number[];
+  event?: string;
 };
 
-// Icon lookup by category for products that don't have images
-const CATEGORY_ICONS: Record<string, string> = {
-  fruits: "sun",
-  laitier: "droplet",
-  epicerie: "package",
-  boissons: "coffee",
-  boulangerie: "feather",
-  viandes: "heart",
-  surgeles: "thermometer",
-  snack: "zap",
-};
+// Maps backend product response to client-side Product type
+export function mapBackendProduct(raw: any): Product {
+  if (!raw) throw new Error("Invalid product payload");
 
-// Maps a backend product response object to the client-side Product type
-export function mapBackendProduct(raw: Record<string, any>): Product {
-  const category =
-    BACKEND_CATEGORY_MAP[raw.categorie] ??
-    raw.categorie?.toLowerCase() ??
-    "epicerie";
+  const category = raw.categorie || "EPICERIE";
+
+  // Determine if product is in stock
+  const inStock = raw.instock === "EN_STOCK" || raw.instock === true;
+
+  // Calculate discount percentage if needed
+  let discount: number | undefined = undefined;
+  if (raw.originalPrice && raw.prixP < raw.originalPrice) {
+    discount = Math.round(
+      ((raw.originalPrice - raw.prixP) / raw.originalPrice) * 100
+    );
+  }
+
   return {
-    id: raw.idProduit,
+    id: String(raw.idProduit),
     name: raw.nomProduit,
-    price: raw.prixP,
+    price: Number(raw.prixP),
     category,
-    unit: raw.poids ? `${raw.poids}kg` : "unite",
+    unit: raw.poids ? `${raw.poids}kg` : "unité",
     icon: CATEGORY_ICONS[category] || "package",
-    inStock: raw.instock ?? true,
+    inStock,
+    discount,
     description: raw.nomProduit,
     weight: raw.poids ? `${raw.poids}kg` : undefined,
     location: raw.rayon,
     image: raw.imageP,
     barcode: raw.barcodeP,
-    ingredients: raw.ingredients,
-    tags: raw.labelsAlimentaires,
-    rating: raw.noteGenerale ?? 0,
-    ratingCount: 0,
+    quantity: Number(raw.quantite ?? 0),
+    proteins: Number(raw.proteins ?? 0),
+    glucides: Number(raw.glucides ?? 0),
+    lipides: Number(raw.lipides ?? 0),
+    ingredients: raw.ingredients ?? [],
+    preferences: raw.labelsAlimentaires ?? [],
+    rating: Number(raw.noteGenerale ?? 0),
+    vectorEmbeddings: raw.vectorEmbeddingsP ?? [],
+    event: raw.evenement ?? undefined,
   };
 }

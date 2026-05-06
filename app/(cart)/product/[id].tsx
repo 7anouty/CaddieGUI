@@ -1,6 +1,5 @@
 import { productsApi } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
-import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import { RatingStars } from "@/src/components/RatingStars";
 import {
   SkeletonCarousel,
@@ -179,14 +178,13 @@ function FrequentlyBoughtTogether({
   );
 }
 
-
 import { useTranslation } from "react-i18next";
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { theme, isDark } = useTheme();
-  const { client, toggleFavorite, rateProduct } = useAuth();
+  const { client } = useAuth();
   const { addToCart, incrementItem, decrementItem, getQuantity } = useCart();
   const { isTablet } = useDeviceType();
   const [product, setProduct] = useState<Product | null>(null);
@@ -225,8 +223,13 @@ export default function ProductDetailScreen() {
           try {
             const products = await recommandationsApi.listProducts(recId);
             const mapped = (Array.isArray(products) ? products : [])
-              .map((p: any) => mapBackendProduct(p.produit ?? p))
-              .filter((p: Product) => p.id !== String(id));
+              .map((p: any) => {
+                const prod = p.produit ?? p;
+                if (!prod) return null;
+                return mapBackendProduct(prod);
+              })
+              .filter((p): p is Product => p !== null)
+              .filter((p: Product) => String(p.id) !== String(id));
             allProducts.push(...mapped);
           } catch {
             // Skip failed recommendation fetches
@@ -713,18 +716,6 @@ export default function ProductDetailScreen() {
                 >
                   {product.price} DA
                 </Text>
-                {product.originalPrice && (
-                  <Text
-                    style={{
-                      color: theme.muted,
-                      fontSize: 24,
-                      textDecorationLine: "line-through",
-                      fontWeight: "800",
-                    }}
-                  >
-                    {product.originalPrice} DA
-                  </Text>
-                )}
               </View>
             </View>
 
@@ -763,7 +754,7 @@ export default function ProductDetailScreen() {
             >
               {product.description}
             </Text>
-            {product.nutrition && (
+            {product && (
               <View style={{ marginBottom: 60 }}>
                 <Text
                   style={{
@@ -785,70 +776,25 @@ export default function ProductDetailScreen() {
                     ...lightShadow,
                   }}
                 >
-                  <View
-                    style={{ flexDirection: "row", gap: 24, marginBottom: 40 }}
-                  >
-                    <View
-                      style={{
-                        flex: 1,
-                        backgroundColor: theme.input,
-                        padding: 24,
-                        borderRadius: 24,
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: theme.muted,
-                          fontWeight: "800",
-                          marginBottom: 8,
-                        }}
-                      >
-                        {t("product.nutrition_calories")}
-                      </Text>
-                      <Text
-                        style={{
-                          color: theme.ink,
-                          fontSize: 32,
-                          fontWeight: "900",
-                        }}
-                      >
-                        {product.nutrition.calories}
-                      </Text>
-                      <Text style={{ color: theme.muted, fontSize: 14 }}>
-                        kcal / 100g
-                      </Text>
-                    </View>
-                  </View>
-
                   <NutrientRow
-                    label={t("product.proteins")}
-                    value={product.nutrition.protein}
+                    label={t("product.nutrition_protein")}
+                    value={product.proteins}
                     unit="g"
-                    percentage={Math.min(
-                      (product.nutrition.protein / 50) * 100,
-                      100,
-                    )}
+                    percentage={product.proteins}
                     color="#10B981"
                   />
                   <NutrientRow
-                    label="GLUCIDES"
-                    value={product.nutrition.carbs}
+                    label={t("product.nutrition_glucides")}
+                    value={product.glucides}
                     unit="g"
-                    percentage={Math.min(
-                      (product.nutrition.carbs / 275) * 100,
-                      100,
-                    )}
+                    percentage={product.glucides}
                     color="#F59E0B"
                   />
                   <NutrientRow
-                    label={t("product.fats")}
-                    value={product.nutrition.fat}
+                    label={t("product.nutrition_lipides")}
+                    value={product.lipides}
                     unit="g"
-                    percentage={Math.min(
-                      (product.nutrition.fat / 78) * 100,
-                      100,
-                    )}
+                    percentage={product.lipides}
                     color={theme.danger}
                   />
                 </View>
@@ -1139,24 +1085,12 @@ export default function ProductDetailScreen() {
                 <Text
                   style={{
                     color: theme.brand,
-                    fontSize: 30,
+                    fontSize: isTablet ? 28 : 44,
                     fontWeight: "900",
                   }}
                 >
                   {product.price} DA
                 </Text>
-                {product.originalPrice && (
-                  <Text
-                    style={{
-                      color: theme.muted,
-                      fontSize: 16,
-                      textDecorationLine: "line-through",
-                      fontWeight: "800",
-                    }}
-                  >
-                    {product.originalPrice} DA
-                  </Text>
-                )}
               </View>
             </View>
 
@@ -1219,7 +1153,7 @@ export default function ProductDetailScreen() {
             >
               {product.description}
             </Text>
-            {product.nutrition && (
+            {product && (
               <View style={{ marginTop: 32 }}>
                 <Text
                   style={{
@@ -1233,25 +1167,16 @@ export default function ProductDetailScreen() {
                 </Text>
                 <View style={{ flexDirection: "row", gap: 12 }}>
                   <NutritionChip
-                    label="Cal"
-                    value={product.nutrition.calories}
-                    unit="kcal"
-                  />
-                  <NutritionChip
                     label="Prot"
-                    value={product.nutrition.protein}
+                    value={product.proteins}
                     unit="g"
                   />
                   <NutritionChip
                     label="Lip"
-                    value={product.nutrition.fat}
+                    value={product.glucides}
                     unit="g"
                   />
-                  <NutritionChip
-                    label="Glu"
-                    value={product.nutrition.carbs}
-                    unit="g"
-                  />
+                  <NutritionChip label="Glu" value={product.lipides} unit="g" />
                 </View>
               </View>
             )}
