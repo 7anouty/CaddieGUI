@@ -2,7 +2,7 @@ import PreferencesPopup from "@/src/components/PreferencesPopup";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Dimensions, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,15 +10,15 @@ import Svg, { Path } from 'react-native-svg';
 
 function TabIcon({ name, focused, theme }: { name: any; focused: boolean; theme: any }) {
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 0 }}>
-      <Ionicons
-        name={focused ? name : `${name}-outline`}
+    <View style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+      <Feather
+        name={name}
         size={24}
         color={focused ? theme.brand : theme.muted}
         style={{ opacity: focused ? 1 : 0.7 }}
       />
       {focused && (
-        <View style={{ marginTop: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.brand, }} />
+        <View style={{ position: 'absolute', bottom: -4, width: 4, height: 4, borderRadius: 2, backgroundColor: theme.brand, }} />
       )}
     </View>
   );
@@ -28,7 +28,7 @@ function BadgeIcon({ path, focused, badge, }: { path: string; focused: boolean; 
 
   const { theme } = useTheme();
   return (
-    <View style={{ marginTop: 6, width: 32, height: 24, alignItems: "center" }}>
+    <View style={{ width: 32, height: 32, alignItems: "center", justifyContent: 'center' }}>
       <Svg
         width={24}
         height={24}
@@ -81,7 +81,7 @@ export default function TabsLayout() {
     <View style={{ flex: 1 }}>
       <PreferencesPopup />
       <Tabs
-        creenContainerStyle={isTablet ? { width: contentWidth, alignSelf: "center", backgroundColor: theme.screen, } : {}}
+        screenContainerStyle={isTablet ? { width: contentWidth, alignSelf: "center", backgroundColor: theme.screen, } : {}}
         screenOptions={{
           headerShown: false,
           tabBarStyle: {
@@ -94,8 +94,8 @@ export default function TabsLayout() {
             paddingTop: 14,
             borderRadius: 42,
             marginBottom: insets.bottom > 0 ? insets.bottom : 20,
-            marginHorizontal: isTablet ? (SCREEN_WIDTH - (typeof contentWidth === 'number' ? contentWidth : SCREEN_WIDTH) + 36) / 2 : 18,
-            width: isTablet ? (typeof contentWidth === 'number' ? contentWidth - 36 : '100%') : "auto",
+            left: isTablet ? (SCREEN_WIDTH - (typeof contentWidth === 'number' ? contentWidth : SCREEN_WIDTH) + 36) / 2 : 18,
+            right: isTablet ? (SCREEN_WIDTH - (typeof contentWidth === 'number' ? contentWidth : SCREEN_WIDTH) + 36) / 2 : 18,
             elevation: 10,
             borderTopWidth: 0,
             borderWidth: 1,
@@ -144,7 +144,7 @@ export default function TabsLayout() {
           options={{
             title: "Recommandations",
             tabBarIcon: ({ focused }) => (
-              <TabIcon name="sparkles" focused={focused} theme={theme} />
+              <TabIcon name="zap" focused={focused} theme={theme} />
             ),
           }}
         />
@@ -179,7 +179,7 @@ export default function TabsLayout() {
           options={{
             title: "Profil",
             tabBarIcon: ({ focused }) => (
-              <TabIcon name="person" focused={focused} theme={theme} />
+              <TabIcon name="user" focused={focused} theme={theme} />
             ),
           }}
         />

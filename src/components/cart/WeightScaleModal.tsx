@@ -401,29 +401,11 @@ export default function WeightScaleModal({
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
               >
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: theme.brand,
-                  }}
-                />
-                <Text
-                  style={{
-                    fontSize: 14,
-                    fontWeight: "600",
-                    color: theme.muted,
-                  }}
-                >
-                  {idCaddie
-                    ? t("cart.waiting_scale")
-                    : t("cart.place_on_scale")}
-                </Text>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.brand, }} />
+                <Text style={{ fontSize: 14, fontWeight: "600", color: theme.muted, }}>{idCaddie ? t("cart.waiting_scale") : t("cart.place_on_scale")}</Text>
               </View>
             ) : (
-              <TouchableOpacity
-                onPress={() => onConfirm(weight)}
+              <TouchableOpacity onPress={() => onConfirm(weight)}
                 style={{
                   width: "100%",
                   height: 56,

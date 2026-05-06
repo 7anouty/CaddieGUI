@@ -75,8 +75,10 @@ const AnimatedInput = ({
   error,
   autoCapitalize = "none",
   keyboardType = "default",
+  isPassword = false,
 }: any) => {
   const [isFocused, setIsFocused] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const borderAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -131,7 +133,7 @@ const AnimatedInput = ({
         <TextInput
           placeholder={placeholder}
           placeholderTextColor={theme.muted}
-          secureTextEntry={secureTextEntry}
+          secureTextEntry={isPassword ? !showPassword : secureTextEntry}
           style={{
             flex: 1,
             color: theme.ink,
@@ -152,6 +154,23 @@ const AnimatedInput = ({
           keyboardType={keyboardType}
           autoCorrect={false}
         />
+        {isPassword && (
+          <TouchableOpacity
+            onPress={() => setShowPassword(!showPassword)}
+            style={{
+              width: 44,
+              height: 44,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Feather
+              name={showPassword ? "eye-off" : "eye"}
+              size={20}
+              color={theme.muted}
+            />
+          </TouchableOpacity>
+        )}
       </Animated.View>
       {error ? (
         <Text
@@ -483,7 +502,7 @@ export default function Register() {
             theme={theme}
             icon="lock"
             placeholder={t("auth.password")}
-            secureTextEntry
+            isPassword
             value={password}
             onChangeText={(v: string) => {
               setPassword(v);

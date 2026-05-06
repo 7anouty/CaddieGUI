@@ -46,9 +46,12 @@ type AuthContextType = {
     email: string;
   }) => Promise<{ error?: string }>;
 
-  signOut: () => Promise<void>;
+  qrLogin: (
+    qrCode: string,
+    cartDeviceId: string
+  ) => Promise<{ error?: string; role?: Role }>;
 
-  // 👇 important: you were missing login/update functions in type
+  signOut: () => Promise<void>;
   client: any | null;
   employe: any | null;
   utilisateur: any | null;
@@ -165,6 +168,75 @@ export function AuthProvider({
   // ─────────────────────────────────────────────
   // SIGN IN
   // ─────────────────────────────────────────────
+
+  const qrLogin = async (qrCode: string, cartDeviceId: string) => {
+    try {
+      // 1. Call IoT endpoint to validate QR and get the token
+      const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
+      const data = res.data ?? res;
+      
+      const token = data.token;
+      if (!token) throw new Error("No token returned from QR login");
+
+      // 2. Temporarily store token for API interceptors to pick it up for getMe
+      await SecureStore.setItemAsync(TOKEN_KEY, token);
+
+      // 3. Fetch full user profile
+      const me = await authApi.getMe();
+      const meResponse = me.data ?? me;
+      const user = meResponse.utilisateur;
+
+      const resolvedRole: Role =
+        user.role === "EMPLOYE" || user.role === "GERANT"
+          ? "employe"
+          : "client";
+
+      const reverseMapping: Record<string, string> = {
+        "GLUTEN": "Gluten",
+        "LAIT": "Lactose",
+        "SUCRE": "Sucre",
+        "NOIX": "Noix",
+        "SOJA": "Soja",
+        "POISSON": "Poisson",
+        "BIO": "Bio",
+        "VEGETARIEN": "Végétarien",
+        "VEGAN": "Vegan",
+        "SANS_COLORANT": "Sans colorant",
+        "SANS_AROME": "Sans arôme"
+      };
+      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+
+      const mergedClient = {
+        ...user,
+        ...(user.client ?? {}),
+        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
+      };
+
+      setUtilisateur(user);
+      setClient(mergedClient);
+      setEmploye(user.employe ?? null);
+      setUserId(user.idUtilisateur);
+      setRole(resolvedRole);
+      setIsAuthenticated(true);
+
+      walkoutSocket.connect(token);
+
+      // If tablet, we remove token after setup to avoid persistence across sessions
+      if (isTablet) {
+        await SecureStore.deleteItemAsync(TOKEN_KEY);
+      }
+
+      return { role: resolvedRole };
+    } catch (err: any) {
+      console.error("[Auth] QR login error:", err);
+      // Clean up token if something failed
+      await SecureStore.deleteItemAsync(TOKEN_KEY);
+      return {
+        error: err?.response?.data?.message ?? "QR Login failed",
+      };
+    }
+  };
 
   const signIn = async (username: string, password: string) => {
     try {
@@ -384,6 +456,7 @@ export function AuthProvider({
 
         signIn,
         signUp,
+        qrLogin,
         signOut,
 
         client,

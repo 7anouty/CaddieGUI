@@ -3,9 +3,10 @@
 
 # dependencies
 node_modules/
-
+7anouty-backend-main/
 # Expo
 .expo/
+.vscode/
 dist/
 web-build/
 expo-env.d.ts

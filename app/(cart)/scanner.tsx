@@ -148,7 +148,7 @@ export default function ScannerScreen() {
                 isActive={isScanning && !scannedProduct}
             />
 
-            {/* Green flash confirmation overlay */}
+            {/* Green fl ash confirmation overlay */}
             <Animated.View
                 pointerEvents="none"
                 style={[

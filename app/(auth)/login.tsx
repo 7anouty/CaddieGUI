@@ -35,8 +35,10 @@ const AnimatedInput = ({
   error,
   autoCapitalize = "none",
   keyboardType = "default",
+  isPassword = false,
 }: any) => {
   const [isFocused, setIsFocused] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const borderAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -92,7 +94,7 @@ const AnimatedInput = ({
         <TextInput
           placeholder={placeholder}
           placeholderTextColor={theme.muted}
-          secureTextEntry={secureTextEntry}
+          secureTextEntry={isPassword ? !showPassword : secureTextEntry}
           style={{
             flex: 1,
             color: theme.ink,
@@ -114,6 +116,23 @@ const AnimatedInput = ({
           keyboardType={keyboardType}
           autoCorrect={false}
         />
+        {isPassword && (
+          <TouchableOpacity
+            onPress={() => setShowPassword(!showPassword)}
+            style={{
+              width: 44,
+              height: 44,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Feather
+              name={showPassword ? "eye-off" : "eye"}
+              size={20}
+              color={theme.muted}
+            />
+          </TouchableOpacity>
+        )}
       </Animated.View>
       {error && typeof error === "string" ? (
         <Text
@@ -136,7 +155,7 @@ export default function Login() {
   const { t } = useTranslation();
   const router = useRouter();
   const { theme, isDark } = useTheme();
-  const { signIn } = useAuth();
+  const { signIn, qrLogin } = useAuth();
   const { isTablet } = useDeviceType();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -200,6 +219,28 @@ export default function Login() {
     lastScanRef.current = { value: code, time: now };
 
     try {
+      if (code.startsWith("7ANOUTY:USER:")) {
+        setError("");
+        setLoading(true);
+        // We use a hardcoded device ID for the tablet/caddie
+        const res = await qrLogin(code, "CART-001");
+        setLoading(false);
+
+        if (res.error) {
+          setError(res.error);
+          return;
+        }
+
+        const role = res.role as string | undefined;
+        if (role === "employe") {
+          router.replace("/(cashier)" as any);
+        } else {
+          router.replace(isTablet ? ("/(cart)" as any) : ("/(tabs)" as any));
+        }
+        return;
+      }
+
+      // Fallback for legacy JSON QR codes
       let scannedUsername = "";
       let scannedPassword = "";
 
@@ -210,7 +251,6 @@ export default function Login() {
           if (parsed.password) scannedPassword = String(parsed.password);
         }
       } catch {
-        // Not JSON -- treat as plain username
         scannedUsername = code;
       }
 
@@ -222,9 +262,6 @@ export default function Login() {
       setUsername(scannedUsername);
       if (scannedPassword) {
         setPassword(scannedPassword);
-      }
-
-      if (scannedPassword) {
         setTimeout(() => {
           handleLogin();
         }, 150);
@@ -337,7 +374,7 @@ export default function Login() {
           theme={theme}
           icon="lock"
           placeholder={t("auth.password")}
-          secureTextEntry
+          isPassword
           value={password}
           onChangeText={(v: string) => {
             setPassword(v);
