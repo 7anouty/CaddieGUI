@@ -308,7 +308,7 @@ export default function IndexScreen() {
             marginBottom: isTablet ? -145 : -40,
             marginTop: isTablet ? -140 : 0,
             opacity: 1,
-            transform: [{ translateY: 0 }],
+            transform: [{ translateX: -18 }],
           }}
         />
       </Animated.View>
@@ -324,7 +324,7 @@ export default function IndexScreen() {
           style={{
             color: theme.muted,
             fontSize: isTablet ? 24 : 19,
-            textAlign: isTablet ? "left" : "center",
+            textAlign: isTablet ? "center" : "center",
             fontWeight: "600",
             lineHeight: isTablet ? 34 : 28,
           }}

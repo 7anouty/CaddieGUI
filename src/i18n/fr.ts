@@ -56,6 +56,12 @@ export default {
   "loyalty.title": "FIDÉLITÉ",
   "loyalty.points": "points",
   "loyalty.rewards": "Mes Récompenses",
+  "loyalty.rewardReady": "Récompense prête !",
+  "loyalty.keepGoing":
+    "Continue à accumuler des points, encore {{count}} pour ta prochaine récompense.",
+  "loyalty.congrats":
+    "Félicitations ! Tu as assez de points pour débloquer ta récompense.",
+  "cart.allProducts": "Tous les produits",
 
   // Cart
   "cart.empty": "Votre panier est vide",
@@ -342,14 +348,14 @@ export default {
   "auth.manualLoginHint":
     "Utilisez la connexion manuelle pour accéder à votre compte.",
   "categories.all": "Tous",
-  "categories.fruits": "Fruits & Légumes",
-  "categories.laitier": "Produits laitiers",
-  "categories.epicerie": "Épicerie",
-  "categories.boissons": "Boissons",
-  "categories.boulangerie": "Boulangerie",
-  "categories.viandes": "Viandes",
-  "categories.surgeles": "Surgelés",
-  "categories.snack": "Snacks",
+  "categories.FRUITS_LEGUMES": "Fruits & Légumes",
+  "categories.LAITIER": "Produits laitiers",
+  "categories.EPICERIE": "Épicerie",
+  "categories.BOISSON": "Boissons",
+  "categories.BOULANGERIE": "Boulangerie",
+  "categories.VIANDE": "Viandes",
+  "categories.SURGELE": "Surgelés",
+  "categories.SNACK": "Snacks",
 
   "cart.measuring_weight": "Pesée en cours",
   "cart.waiting_scale": "En attente de la balance...",
@@ -365,7 +371,9 @@ export default {
   "product.nutrition_title": "Analyse nutritionnelle",
   "product.nutrition_calories": "Calories",
   "product.nutrition_protein": "Protéines",
-  "product.nutrition_carbs": "Glucides",
+  "product.nutrition_glucides": "Glucides",
+  "product.nutrition_lipides": "Lipides",
+
   "product.nutrition_fat": "Lipides",
   "product.nutrition_unit": "kcal / 100g",
 

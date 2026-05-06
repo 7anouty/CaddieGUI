@@ -11,7 +11,7 @@ import * as NavigationBar from "expo-navigation-bar";
 import { Stack } from "expo-router";
 import React, { useEffect } from "react";
 import { Platform } from "react-native";
-
+import { loadAuthToken, setAuthToken } from "@/src/api/client";
 if (Platform.OS === "android") {
   NavigationBar.setPositionAsync("absolute").then(() => {
     NavigationBar.setBackgroundColorAsync("#00000000");
@@ -24,7 +24,17 @@ function AppProviders({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, userId, role } = useAuth();
   const { isTablet } = useDeviceType();
 
+  useEffect(() => {
+    const initAuth = async () => {
+      const token = await loadAuthToken();
 
+      if (token) {
+        setAuthToken(token);
+      }
+    };
+
+    initAuth();
+  }, []);
 
   return (
     <ThemeProvider>
@@ -34,10 +44,7 @@ function AppProviders({ children }: { children: React.ReactNode }) {
         role={role}
         isTablet={isTablet}
       >
-        <LoyaltyProvider
-          isAuthenticated={isAuthenticated}
-          clientPoints={0}
-        >
+        <LoyaltyProvider isAuthenticated={isAuthenticated} clientPoints={0}>
           <CartProvider>{children}</CartProvider>
         </LoyaltyProvider>
       </UserProvider>

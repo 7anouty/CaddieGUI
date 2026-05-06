@@ -4,7 +4,7 @@ export interface ProductFilters {
   categorie?: string;
   evenement?: string;
   rayon?: string;
-  instock?: boolean;
+  instock?: "EN_STOCK" | "RUPTURE" | "STOCK_FAIBLE";
   labelAlimentaire?: string;
   minNoteGenerale?: number;
   maxNoteGenerale?: number;
