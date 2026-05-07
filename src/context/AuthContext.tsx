@@ -8,7 +8,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { loadAuthToken, setAuthToken, setRefreshToken } from "../api/client";
+import { loadAuthToken, setAuthToken, setRefreshToken, setTokensMemoryOnly } from "../api/client";
 import { usersApi } from "../api/users";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
 
@@ -203,8 +203,10 @@ export function AuthProvider({
       const token = data.token;
       if (!token) throw new Error("No token returned from QR login");
 
-      // 2. Temporarily store token for API interceptors to pick it up for getMe
-      await SecureStore.setItemAsync(TOKEN_KEY, token);
+      // 2. Set token in memory only — the axios interceptor reads from the
+      // in-memory variable, so getMe() below will be authenticated without
+      // ever touching SecureStore. Nothing persists across restarts.
+      setTokensMemoryOnly(token, null);
 
       // 3. Fetch full user profile
       const me = await authApi.getMe();
@@ -247,16 +249,11 @@ export function AuthProvider({
 
       walkoutSocket.connect(token);
 
-      // If tablet, we remove token after setup to avoid persistence across sessions
-      if (isTablet) {
-        await SecureStore.deleteItemAsync(TOKEN_KEY);
-      }
-
       return { role: resolvedRole };
     } catch (err: any) {
       console.error("[Auth] QR login error:", err);
-      // Clean up token if something failed
-      await SecureStore.deleteItemAsync(TOKEN_KEY);
+      // Clear in-memory token so a failed scan doesn't leave stale state
+      setTokensMemoryOnly(null, null);
       return {
         error: err?.response?.data?.message ?? "QR Login failed",
       };
@@ -271,7 +268,19 @@ export function AuthProvider({
 
       const user = data.user;
       const token = data.accessToken;
-      setAuthToken(token);
+      const refresh = data.refreshToken ?? null;
+
+      if (isTablet) {
+        // Tablet/kiosk: keep tokens in memory only so the session
+        // resets on next app launch without persisting to SecureStore.
+        setTokensMemoryOnly(token, refresh);
+      } else {
+        // Normal device: persist both tokens so auto-refresh works
+        // across restarts and the user stays logged in.
+        setAuthToken(token);
+        setRefreshToken(refresh);
+      }
+
       const resolvedRole: Role =
         user.role === "EMPLOYE" || user.role === "GERANT"
           ? "employe"
@@ -312,12 +321,6 @@ export function AuthProvider({
       setClient(mergedClient);
       setEmploye(user.employe ?? null);
 
-      if (!isTablet) {
-        // Persist both tokens for future sessions
-        setRefreshToken(data.refreshToken ?? null);
-        await SecureStore.setItemAsync(TOKEN_KEY, token);
-      }
-
       walkoutSocket.connect(token);
 
       return { role: resolvedRole };
@@ -355,9 +358,14 @@ export function AuthProvider({
   // ─────────────────────────────────────────────
 
   const signOut = async () => {
-    setAuthToken(null);
-    setRefreshToken(null);
-    await SecureStore.deleteItemAsync(SESSION_KEY);
+    if (isTablet) {
+      // Tablet: only clear in-memory state, nothing was ever persisted
+      setTokensMemoryOnly(null, null);
+    } else {
+      setAuthToken(null);
+      setRefreshToken(null);
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+    }
 
     setIsAuthenticated(false);
     setRole(null);

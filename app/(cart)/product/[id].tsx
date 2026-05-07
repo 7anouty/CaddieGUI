@@ -1,4 +1,4 @@
-import { productsApi } from "@/src/api/products";
+import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
 import { RatingStars } from "@/src/components/RatingStars";
 import {
@@ -8,13 +8,13 @@ import {
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { Product, mapBackendProduct } from "@/src/data/products";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Animated,
   Dimensions,
@@ -126,11 +126,13 @@ function FrequentlyBoughtTogether({
   addToCart: (p: Product) => void;
   compact?: boolean;
 }) {
+  // Hook must come before any early return
+  const { t } = useTranslation();
+
   if (!loading && products.length === 0) return null;
 
   const titleSize = compact ? 16 : 20;
   const marginTop = compact ? 24 : 32;
-  const { t } = useTranslation();
   return (
     <View style={{ marginTop }}>
       <View
@@ -177,8 +179,6 @@ function FrequentlyBoughtTogether({
     </View>
   );
 }
-
-import { useTranslation } from "react-i18next";
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -254,11 +254,22 @@ export default function ProductDetailScreen() {
     };
   }, [id]);
 
-  const isFavorite = client?.favoris?.some((f) => f.idProduit === product?.id);
+  const isFavorite = client?.favoris?.some((f: { idProduit: string }) => f.idProduit === product?.id);
   const quantity = product ? getQuantity(product.id) : 0;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+  // scrollY must live here (top level) — not inside renderMobileLayout —
+  // because hooks cannot be called inside nested functions.
+  const scrollY = useRef(new Animated.Value(0)).current;
   const screenWidth = Dimensions.get("window").width;
+
+  const toggleFavorite = (_product: Product) => {
+    // Favorites not yet implemented on the backend
+  };
+
+  const rateProduct = (productId: string, rating: number) => {
+    productsApi.rate(productId, rating).catch(() => { });
+  };
 
   useEffect(() => {
     Animated.parallel([
@@ -538,7 +549,7 @@ export default function ProductDetailScreen() {
                 </View>
 
                 <View style={{ width: "100%", gap: 12 }}>
-                  {product.tags?.map((tag) => (
+                  {product.tags?.map((tag: string) => (
                     <View
                       key={tag}
                       style={{
@@ -947,7 +958,6 @@ export default function ProductDetailScreen() {
   };
 
   const renderMobileLayout = () => {
-    const scrollY = useRef(new Animated.Value(0)).current;
     const lightShadow = !isDark
       ? {
         shadowColor: "#000",
@@ -1018,7 +1028,7 @@ export default function ProductDetailScreen() {
                   gap: 8,
                 }}
               >
-                {product.tags.map((tag) => (
+                {product.tags.map((tag: string) => (
                   <View
                     key={tag}
                     style={{

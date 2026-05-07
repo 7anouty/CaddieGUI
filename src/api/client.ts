@@ -30,7 +30,7 @@ const rejectQueue = (err: any) => {
   refreshQueue = [];
 };
 
-/** Call after login / on restore */
+/** Call after login / on restore — persists to SecureStore */
 export const setAuthToken = (token: string | null) => {
   authToken = token;
   if (token) {
@@ -40,7 +40,7 @@ export const setAuthToken = (token: string | null) => {
   }
 };
 
-/** Call after login / on restore */
+/** Call after login / on restore — persists to SecureStore */
 export const setRefreshToken = (token: string | null) => {
   refreshToken = token;
   if (token) {
@@ -48,6 +48,15 @@ export const setRefreshToken = (token: string | null) => {
   } else {
     SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
   }
+};
+
+/**
+ * Set tokens in memory ONLY — does not touch SecureStore.
+ * Use for tablet/kiosk sessions that must not persist across restarts.
+ */
+export const setTokensMemoryOnly = (access: string | null, refresh: string | null) => {
+  authToken = access;
+  refreshToken = refresh;
 };
 
 /** Load both tokens on app start */
