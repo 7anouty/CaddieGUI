@@ -1,4 +1,3 @@
-import { fideliteApi } from "@/src/api/fidelite";
 import { productsApi } from "@/src/api/products";
 import { recusApi } from "@/src/api/recus";
 import Header from "@/src/components/Header";
@@ -7,6 +6,7 @@ import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useUserContext } from "@/src/context/UserContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
 import { formatDate } from "@/src/utils/format";
 import { showToast } from "@/src/utils/toast";
@@ -176,13 +176,25 @@ export default function ProfilScreen() {
     const {
         client,
         signOut,
-        addPoints,
-
         points: authPoints,
         walletBalance,
-        topUpWallet,
-        toggleFavorite,
     } = useAuth();
+    const { updateCartePaiement } = useUserContext();
+
+    // ── Local stubs for features not yet on the backend ──
+    // addPoints: dev-only debug button — no-op in production
+    const addPoints = (_amount: number) => {
+        console.debug("[Profil] addPoints called — no backend endpoint available");
+    };
+    // topUpWallet: no payment endpoint exists yet — show placeholder
+    const topUpWallet = async (_amount: number) => {
+        Alert.alert("Bientôt disponible", "Le rechargement du wallet sera disponible prochainement.");
+    };
+    // toggleFavorite: favorites are read from client.favorites (server-side),
+    // toggling requires a dedicated endpoint not yet in the API.
+    const toggleFavorite = (_product: { id: any }) => {
+        showToast("Favoris", "La gestion des favoris sera bientôt disponible.");
+    };
 
     const displayPoints = authPoints ?? 0;
     const { addToCart } = useCart();
@@ -247,14 +259,14 @@ export default function ProfilScreen() {
     const initiales =
         `${client?.prenom?.[0] ?? ""}${client?.nom?.[0] ?? ""}`.toUpperCase();
     const screenBg = theme.screen;
-
+    const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
     const nextTier = THRESHOLDS.find((t) => displayPoints < t) || 5000;
     const progressRatio = Math.min(displayPoints / MAX_RING_PTS, 1);
     const strokeDashoffset = CIRCUMFERENCE * (1 - progressRatio);
     const manquants = Math.max(nextTier - displayPoints, 0);
 
     const CENTER = RING_SIZE / 2;
-    const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
 
     const getMarkerCoords = (pts: number) => {
         const angle = (pts / MAX_RING_PTS) * 360 - 90;
@@ -291,18 +303,17 @@ export default function ProfilScreen() {
     const fetchHistory = useCallback(async () => {
         try {
             setLoadingHistory(true);
-            const [ptsRes, recRes] = await Promise.all([
-                fideliteApi.history(),
-                recusApi.getAll()
-            ]);
+            // Both points history and wallet history come from receipts —
+            // /fidelite/* endpoints don't exist on the backend.
+            const recRes = await recusApi.getAll();
+            const recData = Array.isArray(recRes) ? recRes : (recRes as any)?.data ?? [];
 
-            const ptsData = ptsRes.data ?? ptsRes;
-            const recData = recRes.data ?? recRes;
-
-            setPointsHistory(Array.isArray(ptsData) ? ptsData : []);
-            setWalletHistory(Array.isArray(recData) ? recData.slice(0, 5) : []);
+            setPointsHistory(recData);
+            setWalletHistory(recData.slice(0, 5));
         } catch (err) {
             console.log("[Profil] Failed to fetch history", err);
+            setPointsHistory([]);
+            setWalletHistory([]);
         } finally {
             setLoadingHistory(false);
         }

@@ -6,21 +6,33 @@ export const API_URL =
   "https://hanouty-api-docs-ahsv.onrender.com";
 
 const TOKEN_KEY = "caddie_token";
+const REFRESH_TOKEN_KEY = "caddie_refresh_token";
 
 console.debug("[API] Base URL:", API_URL);
 
-/**
- * 🔥 In-memory token (IMPORTANT FIX)
- * Avoid async SecureStore inside interceptors
- */
-let authToken: string | null = null;
+// ─────────────────────────────────────────────
+// IN-MEMORY TOKENS (sync-safe for interceptors)
+// ─────────────────────────────────────────────
 
-/**
- * Call this after login/logout
- */
+let authToken: string | null = null;
+let refreshToken: string | null = null;
+let isRefreshing = false;
+// Queue of { resolve, reject } for requests that arrived during a refresh
+let refreshQueue: { resolve: (t: string) => void; reject: (e: any) => void }[] = [];
+
+const drainQueue = (newToken: string) => {
+  refreshQueue.forEach(({ resolve }) => resolve(newToken));
+  refreshQueue = [];
+};
+
+const rejectQueue = (err: any) => {
+  refreshQueue.forEach(({ reject }) => reject(err));
+  refreshQueue = [];
+};
+
+/** Call after login / on restore */
 export const setAuthToken = (token: string | null) => {
   authToken = token;
-
   if (token) {
     SecureStore.setItemAsync(TOKEN_KEY, token);
   } else {
@@ -28,57 +40,56 @@ export const setAuthToken = (token: string | null) => {
   }
 };
 
-/**
- * Load token once on app start
- */
+/** Call after login / on restore */
+export const setRefreshToken = (token: string | null) => {
+  refreshToken = token;
+  if (token) {
+    SecureStore.setItemAsync(REFRESH_TOKEN_KEY, token);
+  } else {
+    SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+  }
+};
+
+/** Load both tokens on app start */
 export const loadAuthToken = async () => {
-  const token = await SecureStore.getItemAsync(TOKEN_KEY);
-  authToken = token;
-  return token;
+  const [access, refresh] = await Promise.all([
+    SecureStore.getItemAsync(TOKEN_KEY),
+    SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
+  ]);
+  authToken = access;
+  refreshToken = refresh;
+  return access;
 };
 
 const api = axios.create({
   baseURL: API_URL,
   timeout: 60000,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
 });
 
 // ─────────────────────────────────────────────
-// REQUEST INTERCEPTOR (SYNC - SAFE)
+// REQUEST INTERCEPTOR
 // ─────────────────────────────────────────────
 api.interceptors.request.use((config) => {
-  console.log("[AUTH DEBUG]", {
-    hasToken: !!authToken,
-    preview: authToken?.slice(0, 20),
-  });
-
   if (authToken) {
     config.headers.Authorization = `Bearer ${authToken}`;
   }
-
   return config;
 });
 
 // ─────────────────────────────────────────────
-// RESPONSE INTERCEPTOR (CONSISTENT UNWRAP)
+// RESPONSE INTERCEPTOR — unwrap + auto-refresh
 // ─────────────────────────────────────────────
 api.interceptors.response.use(
   (response) => {
     console.debug(`[API] ← ${response.status} ${response.config.url}`);
-
-    // Always unwrap backend standard format:
-    // { success, message, data }
     const data = response.data;
-
-    if (data?.success === true) {
-      return data.data;
-    }
-
+    if (data?.success === true) return data.data;
     return data;
   },
-  (error) => {
+  async (error) => {
+    const originalRequest = error.config;
+
     if (error.response) {
       console.error(
         `[API] ← ERROR ${error.response.status} ${error.config?.url}`,
@@ -86,6 +97,63 @@ api.interceptors.response.use(
       );
     } else {
       console.error(`[API] ← NETWORK ERROR`, error.message);
+      return Promise.reject(error);
+    }
+
+    const status = error.response?.status;
+
+    // ── Auto-refresh on 401 ──────────────────────────────────────────────────
+    // Only attempt if: it's a 401, we have a refresh token, and this isn't
+    // already a retry or the refresh call itself.
+    if (
+      status === 401 &&
+      refreshToken &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes("/auth/refresh")
+    ) {
+      originalRequest._retry = true;
+
+      if (isRefreshing) {
+        // Another request is already refreshing — queue this one
+        return new Promise((resolve, reject) => {
+          refreshQueue.push({ resolve, reject });
+        }).then((newToken) => {
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          return api(originalRequest);
+        });
+      }
+
+      isRefreshing = true;
+
+      try {
+        console.debug("[API] Access token expired — attempting refresh");
+        // Use axios directly to avoid the interceptor loop on this call
+        const res = await axios.post(`${API_URL}/auth/refresh`, {
+          refreshToken,
+        });
+
+        const payload = res.data?.data ?? res.data;
+        const newAccess: string = payload.accessToken;
+        const newRefresh: string = payload.refreshToken ?? refreshToken;
+
+        setAuthToken(newAccess);
+        setRefreshToken(newRefresh);
+
+        console.debug("[API] Token refreshed successfully");
+        drainQueue(newAccess);
+
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        console.error("[API] Refresh failed — clearing session", refreshError);
+        // Wipe tokens so the user is redirected to login
+        setAuthToken(null);
+        setRefreshToken(null);
+        rejectQueue(refreshError);
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
     }
 
     return Promise.reject(error);

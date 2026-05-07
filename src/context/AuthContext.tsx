@@ -1,5 +1,5 @@
 import { authApi } from "@/src/api/auth";
-import { showError } from "@/src/utils/toast";
+import { iotApi } from "@/src/api/iot";
 import * as SecureStore from "expo-secure-store";
 import {
   createContext,
@@ -8,9 +8,9 @@ import {
   useEffect,
   useState,
 } from "react";
-import { walkoutSocket } from "../services/socket/walkoutSocket";
+import { loadAuthToken, setAuthToken, setRefreshToken } from "../api/client";
 import { usersApi } from "../api/users";
-import { setAuthToken } from "../api/client";
+import { walkoutSocket } from "../services/socket/walkoutSocket";
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -107,9 +107,13 @@ export function AuthProvider({
           setIsLoading(false);
           return;
         }
-        const token = await SecureStore.getItemAsync(TOKEN_KEY);
+        // Load both tokens into memory before any API call.
+        // loadAuthToken reads TOKEN_KEY + REFRESH_TOKEN_KEY from SecureStore
+        // and sets the in-memory variables used by the axios interceptor.
+        const token = await loadAuthToken();
 
         if (token) {
+
           const me = await authApi.getMe();
 
           const response = me.data ?? me;
@@ -137,8 +141,8 @@ export function AuthProvider({
             ...(user.client ?? {}),
             preferences: mapBack(
               user.client?.preferencesAlimentaires ??
-                user.preferencesAlimentaires ??
-                [],
+              user.preferencesAlimentaires ??
+              [],
             ),
             allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
           };
@@ -156,14 +160,29 @@ export function AuthProvider({
           setIsAuthenticated(true);
           walkoutSocket.connect(token);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.log("[Auth] restore failed", err);
-        const raw = await SecureStore.getItemAsync(SESSION_KEY);
-
-        if (raw) {
-          const session = JSON.parse(raw);
-          setRole(session.type);
-          setIsAuthenticated(true);
+        // If the token is expired/invalid (401), clear it so the user
+        // gets redirected to login instead of being stuck in a broken
+        // authenticated state with no working API calls.
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          setAuthToken(null);
+          await SecureStore.deleteItemAsync(TOKEN_KEY);
+          await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+          // Fall through — isAuthenticated stays false, user goes to login
+        } else {
+          // Network error or other — try falling back to cached session
+          const raw = await SecureStore.getItemAsync(SESSION_KEY);
+          if (raw) {
+            try {
+              const session = JSON.parse(raw);
+              setRole(session.type);
+              setIsAuthenticated(true);
+            } catch {
+              // Corrupt session — ignore
+            }
+          }
         }
       } finally {
         setIsLoading(false);
@@ -180,7 +199,7 @@ export function AuthProvider({
       // 1. Call IoT endpoint to validate QR and get the token
       const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
       const data = res.data ?? res;
-      
+
       const token = data.token;
       if (!token) throw new Error("No token returned from QR login");
 
@@ -285,8 +304,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-            user.preferencesAlimentaires ??
-            [],
+          user.preferencesAlimentaires ??
+          [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -294,6 +313,8 @@ export function AuthProvider({
       setEmploye(user.employe ?? null);
 
       if (!isTablet) {
+        // Persist both tokens for future sessions
+        setRefreshToken(data.refreshToken ?? null);
         await SecureStore.setItemAsync(TOKEN_KEY, token);
       }
 
@@ -334,8 +355,8 @@ export function AuthProvider({
   // ─────────────────────────────────────────────
 
   const signOut = async () => {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
-    await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+    setAuthToken(null);
+    setRefreshToken(null);
     await SecureStore.deleteItemAsync(SESSION_KEY);
 
     setIsAuthenticated(false);
@@ -381,8 +402,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-            user.preferencesAlimentaires ??
-            [],
+          user.preferencesAlimentaires ??
+          [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -454,8 +475,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-            user.preferencesAlimentaires ??
-            [],
+          user.preferencesAlimentaires ??
+          [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
