@@ -246,6 +246,8 @@ export default {
   "checkout.pointsEarned": "Points gagnés",
   "checkout.date": "Date",
   "checkout.receiptNumber": "Numéro de reçu",
+  "checkout.receipt": "Voir le reçu",
+  
 
   // New Profile
   "profile.pointsHistory": "Historique des points",
@@ -363,6 +365,7 @@ export default {
   "cart.scale_timeout": "Impossible de lire le poids. Veuillez réessayer.",
   "cart.price_per_kg": "Prix / kg",
   "cart.total_price": "Prix total",
+   "cart.total": "Total",
   "cart.confirm_and_add": "Confirmer et ajouter",
   "wallet.balanceLabel": "Solde portefeuille",
 
@@ -394,4 +397,20 @@ export default {
 
   "loyalty.history": "Historique des points",
   "loyalty.transactions": "transactions",
+
+  "ingredients.EAU": "Eau",
+  "ingredients.SUCRE": "Sucre",
+  "ingredients.AROME": "Arôme",
+  "ingredients.COLORANT": "Colorant",
+  "ingredients.SEL": "Sel",
+  "ingredients.HUILE_VEGETALE": "Huile végétale",
+  "ingredients.LAIT": "Lait",
+  "ingredients.BEURRE": "Beurre",
+  "ingredients.OEUFS": "Œufs",
+  "ingredients.GELATINE": "Gélatine",
+  "ingredients.FARINE": "Farine",
+  "ingredients.GLUTEN": "Gluten",
+  "ingredients.NOIX": "Noix",
+  "ingredients.POISSON": "Poisson",
+  "checkout.email":"Envoyer le reçu par email"
 };

@@ -1,15 +1,18 @@
+import { recusApi } from "@/src/api/recus";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { C } from "@/src/theme";
+import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
   StatusBar,
   Text,
-  TouchableOpacity, View,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -29,13 +32,12 @@ export default function CheckoutSuccessScreen() {
     numRecu: string;
     total: string;
     savings: string;
-    method: string;
     date: string;
   }>();
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
-
+  const [loading, setLoading] = useState(false);
   useEffect(() => {
     Animated.sequence([
       Animated.spring(scaleAnim, {
@@ -57,12 +59,12 @@ export default function CheckoutSuccessScreen() {
   const pointsEarned = Math.floor(total / 100);
   const dateStr = params.date
     ? new Date(params.date).toLocaleDateString("fr-FR", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
     : "";
 
   return (
@@ -219,23 +221,6 @@ export default function CheckoutSuccessScreen() {
               </View>
             )}
 
-            <View
-              style={{ flexDirection: "row", justifyContent: "space-between" }}
-            >
-              <Text
-                style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}
-              >
-                {t("checkout.paymentMethod")}
-              </Text>
-              <Text
-                style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
-              >
-                {PAYMENT_I18N_KEYS[params.method]
-                  ? t(PAYMENT_I18N_KEYS[params.method])
-                  : params.method}
-              </Text>
-            </View>
-
             {dateStr ? (
               <View
                 style={{
@@ -291,7 +276,7 @@ export default function CheckoutSuccessScreen() {
                   <Text
                     style={{ color: C.gold, fontSize: 16, fontWeight: "900" }}
                   >
-                    +{pointsEarned}
+                    +{total}
                   </Text>
                 </View>
               </>
@@ -334,13 +319,54 @@ export default function CheckoutSuccessScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={async () => {
+            if (!params.idRecu) return;
+
+            try {
+              setLoading(true);
+              await recusApi.sendReceiptEmailByRecu(params.idRecu);
+              showToast("Succès", "Reçu envoyé !");
+            } catch {
+              showToast("Erreur", "Échec d'envoi");
+            } finally {
+              setLoading(false);
+            }
+          }}
+          style={{
+            backgroundColor: theme.brand,
+            borderRadius: 18,
+            padding: 18,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            shadowColor: theme.brand,
+            shadowOpacity: 0.3,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 8,
+          }}
+        >
+          <Feather name="file-text" size={20} color={C.white} />
+          <Text style={{ color: C.white, fontSize: 16, fontWeight: "900" }}>
+            {t("checkout.email")}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           activeOpacity={0.8}
           onPress={async () => {
             try {
               await signOut();
-              router.replace("/");
+
+              router.dismissAll();
+
+              router.replace("/(auth)/login"); 
             } catch (error) {
-              router.replace("/");
+              await signOut();
+              router.dismissAll();
+              router.replace("/(auth)/login");
             }
           }}
           style={{

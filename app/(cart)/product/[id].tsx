@@ -297,7 +297,7 @@ export default function ProductDetailScreen() {
     color,
   }: {
     label: string;
-    value: number;
+    value: number | undefined;
     unit: string;
     color?: string;
   }) => (

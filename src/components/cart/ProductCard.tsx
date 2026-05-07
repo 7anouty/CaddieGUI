@@ -59,7 +59,7 @@ export default function ProductCard({
     <View
       style={{
         backgroundColor: cardBg,
-        width: isTablet ? 260 : "100%",
+        width: "100%",
         alignSelf: isTablet ? "center" : "stretch",
         borderRadius: 18,
         borderWidth: 1,
@@ -232,7 +232,7 @@ export default function ProductCard({
             (
             {client?.avis?.[product.id]
               ? t("cart.me")
-              : product.ratingCount || 0}
+              : product.nombreAvis || 0}
             )
           </Text>
         </View>
@@ -255,18 +255,6 @@ export default function ProductCard({
           >
             {formatDA(product.price)}
           </Text>
-          {product.originalPrice && (
-            <Text
-              style={{
-                color: theme.muted,
-                fontSize: isTablet ? 12 : 11,
-                fontWeight: "600",
-                textDecorationLine: "line-through",
-              }}
-            >
-              {formatDA(product.originalPrice)}
-            </Text>
-          )}
         </View>
       </TouchableOpacity>
 

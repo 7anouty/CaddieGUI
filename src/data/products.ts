@@ -1,4 +1,5 @@
 import { ImageSourcePropType } from "react-native";
+import i18n from "../i18n";
 
 export type Category = {
   id: string;
@@ -42,6 +43,49 @@ const CATEGORY_ICONS: Record<string, string> = {
   SNACK: "zap",
 };
 
+export enum StockStatus {
+  EN_STOCK = "EN_STOCK",
+  RUPTURE = "RUPTURE",
+  STOCK_FAIBLE = "STOCK_FAIBLE",
+}
+
+export enum Composants {
+  EAU = "EAU",
+  SUCRE = "SUCRE",
+  AROME = "AROME",
+  COLORANT = "COLORANT",
+  SEL = "SEL",
+  HUILE_VEGETALE = "HUILE_VEGETALE",
+  LAIT = "LAIT",
+  BEURRE = "BEURRE",
+  OEUFS = "OEUFS",
+  GELATINE = "GELATINE",
+  FARINE = "FARINE",
+  GLUTEN = "GLUTEN",
+  NOIX = "NOIX",
+  POISSON = "POISSON",
+}
+
+export const INGREDIENT_LABELS: Record<Composants, string> = {
+  [Composants.EAU]: "Eau",
+  [Composants.SUCRE]: "Sucre",
+  [Composants.AROME]: "Arôme",
+  [Composants.COLORANT]: "Colorant",
+  [Composants.SEL]: "Sel",
+  [Composants.HUILE_VEGETALE]: "Huile végétale",
+  [Composants.LAIT]: "Lait",
+  [Composants.BEURRE]: "Beurre",
+  [Composants.OEUFS]: "Œufs",
+  [Composants.GELATINE]: "Gélatine",
+  [Composants.FARINE]: "Farine",
+  [Composants.GLUTEN]: "Gluten",
+  [Composants.NOIX]: "Noix",
+  [Composants.POISSON]: "Poisson",
+};
+
+export function formatIngredients(ingredients: Composants[]): string[] {
+  return ingredients.map((i) => i18n.t(`ingredients.${i}`) ?? i);
+}
 // Client-side product shape used across UI components
 // Backend data is mapped to this shape via mapBackendProduct()
 export type Product = {
@@ -51,7 +95,7 @@ export type Product = {
   category: string;
   unit: string;
   icon: string;
-  inStock: string;
+  inStock: StockStatus;
   discount?: number;
   description: string;
   weight?: string;
@@ -62,9 +106,10 @@ export type Product = {
   proteins?: number;
   glucides?: number;
   lipides?: number;
-  ingredients?: string[];
+  ingredients: string[];
   preferences?: string[];
   rating: number;
+  nombreAvis: number;
   vectorEmbeddings?: number[];
   event?: string;
 };
@@ -76,13 +121,16 @@ export function mapBackendProduct(raw: any): Product {
   const category = raw.categorie || "EPICERIE";
 
   // Determine if product is in stock
-  const inStock = raw.instock === "EN_STOCK" || raw.instock === true;
+  const inStock: StockStatus =
+    raw.instock && Object.values(StockStatus).includes(raw.instock)
+      ? raw.instock
+      : StockStatus.RUPTURE;
 
   // Calculate discount percentage if needed
   let discount: number | undefined = undefined;
   if (raw.originalPrice && raw.prixP < raw.originalPrice) {
     discount = Math.round(
-      ((raw.originalPrice - raw.prixP) / raw.originalPrice) * 100
+      ((raw.originalPrice - raw.prixP) / raw.originalPrice) * 100,
     );
   }
 
@@ -91,9 +139,9 @@ export function mapBackendProduct(raw: any): Product {
     name: raw.nomProduit,
     price: Number(raw.prixP),
     category,
-    unit: raw.poids ? `${raw.poids}kg` : "unité",
+    unit: `${raw.quantite} unité`,
     icon: CATEGORY_ICONS[category] || "package",
-    inStock,
+    inStock: inStock,
     discount,
     description: raw.nomProduit,
     weight: raw.poids ? `${raw.poids}kg` : undefined,
@@ -104,9 +152,15 @@ export function mapBackendProduct(raw: any): Product {
     proteins: Number(raw.proteins ?? 0),
     glucides: Number(raw.glucides ?? 0),
     lipides: Number(raw.lipides ?? 0),
-    ingredients: raw.ingredients ?? [],
+    ingredients: Array.isArray(raw.ingredients)
+      ? raw.ingredients.filter(Boolean).map((i: string) => {
+          const key = i?.toUpperCase?.();
+          return i18n.t(`ingredients.${key}`) || i;
+        })
+      : [],
     preferences: raw.labelsAlimentaires ?? [],
     rating: Number(raw.noteGenerale ?? 0),
+    nombreAvis: Number(raw.nombreAvis ?? 0),
     vectorEmbeddings: raw.vectorEmbeddingsP ?? [],
     event: raw.evenement ?? undefined,
   };

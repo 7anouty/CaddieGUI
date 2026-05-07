@@ -283,4 +283,20 @@ export default {
 
   "loyalty.history": "سجل النقاط",
   "loyalty.transactions": "معاملات",
+
+  "ingredients.EAU": "ماء",
+  "ingredients.SUCRE": "سكر",
+  "ingredients.AROME": "نكهة",
+  "ingredients.COLORANT": "ملون",
+  "ingredients.SEL": "ملح",
+  "ingredients.HUILE_VEGETALE": "زيت نباتي",
+  "ingredients.LAIT": "حليب",
+  "ingredients.BEURRE": "زبدة",
+  "ingredients.OEUFS": "بيض",
+  "ingredients.GELATINE": "جيلاتين",
+  "ingredients.FARINE": "دقيق",
+  "ingredients.GLUTEN": "غلوتين",
+  "ingredients.NOIX": "مكسرات",
+  "ingredients.POISSON": "سمك",
+  "checkout.email":"إرسال الإيصال عبر البريد الإلكتروني"
 };

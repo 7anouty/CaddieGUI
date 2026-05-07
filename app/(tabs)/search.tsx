@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import {
   Dimensions,
   FlatList,
+  Image,
   Keyboard,
   Modal,
   Platform,
@@ -28,8 +29,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_COUNT = 2;
 const CARD_MARGIN = 8;
-const CARD_WIDTH =
-  (SCREEN_WIDTH - 32 - CARD_MARGIN * (COLUMN_COUNT - 1)) / COLUMN_COUNT;
+const CARD_WIDTH = SCREEN_WIDTH / 2 - 24;
 
 const RatingStars = ({ rating, max = 5, onRate, size = 12, theme }: any) => {
   return (
@@ -102,7 +102,15 @@ const ProductCard = ({
             justifyContent: "center",
           }}
         >
-          <Feather name={product.icon} size={48} color={theme.brand} />
+          {product.image ? (
+            <Image
+              source={{ uri: product.image }}
+              style={{ width: "100%", height: "100%" }}
+              resizeMode="cover"
+            />
+          ) : (
+            <Feather name={product.icon} size={48} color={theme.brand} />
+          )}
           <TouchableOpacity
             onPress={(e) => {
               e.stopPropagation();
@@ -219,7 +227,7 @@ export default function SearchScreen() {
         );
         setAllProducts(mapped);
       })
-      .catch(() => { });
+      .catch(() => {});
   }, []);
 
   const filteredProducts = useMemo(() => {
@@ -383,7 +391,7 @@ export default function SearchScreen() {
             onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
             onAddToCart={() => {
               addToCart(item);
-              if (item.category !== 'fruits') {
+              if (item.category !== "fruits") {
                 showToast("Ajoute au panier", item.name);
               }
             }}
