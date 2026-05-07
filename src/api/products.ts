@@ -32,4 +32,7 @@ export const productsApi = {
     api.patch(`/products/${id}`, data),
 
   remove: (id: string) => api.delete(`/products/${id}`),
+
+  rate: (id: string, note: number) =>
+    api.post(`/products/${id}/rate`, { note }),
 };

@@ -203,7 +203,7 @@ export default function ProductDetailScreen() {
       .then((data) => {
         setProduct(mapBackendProduct(data as Record<string, any>));
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setIsLoadingProduct(false));
   }, [id]);
 
@@ -395,12 +395,12 @@ export default function ProductDetailScreen() {
   const renderTabletLayout = () => {
     const lightShadow = !isDark
       ? {
-          shadowColor: "#000",
-          shadowOpacity: 0.05,
-          shadowRadius: 15,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 4,
-        }
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 15,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+      }
       : {};
 
     return (
@@ -950,12 +950,12 @@ export default function ProductDetailScreen() {
     const scrollY = useRef(new Animated.Value(0)).current;
     const lightShadow = !isDark
       ? {
-          shadowColor: "#000",
-          shadowOpacity: 0.05,
-          shadowRadius: 15,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 4,
-        }
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 15,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+      }
       : {};
 
     return (

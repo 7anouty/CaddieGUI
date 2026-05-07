@@ -6,28 +6,13 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import {
-    FlatList,
-    Image,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View, } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function PanierScreen() {
     const { t } = useTranslation();
-    const { theme, isDark } = useTheme();
-    const {
-        cart,
-        totalItems,
-        totalPrice,
-        incrementItem,
-        decrementItem,
-        removeItem,
-        clearCart,
-    } = useCart();
+    const { theme } = useTheme();
+    const { cart, totalItems, totalPrice, incrementItem, decrementItem, removeItem, } = useCart();
     const router = useRouter();
 
     const renderItem = ({ item }: { item: any }) => (

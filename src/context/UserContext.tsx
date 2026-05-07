@@ -1,27 +1,9 @@
-import {
-  Alergene,
-  CartePaiement,
-  Client,
-  Employe,
-  ListeAchat,
-  MethodeDePaiement,
-  PreferenceAlimentaire,
-  Produit,
-  Recu,
-  Utilisateur,
-  ClientUpdatePayload
-} from "@/interfaces/interfaces";
+import { Alergene, CartePaiement, Client, ClientUpdatePayload, Employe, ListeAchat, MethodeDePaiement, PreferenceAlimentaire, Produit, Recu, Utilisateur } from "@/interfaces/interfaces";
+import { productsApi } from "@/src/api/products";
 import { usersApi } from "@/src/api/users";
 import * as SecureStore from "expo-secure-store";
-import React, {
-  createContext,
-  ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -109,13 +91,7 @@ function construireEmploye(
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
-export function UserProvider({
-  children,
-  isAuthenticated,
-  userId,
-  role,
-  isTablet,
-}: {
+export function UserProvider({ children, isAuthenticated, userId, role, isTablet }: {
   children: ReactNode;
   isAuthenticated: boolean;
   userId: string | null;
@@ -288,7 +264,7 @@ export function UserProvider({
   // ── Favorites ─────────────────────────────────────────────────────────────
 
   const toggleFavorite = useCallback(
-    async (fav: { id: string; [key: string]: unknown }): Promise<void> => {
+    async (fav: { id: string;[key: string]: unknown }): Promise<void> => {
       if (!client) return;
       const current = client.favoris ?? [];
       const favoriteId = String(fav.id);
@@ -297,8 +273,8 @@ export function UserProvider({
       );
       const updatedFavs = exists
         ? current.filter(
-            (f) => String((f as { idProduit?: string | number }).idProduit) !== favoriteId,
-          )
+          (f) => String((f as { idProduit?: string | number }).idProduit) !== favoriteId,
+        )
         : [...current, fav as unknown as Produit];
       await majClient({
         ...client,
@@ -357,6 +333,13 @@ export function UserProvider({
   const rateProduct = useCallback(
     async (productId: string, rating: number): Promise<void> => {
       if (!client) return;
+      try {
+        // Hit the real backend endpoint: POST /products/:id/rate
+        await productsApi.rate(productId, rating);
+      } catch (err) {
+        console.error("[UserContext] rateProduct failed:", err);
+      }
+      // Update local state regardless so the UI reflects the new rating instantly
       const currentRatings = client.avis ?? {};
       await majClient({
         ...client,
@@ -396,23 +379,7 @@ export function UserProvider({
   const utilisateur: Client | Employe | null = client ?? employe;
 
   return (
-    <UserCtx.Provider
-      value={{
-        client,
-        employe,
-        utilisateur,
-        updateUser,
-        updatePreferences,
-        updateShoppingLists,
-        toggleFavorite,
-        addPurchaseRecord,
-        updatePaymentMethod,
-        updateCartePaiement,
-        rateProduct,
-        addPoints,
-        topUpWallet,
-      }}
-    >
+    <UserCtx.Provider value={{ client, employe, utilisateur, updateUser, updatePreferences, updateShoppingLists, toggleFavorite, addPurchaseRecord, updatePaymentMethod, updateCartePaiement, rateProduct, addPoints, topUpWallet, }}>
       {children}
     </UserCtx.Provider>
   );
