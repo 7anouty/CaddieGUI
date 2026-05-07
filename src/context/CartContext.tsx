@@ -26,7 +26,7 @@ interface CartContextType {
   getQuantity: (productId: string) => number;
   totalItems: number;
   totalPrice: number;
-  clearCart: () => void;
+  clearCart: () => void | Promise<void>;
   pendingWeightedProduct: Product | null;
   setPendingWeightedProduct: (product: Product | null) => void;
   confirmWeight: (weight: number) => void;
@@ -163,10 +163,10 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
           return prev.map((i) =>
             i.product.id === product.id
               ? {
-                  ...i,
-                  qty: weight ? i.qty : i.qty + 1,
-                  weight: weight ? (i.weight ?? 0) + weight : i.weight,
-                }
+                ...i,
+                qty: weight ? i.qty : i.qty + 1,
+                weight: weight ? (i.weight ?? 0) + weight : i.weight,
+              }
               : i,
           );
         }
@@ -194,35 +194,77 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
 
   const incrementItem = useCallback(
     async (productId: string) => {
-      let product: Product | undefined;
+      let newQty = 1;
       setCart((prev) => {
-        product = prev.find((i) => i.product.id === productId)?.product;
+        const item = prev.find((i) => i.product.id === productId);
+        newQty = item ? item.qty + 1 : 1;
         return prev.map((i) =>
           i.product.id === productId ? { ...i, qty: i.qty + 1 } : i,
         );
       });
 
-      if (product) {
-        const resolvedPanierId = await ensurePanier();
-        if (resolvedPanierId) {
-          await syncItemToBackend(resolvedPanierId, product, 1);
+      const resolvedPanierId = await ensurePanier();
+      if (resolvedPanierId) {
+        try {
+          await paniersApi.updateItem(resolvedPanierId, productId, { qte: newQty });
+          console.debug("[CartContext] PATCH /paniers/:id/items/:productId — qte:", newQty);
+        } catch (err) {
+          console.error("[CartContext] Failed to update item qty on backend:", err);
         }
       }
     },
-    [ensurePanier, syncItemToBackend],
+    [ensurePanier, panierId],
   );
 
-  const decrementItem = useCallback((productId: string) => {
-    setCart((prev) =>
-      prev
-        .map((i) => (i.product.id === productId ? { ...i, qty: i.qty - 1 } : i))
-        .filter((i) => i.qty > 0),
-    );
-  }, []);
+  const decrementItem = useCallback(
+    async (productId: string) => {
+      let newQty = 0;
+      setCart((prev) => {
+        const item = prev.find((i) => i.product.id === productId);
+        newQty = item ? item.qty - 1 : 0;
+        return prev
+          .map((i) => (i.product.id === productId ? { ...i, qty: i.qty - 1 } : i))
+          .filter((i) => i.qty > 0);
+      });
 
-  const removeItem = useCallback((productId: string) => {
-    setCart((prev) => prev.filter((i) => i.product.id !== productId));
-  }, []);
+      if (!panierId) return;
+
+      if (newQty <= 0) {
+        // Item removed — delete from backend
+        try {
+          await paniersApi.removeItem(panierId, productId);
+          console.debug("[CartContext] DELETE /paniers/:id/items/:productId —", productId);
+        } catch (err) {
+          console.error("[CartContext] Failed to remove item from backend:", err);
+        }
+      } else {
+        // Still has quantity — update backend
+        try {
+          await paniersApi.updateItem(panierId, productId, { qte: newQty });
+          console.debug("[CartContext] PATCH /paniers/:id/items/:productId — qte:", newQty);
+        } catch (err) {
+          console.error("[CartContext] Failed to update item qty on backend:", err);
+        }
+      }
+    },
+    [panierId],
+  );
+
+  const removeItem = useCallback(
+    async (productId: string) => {
+      setCart((prev) => prev.filter((i) => i.product.id !== productId));
+
+      if (!panierId) return;
+
+      try {
+        await paniersApi.removeItem(panierId, productId);
+        console.debug("[CartContext] DELETE /paniers/:id/items/:productId —", productId);
+      } catch (err) {
+        console.error("[CartContext] Failed to remove item from backend:", err);
+      }
+    },
+    [panierId],
+  );
 
   const getQuantity = useCallback(
     (productId: string) => {
@@ -231,11 +273,22 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
     [cart],
   );
 
-  const clearCart = useCallback(() => {
+  const clearCart = useCallback(async () => {
+    const currentPanierId = panierId;
     setCart([]);
     setPanierId(null);
     console.debug("[CartContext] Cart cleared — panierId reset");
-  }, []);
+
+    if (currentPanierId) {
+      try {
+        await paniersApi.remove(currentPanierId);
+        console.debug("[CartContext] DELETE /paniers/:id —", currentPanierId);
+      } catch (err) {
+        // Non-critical — panier may already be checked out
+        console.warn("[CartContext] Could not delete panier on backend:", err);
+      }
+    }
+  }, [panierId]);
 
   const totalItems = useMemo(
     () => cart.reduce((sum, i) => sum + i.qty, 0),

@@ -1,57 +1,98 @@
 import Header from "@/src/components/Header";
-import { useCart } from "@/src/context/CartContext";
+import { CartItem, useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { formatDA } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View, } from "react-native";
+import {
+    FlatList,
+    Image,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function PanierScreen() {
     const { t } = useTranslation();
     const { theme } = useTheme();
-    const { cart, totalItems, totalPrice, incrementItem, decrementItem, removeItem, } = useCart();
+    const {
+        cart,
+        totalItems,
+        totalPrice,
+        incrementItem,
+        decrementItem,
+        removeItem,
+    } = useCart();
     const router = useRouter();
 
-    const renderItem = ({ item }: { item: any }) => (
-        <View
-            style={[
-                styles.itemCard,
-                { backgroundColor: theme.card, borderColor: theme.border },
-            ]}
-        >
-            <Image source={{ uri: item.image }} style={styles.itemImage} />
-            <View style={styles.itemInfo}>
-                <Text style={[styles.itemName, { color: theme.ink }]}>{item.name}</Text>
-                <Text style={[styles.itemPrice, { color: theme.brand }]}>
-                    {formatDA(item.price)}
-                </Text>
-            </View>
-            <View style={styles.quantityContainer}>
-                <TouchableOpacity
-                    onPress={() => decrementItem(item.id)}
-                    style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
-                >
-                    <Feather name="minus" size={16} color={theme.brand} />
-                </TouchableOpacity>
-                <Text style={[styles.qtyText, { color: theme.ink }]}>{item.quantity}</Text>
-                <TouchableOpacity
-                    onPress={() => incrementItem(item.id)}
-                    style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
-                >
-                    <Feather name="plus" size={16} color={theme.brand} />
-                </TouchableOpacity>
-            </View>
-            <TouchableOpacity
-                onPress={() => removeItem(item.id)}
-                style={styles.removeBtn}
+    const renderItem = ({ item }: { item: CartItem }) => {
+        const { product, qty, weight } = item;
+        const linePrice = weight
+            ? product.price * weight
+            : product.price * qty;
+
+        return (
+            <View
+                style={[
+                    styles.itemCard,
+                    { backgroundColor: theme.card, borderColor: theme.border },
+                ]}
             >
-                <Feather name="trash-2" size={18} color={theme.danger} />
-            </TouchableOpacity>
-        </View>
-    );
+                <Image source={{ uri: product.image as string }} style={styles.itemImage} />
+                <View style={styles.itemInfo}>
+                    <Text style={[styles.itemName, { color: theme.ink }]} numberOfLines={2}>
+                        {product.name}
+                    </Text>
+                    {weight ? (
+                        <Text style={[styles.itemWeight, { color: theme.muted }]}>
+                            {weight.toFixed(3)} kg × {formatDA(product.price)}/kg
+                        </Text>
+                    ) : (
+                        <Text style={[styles.itemPrice, { color: theme.brand }]}>
+                            {formatDA(product.price)}
+                        </Text>
+                    )}
+                    <Text style={[styles.linePrice, { color: theme.brand }]}>
+                        {formatDA(linePrice)}
+                    </Text>
+                </View>
+                <View style={styles.quantityContainer}>
+                    <TouchableOpacity
+                        onPress={() => decrementItem(product.id)}
+                        style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
+                    >
+                        <Feather name="minus" size={16} color={theme.brand} />
+                    </TouchableOpacity>
+                    <Text style={[styles.qtyText, { color: theme.ink }]}>
+                        {weight ? `${weight.toFixed(2)}kg` : qty}
+                    </Text>
+                    <TouchableOpacity
+                        onPress={() => incrementItem(product.id)}
+                        style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
+                        disabled={!!weight}
+                        accessibilityLabel="Augmenter la quantité"
+                    >
+                        <Feather
+                            name="plus"
+                            size={16}
+                            color={weight ? theme.muted : theme.brand}
+                        />
+                    </TouchableOpacity>
+                </View>
+                <TouchableOpacity
+                    onPress={() => removeItem(product.id)}
+                    style={styles.removeBtn}
+                    accessibilityLabel="Supprimer l'article"
+                >
+                    <Feather name="trash-2" size={18} color={theme.danger} />
+                </TouchableOpacity>
+            </View>
+        );
+    };
 
     return (
         <SafeAreaView
@@ -62,7 +103,12 @@ export default function PanierScreen() {
 
             {cart.length === 0 ? (
                 <View style={styles.emptyContainer}>
-                    <View style={[styles.emptyIconContainer, { backgroundColor: theme.brandSoft }]}>
+                    <View
+                        style={[
+                            styles.emptyIconContainer,
+                            { backgroundColor: theme.brandSoft },
+                        ]}
+                    >
                         <Feather name="shopping-cart" size={64} color={theme.brand} />
                     </View>
                     <Text style={[styles.emptyTitle, { color: theme.ink }]}>
@@ -83,7 +129,7 @@ export default function PanierScreen() {
                     <FlatList
                         data={cart}
                         renderItem={renderItem}
-                        keyExtractor={(item) => item.id}
+                        keyExtractor={(item) => item.product.id}
                         contentContainerStyle={styles.listContent}
                     />
 
@@ -99,7 +145,7 @@ export default function PanierScreen() {
                     >
                         <View style={styles.footerRow}>
                             <Text style={[styles.totalLabel, { color: theme.muted }]}>
-                                Total ({totalItems} articles)
+                                Total ({totalItems} article{totalItems > 1 ? "s" : ""})
                             </Text>
                             <Text style={[styles.totalValue, { color: theme.brand }]}>
                                 {formatDA(totalPrice)}
@@ -144,18 +190,27 @@ const styles = StyleSheet.create({
         marginLeft: 12,
     },
     itemName: {
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: "700",
     },
     itemPrice: {
+        fontSize: 13,
+        fontWeight: "700",
+        marginTop: 2,
+    },
+    itemWeight: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    linePrice: {
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "900",
         marginTop: 4,
     },
     quantityContainer: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
+        gap: 8,
         marginHorizontal: 8,
     },
     qtyBtn: {
@@ -166,9 +221,9 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     qtyText: {
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: "800",
-        minWidth: 20,
+        minWidth: 24,
         textAlign: "center",
     },
     removeBtn: {
@@ -212,7 +267,7 @@ const styles = StyleSheet.create({
     },
     footer: {
         padding: 20,
-        paddingBottom: 100, // Account for tab bar
+        paddingBottom: 100,
         borderTopWidth: 1,
         shadowOffset: { width: 0, height: -4 },
         shadowOpacity: 0.1,

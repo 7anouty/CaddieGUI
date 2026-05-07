@@ -2,7 +2,7 @@ import PreferencesPopup from "@/src/components/PreferencesPopup";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Dimensions, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -81,7 +81,6 @@ export default function TabsLayout() {
     <View style={{ flex: 1 }}>
       <PreferencesPopup />
       <Tabs
-        screenContainerStyle={isTablet ? { width: contentWidth, alignSelf: "center", backgroundColor: theme.screen, } : {}}
         screenOptions={{
           headerShown: false,
           tabBarStyle: {
@@ -185,7 +184,15 @@ export default function TabsLayout() {
         />
 
         <Tabs.Screen name="historique" options={{ href: null }} />
-        <Tabs.Screen name="listes" options={{ href: null }} />
+        <Tabs.Screen
+          name="listes"
+          options={{
+            title: "Listes",
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="clipboard" focused={focused} theme={theme} />
+            ),
+          }}
+        />
       </Tabs>
     </View>
   );

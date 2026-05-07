@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
 import { listAchatsApi } from '@/src/api/list-achats';
 import { mapBackendProduct, Product } from '@/src/data/products';
 import {
   CustomItem,
-  ListMeta,
   getAllListMetas,
   getCheckedItems,
   getCustomItems,
+  ListMeta,
   removeListData,
   setCheckedItems,
   setCustomItems,
   setListMeta,
 } from '@/src/services/shopping-list-store';
+import { useCallback, useEffect, useState } from 'react';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,7 +22,7 @@ export type ShoppingItem = {
   checked: boolean;
   isCustom: boolean;
   productId?: string;
-  image?: string;
+  image?: string | null;
 };
 
 export type ShoppingList = {
@@ -86,10 +86,10 @@ export function useShoppingLists() {
           name: meta?.name ?? 'Liste sans nom',
           date: meta?.createdAt
             ? new Date(meta.createdAt).toLocaleDateString('fr-FR', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              })
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
             : '',
           items: [...productItems, ...customShoppingItems],
         });
@@ -204,18 +204,56 @@ export function useShoppingLists() {
           l.idList !== idList
             ? l
             : {
-                ...l,
-                items: l.items.map((it) =>
-                  it.key !== itemKey ? it : { ...it, checked: !it.checked },
-                ),
-              },
+              ...l,
+              items: l.items.map((it) =>
+                it.key !== itemKey ? it : { ...it, checked: !it.checked },
+              ),
+            },
         ),
       );
     },
     [],
   );
 
-  // ── Reuse list ─────────────────────────────────────────────────────────────
+  // ── Rename list ────────────────────────────────────────────────────────────
+
+  const renameList = useCallback(
+    async (idList: string, newName: string) => {
+      // Name is stored locally only — backend doesn't have a name field
+      const meta: ListMeta = {
+        idList,
+        name: newName,
+        createdAt: new Date().toISOString(),
+      };
+      await setListMeta(idList, meta);
+      setLists((prev) =>
+        prev.map((l) => (l.idList === idList ? { ...l, name: newName } : l)),
+      );
+    },
+    [],
+  );
+
+  // ── Replace all products in list ──────────────────────────────────────────
+
+  const replaceProductsInList = useCallback(
+    async (idList: string, productIds: string[]) => {
+      await listAchatsApi.replaceProducts(idList, productIds);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  // ── Remove specific products from list ────────────────────────────────────
+
+  const removeProductFromList = useCallback(
+    async (idList: string, productId: string) => {
+      await listAchatsApi.removeProducts(idList, [productId]);
+      await refresh();
+    },
+    [refresh],
+  );
+
+
 
   const reuseList = useCallback(
     async (idList: string) => {
@@ -256,5 +294,8 @@ export function useShoppingLists() {
     addCustomItem,
     toggleItemChecked,
     reuseList,
+    renameList,
+    replaceProductsInList,
+    removeProductFromList,
   };
 }
