@@ -289,4 +289,22 @@ export default {
 
   "loyalty.history": "Points History",
   "loyalty.transactions": "transactions",
+
+
+  "ingredients.EAU": "Water",
+  "ingredients.SUCRE": "Sugar",
+  "ingredients.AROME": "Flavoring",
+  "ingredients.COLORANT": "Coloring",
+  "ingredients.SEL": "Salt",
+  "ingredients.HUILE_VEGETALE": "Vegetable oil",
+  "ingredients.LAIT": "Milk",
+  "ingredients.BEURRE": "Butter",
+  "ingredients.OEUFS": "Eggs",
+  "ingredients.GELATINE": "Gelatin",
+  "ingredients.FARINE": "Flour",
+  "ingredients.GLUTEN": "Gluten",
+  "ingredients.NOIX": "Nuts",
+  "ingredients.POISSON": "Fish",
+  "checkout.email":"Send receipt in email"
+
 };

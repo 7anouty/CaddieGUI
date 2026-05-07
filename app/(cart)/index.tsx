@@ -26,8 +26,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-
-
 export default function CartScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
@@ -78,7 +76,7 @@ export default function CartScreen() {
   const availableWidth = windowWidth - sidebarsWidth;
 
   const idealCardWidth = isTablet ? 155 : windowWidth / 2 - 24;
-  const numColumns = Math.floor(availableWidth / idealCardWidth);
+  const numColumns = isTablet ? Math.floor(availableWidth / idealCardWidth) : 2;
   const productWidth = isTablet ? (`${100 / numColumns - 2}%` as any) : "48%";
 
   return (

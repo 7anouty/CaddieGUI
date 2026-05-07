@@ -1,17 +1,19 @@
 import api, { API_URL } from './client';
 
 export const recusApi = {
-  getAll: () =>
-    api.get('/recus'),
+  getAll: () => api.get('/recus'),
 
-  getById: (id: string) =>
-    api.get(`/recus/${id}`),
+  getById: (id: string) => api.get(`/recus/${id}`),
 
-  // Download receipt as PDF (returns blob URL for viewing)
+  // PDF
   getPdfUrl: (id: string) =>
     `${API_URL}/recus/${id}/pdf`,
 
-  // Send receipt by email
-  sendByEmail: (id: string, data: { email: string }) =>
-    api.post(`/recus/${id}/email`, data),
+  // ✅ Send via panier
+  sendReceiptEmailByPanier: (idPanier: string) =>
+    api.post(`/recus/${idPanier}/email`),
+
+  // ✅ Send via recu (NEW)
+  sendReceiptEmailByRecu: (idRecu: string) =>
+    api.post(`/recus/${idRecu}/email`),
 };
