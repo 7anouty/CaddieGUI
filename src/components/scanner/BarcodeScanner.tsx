@@ -1,4 +1,5 @@
 import { useTheme } from "@/src/context/ThemeContext";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import {
@@ -10,24 +11,31 @@ import React, { useCallback, useEffect, useRef } from "react";
 import {
   Animated,
   Easing,
-  StyleSheet,
+  StyleProp,
   Text,
   TouchableOpacity,
   View,
+  ViewStyle,
 } from "react-native";
 
 interface BarcodeScannerProps {
   onBarcodeScanned: (barcode: string) => void;
   isActive: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
 const DEBOUNCE_MS = 2000;
+const VIEWFINDER_SIZE = 240;
+const CORNER_SIZE = 24;
+const CORNER_WIDTH = 3;
 
 export default function BarcodeScanner({
   onBarcodeScanned,
   isActive,
+  style,
 }: BarcodeScannerProps) {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
+  const { isTablet } = useDeviceType();
   const [permission, requestPermission] = useCameraPermissions();
   const lastScannedRef = useRef<{ code: string; time: number }>({
     code: "",
@@ -35,7 +43,6 @@ export default function BarcodeScanner({
   });
   const scanLineAnim = useRef(new Animated.Value(0)).current;
 
-  // Animated scanning line
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -75,18 +82,32 @@ export default function BarcodeScanner({
 
   if (!permission) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.screen }]}>
-        <Text style={{ color: theme.muted }}>
-          Chargement de la camera...
-        </Text>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 32,
+          backgroundColor: theme.screen,
+        }}
+      >
+        <Text style={{ color: theme.muted }}>Chargement de la camera...</Text>
       </View>
     );
   }
 
   if (!permission.granted) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.screen }]}>
-        <View style={styles.permissionCard}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 32,
+          backgroundColor: theme.screen,
+        }}
+      >
+        <View style={{ alignItems: "center", paddingHorizontal: 32 }}>
           <Feather name="camera-off" size={48} color={theme.muted} />
           <Text
             style={{
@@ -113,7 +134,16 @@ export default function BarcodeScanner({
           </Text>
           <TouchableOpacity
             onPress={requestPermission}
-            style={[styles.permissionBtn, { backgroundColor: theme.brand }]}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              paddingHorizontal: 24,
+              paddingVertical: 14,
+              borderRadius: 14,
+              marginTop: 24,
+              backgroundColor: theme.brand,
+            }}
           >
             <Feather name="camera" size={18} color={C.white} />
             <Text style={{ color: C.white, fontWeight: "700", fontSize: 15 }}>
@@ -131,10 +161,10 @@ export default function BarcodeScanner({
   });
 
   return (
-    <View style={styles.container}>
+    <View style={[{ flex: 1, position: "relative" }, style]}>
       <CameraView
-        style={StyleSheet.absoluteFillObject}
-        facing="front"
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        facing={isTablet ? "front" : "back"}
         barcodeScannerSettings={{
           barcodeTypes: [
             "ean13",
@@ -150,29 +180,112 @@ export default function BarcodeScanner({
       />
 
       {/* Viewfinder overlay */}
-      <View style={styles.overlay}>
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayMiddle}>
-          <View style={styles.overlaySide} />
-          <View style={styles.viewfinder}>
-            {/* Corner brackets */}
-            <View style={[styles.corner, styles.cornerTL]} />
-            <View style={[styles.corner, styles.cornerTR]} />
-            <View style={[styles.corner, styles.cornerBL]} />
-            <View style={[styles.corner, styles.cornerBR]} />
+      <View
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      >
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
+        <View style={{ flexDirection: "row", height: VIEWFINDER_SIZE }}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
+          <View
+            style={{
+              width: VIEWFINDER_SIZE,
+              height: VIEWFINDER_SIZE,
+              position: "relative",
+              overflow: "hidden",
+            }}
+          >
+            {/* Corner TL */}
+            <View
+              style={{
+                position: "absolute",
+                width: CORNER_SIZE,
+                height: CORNER_SIZE,
+                borderColor: "#059669",
+                borderWidth: CORNER_WIDTH,
+                top: 0,
+                left: 0,
+                borderRightWidth: 0,
+                borderBottomWidth: 0,
+                borderTopLeftRadius: 4,
+              }}
+            />
+            {/* Corner TR */}
+            <View
+              style={{
+                position: "absolute",
+                width: CORNER_SIZE,
+                height: CORNER_SIZE,
+                borderColor: "#059669",
+                borderWidth: CORNER_WIDTH,
+                top: 0,
+                right: 0,
+                borderLeftWidth: 0,
+                borderBottomWidth: 0,
+                borderTopRightRadius: 4,
+              }}
+            />
+            {/* Corner BL */}
+            <View
+              style={{
+                position: "absolute",
+                width: CORNER_SIZE,
+                height: CORNER_SIZE,
+                borderColor: "#059669",
+                borderWidth: CORNER_WIDTH,
+                bottom: 0,
+                left: 0,
+                borderRightWidth: 0,
+                borderTopWidth: 0,
+                borderBottomLeftRadius: 4,
+              }}
+            />
+            {/* Corner BR */}
+            <View
+              style={{
+                position: "absolute",
+                width: CORNER_SIZE,
+                height: CORNER_SIZE,
+                borderColor: "#059669",
+                borderWidth: CORNER_WIDTH,
+                bottom: 0,
+                right: 0,
+                borderLeftWidth: 0,
+                borderTopWidth: 0,
+                borderBottomRightRadius: 4,
+              }}
+            />
 
             {/* Animated scan line */}
             <Animated.View
-              style={[
-                styles.scanLine,
-                { transform: [{ translateY: scanLineTranslate }] },
-              ]}
+              style={{
+                position: "absolute",
+                left: 8,
+                right: 8,
+                height: 2,
+                backgroundColor: "#059669",
+                opacity: 0.8,
+                borderRadius: 1,
+                transform: [{ translateY: scanLineTranslate }],
+              }}
             />
           </View>
-          <View style={styles.overlaySide} />
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
         </View>
-        <View style={styles.overlayBottom}>
-          <Text style={styles.hint}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.5)",
+            alignItems: "center",
+            paddingTop: 24,
+          }}
+        >
+          <Text
+            style={{
+              color: "rgba(255,255,255,0.8)",
+              fontSize: 14,
+              fontWeight: "600",
+            }}
+          >
             Placez le code-barres dans le cadre
           </Text>
         </View>
@@ -180,109 +293,3 @@ export default function BarcodeScanner({
     </View>
   );
 }
-
-const VIEWFINDER_SIZE = 240;
-const CORNER_SIZE = 24;
-const CORNER_WIDTH = 3;
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    position: "relative",
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 32,
-  },
-  permissionCard: {
-    alignItems: "center",
-    paddingHorizontal: 32,
-  },
-  permissionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 24,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  overlayTop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  overlayMiddle: {
-    flexDirection: "row",
-    height: VIEWFINDER_SIZE,
-  },
-  overlaySide: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  viewfinder: {
-    width: VIEWFINDER_SIZE,
-    height: VIEWFINDER_SIZE,
-    position: "relative",
-    overflow: "hidden",
-  },
-  overlayBottom: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    alignItems: "center",
-    paddingTop: 24,
-  },
-  hint: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  corner: {
-    position: "absolute",
-    width: CORNER_SIZE,
-    height: CORNER_SIZE,
-    borderColor: "#059669",
-    borderWidth: CORNER_WIDTH,
-  },
-  cornerTL: {
-    top: 0,
-    left: 0,
-    borderRightWidth: 0,
-    borderBottomWidth: 0,
-    borderTopLeftRadius: 4,
-  },
-  cornerTR: {
-    top: 0,
-    right: 0,
-    borderLeftWidth: 0,
-    borderBottomWidth: 0,
-    borderTopRightRadius: 4,
-  },
-  cornerBL: {
-    bottom: 0,
-    left: 0,
-    borderRightWidth: 0,
-    borderTopWidth: 0,
-    borderBottomLeftRadius: 4,
-  },
-  cornerBR: {
-    bottom: 0,
-    right: 0,
-    borderLeftWidth: 0,
-    borderTopWidth: 0,
-    borderBottomRightRadius: 4,
-  },
-  scanLine: {
-    position: "absolute",
-    left: 8,
-    right: 8,
-    height: 2,
-    backgroundColor: "#059669",
-    opacity: 0.8,
-    borderRadius: 1,
-  },
-});
