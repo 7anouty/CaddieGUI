@@ -147,7 +147,7 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
     async (product: Product, weight?: number) => {
       // If it's a weighted product (fruits or vegetables) and no weight is provided, trigger modal
       if (
-        (product.category === "fruits" || product.category === "vegetables") &&
+        (product.category === "FRUITS_LEGUMES") &&
         weight === undefined
       ) {
         setPendingWeightedProduct(product);

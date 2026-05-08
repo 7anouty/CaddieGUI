@@ -1,3 +1,4 @@
+import api from "./client";
 import i18n from "../i18n";
 
 export type Category = {
@@ -118,6 +119,16 @@ export type Product = {
   event?: string;
 };
 
+type RawProduct = Record<string, any>;
+
+const unwrapProductsPayload = (payload: any): RawProduct[] => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.products)) return payload.products;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+};
+
 // Maps backend product response to client-side Product type
 export function mapBackendProduct(raw: any): Product {
   if (!raw) throw new Error("Invalid product payload");
@@ -177,25 +188,30 @@ export function mapBackendProduct(raw: any): Product {
 
 // ========== ADDED productsApi ==========
 export const productsApi = {
-
-  getById: async (id: string): Promise<any> => {
-    // Replace with your actual API endpoint
-    const response = await fetch(`/api/products/${id}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch product ${id}`);
-    }
-    return response.json();
+  getAll: async (): Promise<RawProduct[]> => {
+    const response = await api.get("/products");
+    return unwrapProductsPayload(response);
   },
 
-  rate: async (productId: string, rating: number): Promise<void> => {
-    // Replace with your actual API endpoint
-    const response = await fetch(`/api/products/${productId}/rate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating }),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to rate product ${productId}`);
+  getById: (id: string): Promise<any> => api.get(`/products/${id}`),
+
+  getByBarcode: async (barcode: string): Promise<any> => {
+    const normalizedBarcode = barcode.trim();
+
+    try {
+      return await api.get(`/products/barcode/${encodeURIComponent(normalizedBarcode)}`);
+    } catch (error: any) {
+      const status = error?.response?.status;
+      if (status && status !== 404) throw error;
+
+      const products = await productsApi.getAll();
+      return (
+        products.find((product) => String(product?.barcodeP ?? "").trim() === normalizedBarcode) ??
+        null
+      );
     }
   },
+
+  rate: (productId: string, rating: number): Promise<void> =>
+    api.post(`/products/${productId}/rate`, { rating }),
 };

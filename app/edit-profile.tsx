@@ -1,11 +1,11 @@
 import { Alergene, PreferenceAlimentaire } from '@/interfaces/interfaces';
-import { EMAIL_RE, PHONE_RE, useAuth } from '@/src/context/AuthContext';
+import { useAuth } from '@/src/context/AuthContext';
 import { useTheme } from '@/src/context/ThemeContext';
 import { C } from '@/src/theme';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,23 +19,100 @@ type Field = {
 };
 
 const FIELDS: Field[] = [
-  { key: 'prenom', label: 'Prénom', icone: 'user', placeholder: 'Votre prénom', autoCapitalize: 'words' },
+  { key: 'prenom', label: 'PrÃ©nom', icone: 'user', placeholder: 'Votre prÃ©nom', autoCapitalize: 'words' },
   { key: 'nom', label: 'Nom', icone: 'user', placeholder: 'Votre nom', autoCapitalize: 'words' },
   { key: 'email', label: 'Email', icone: 'mail', placeholder: 'votre@email.com', keyboardType: 'email-address', autoCapitalize: 'none' },
-  { key: 'numTelephone', label: 'Téléphone', icone: 'phone', placeholder: '0555123456', keyboardType: 'phone-pad' },
+  { key: 'numTelephone', label: 'TÃ©lÃ©phone', icone: 'phone', placeholder: '0555123456', keyboardType: 'phone-pad' },
 ];
 
 const ALLERGIES: Alergene[] = ['Gluten', 'Lactose', 'Sucre', 'Noix', 'Soja', 'Poisson'];
-const PREFERENCES: PreferenceAlimentaire[] = ['Bio', 'Végétarien', 'Sans colorant', 'Sans arôme', 'Vegan'];
+const PREFERENCES: PreferenceAlimentaire[] = ['Bio', 'V\u00e9g\u00e9tarien', 'Sans colorant', 'Sans ar\u00f4me', 'Vegan'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^0[567][0-9]{8}$/;
+
+const normalizeKey = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .toUpperCase();
+
+const ALLERGY_LABELS: Record<string, Alergene> = {
+  GLUTEN: 'Gluten',
+  LAIT: 'Lactose',
+  LACTOSE: 'Lactose',
+  SUCRE: 'Sucre',
+  NOIX: 'Noix',
+  SOJA: 'Soja',
+  POISSON: 'Poisson',
+};
+
+const PREFERENCE_LABELS: Record<string, PreferenceAlimentaire> = {
+  BIO: 'Bio',
+  VEGAN: 'Vegan',
+  VEGETARIEN: 'V\u00e9g\u00e9tarien',
+  SANS_COLORANT: 'Sans colorant',
+  SANS_AROME: 'Sans ar\u00f4me',
+};
+
+const normalizeAllergy = (value: string): Alergene | undefined =>
+  ALLERGY_LABELS[normalizeKey(value)];
+
+const normalizePreference = (value: string): PreferenceAlimentaire | undefined =>
+  PREFERENCE_LABELS[normalizeKey(value)];
+
+const normalizeSelections = <T extends string>(
+  values: unknown,
+  normalizeValue: (value: string) => T | undefined,
+): T[] => {
+  if (!Array.isArray(values)) return [];
+
+  return Array.from(
+    new Set(
+      values
+        .map((value) => typeof value === 'string' ? normalizeValue(value) : undefined)
+        .filter((value): value is T => Boolean(value)),
+    ),
+  );
+};
+
 export default function EditProfileScreen() {
   const { client, updateUser, updatePreferences } = useAuth();
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const router = useRouter();
 
-  const [form, setForm] = useState({ prenom: client?.prenom ?? '', nom: client?.nom ?? '', email: client?.email ?? '', numTelephone: client?.numTelephone ?? '', });
-  const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>(client?.allergies ?? []);
-  const [selectedPreferences, setSelectedPreferences] = useState<PreferenceAlimentaire[]>(client?.preferences ?? []);
+  const initialAllergies = normalizeSelections(client?.allergies, normalizeAllergy);
+  const initialPreferences = normalizeSelections(
+    client?.preferences ?? client?.preferencesAlimentaires,
+    normalizePreference,
+  );
+
+  const [form, setForm] = useState({
+    prenom: client?.prenom ?? '',
+    nom: client?.nom ?? '',
+    email: client?.email ?? '',
+    numTelephone: client?.numTelephone ?? '',
+  });
+  const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>(initialAllergies);
+  const [selectedPreferences, setSelectedPreferences] = useState<PreferenceAlimentaire[]>(initialPreferences);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm({
+      prenom: client?.prenom ?? '',
+      nom: client?.nom ?? '',
+      email: client?.email ?? '',
+      numTelephone: client?.numTelephone ?? '',
+    });
+    setSelectedAllergies(normalizeSelections(client?.allergies, normalizeAllergy));
+    setSelectedPreferences(
+      normalizeSelections(
+        client?.preferences ?? client?.preferencesAlimentaires,
+        normalizePreference,
+      ),
+    );
+  }, [client]);
 
   const screenBg = theme.screen;
   const iconBg = theme.brandSoft;
@@ -47,16 +124,24 @@ export default function EditProfileScreen() {
     form.nom !== (client?.nom ?? '') ||
     form.email !== (client?.email ?? '') ||
     form.numTelephone !== (client?.numTelephone ?? '') ||
-    JSON.stringify(selectedAllergies.sort()) !== JSON.stringify([...(client?.allergies ?? [])].sort()) ||
-    JSON.stringify(selectedPreferences.sort()) !== JSON.stringify([...(client?.preferences ?? [])].sort());
+    JSON.stringify([...selectedAllergies].sort()) !== JSON.stringify([...initialAllergies].sort()) ||
+    JSON.stringify([...selectedPreferences].sort()) !== JSON.stringify([...initialPreferences].sort());
+
   const toggleAllergy = (a: Alergene) => {
-    setSelectedAllergies(prev => prev.includes(a) ? prev.filter(x => x !== a) : [...prev, a]);
+    setSelectedAllergies((prev) => prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]);
   };
+
   const togglePreference = (p: PreferenceAlimentaire) => {
-    setSelectedPreferences(prev => prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]);
+    setSelectedPreferences((prev) => prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]);
   };
+
   const handleSave = async () => {
-    const trimmed = { prenom: form.prenom.trim(), nom: form.nom.trim(), email: form.email.trim(), numTelephone: form.numTelephone.trim(), };
+    const trimmed = {
+      prenom: form.prenom.trim(),
+      nom: form.nom.trim(),
+      email: form.email.trim(),
+      numTelephone: form.numTelephone.trim(),
+    };
 
     if (!trimmed.prenom || !trimmed.nom || !trimmed.email || !trimmed.numTelephone) {
       Alert.alert('Erreur', 'Veuillez remplir tous les champs.');
@@ -67,22 +152,28 @@ export default function EditProfileScreen() {
       return;
     }
     if (!PHONE_RE.test(trimmed.numTelephone)) {
-      Alert.alert('Erreur', 'Numéro de téléphone invalide (format algérien requis).');
+      Alert.alert('Erreur', 'NumÃ©ro de tÃ©lÃ©phone invalide (format algÃ©rien requis).');
       return;
     }
+
     setSaving(true);
     const result = await updateUser(trimmed);
-    const prefResult = await updatePreferences(client?.preferencesStatus ?? 'done', selectedAllergies, selectedPreferences);
-
+    const prefResult = await updatePreferences(
+      client?.preferencesStatus ?? 'done',
+      selectedAllergies,
+      selectedPreferences,
+    );
     setSaving(false);
 
     if (result.error || prefResult.error) {
       Alert.alert('Erreur', result.error || prefResult.error || 'Erreur lors de la sauvegarde');
       return;
     }
+
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)');
   };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: screenBg }} edges={['top']}>
       <View
@@ -101,9 +192,12 @@ export default function EditProfileScreen() {
           onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           style={{
-            width: 36, height: 36, borderRadius: 10,
+            width: 36,
+            height: 36,
+            borderRadius: 10,
             backgroundColor: iconBg,
-            alignItems: 'center', justifyContent: 'center',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
           <Feather name="arrow-left" size={18} color={theme.brand} />
@@ -117,7 +211,7 @@ export default function EditProfileScreen() {
             fontWeight: '800',
             letterSpacing: 2,
             textTransform: 'uppercase',
-            marginRight: 36, // balance the back button
+            marginRight: 36,
           }}
         >
           Modifier Profil
@@ -138,8 +232,11 @@ export default function EditProfileScreen() {
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
-                width: 72, height: 72, borderRadius: 36,
-                alignItems: 'center', justifyContent: 'center',
+                width: 72,
+                height: 72,
+                borderRadius: 36,
+                alignItems: 'center',
+                justifyContent: 'center',
                 marginBottom: 6,
               }}
             >
@@ -148,9 +245,10 @@ export default function EditProfileScreen() {
               </Text>
             </LinearGradient>
             <Text style={{ color: theme.muted, fontSize: 12 }}>
-              Aperçu des initiales
+              AperÃ§u des initiales
             </Text>
           </View>
+
           <View
             style={{
               backgroundColor: theme.card,
@@ -218,11 +316,12 @@ export default function EditProfileScreen() {
               </View>
             ))}
           </View>
+
           <View style={{ gap: 20, marginTop: 8 }}>
             <View>
               <Text style={{ color: theme.ink, fontSize: 13, fontWeight: '800', marginBottom: 10, alignSelf: 'flex-start' }}>ALLERGIES</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {ALLERGIES.map(a => {
+                {ALLERGIES.map((a) => {
                   const active = selectedAllergies.includes(a);
                   return (
                     <TouchableOpacity
@@ -230,7 +329,8 @@ export default function EditProfileScreen() {
                       onPress={() => toggleAllergy(a)}
                       activeOpacity={0.7}
                       style={{
-                        paddingHorizontal: 14, paddingVertical: 8,
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
                         borderRadius: 16,
                         borderWidth: 1,
                         borderColor: active ? theme.danger : theme.border,
@@ -245,10 +345,11 @@ export default function EditProfileScreen() {
                 })}
               </View>
             </View>
+
             <View>
-              <Text style={{ color: theme.ink, fontSize: 13, fontWeight: '800', marginBottom: 10, alignSelf: 'flex-start' }}>PRÉFÉRENCES</Text>
+              <Text style={{ color: theme.ink, fontSize: 13, fontWeight: '800', marginBottom: 10, alignSelf: 'flex-start' }}>PRÃ‰FÃ‰RENCES</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {PREFERENCES.map(p => {
+                {PREFERENCES.map((p) => {
                   const active = selectedPreferences.includes(p);
                   return (
                     <TouchableOpacity
@@ -256,7 +357,8 @@ export default function EditProfileScreen() {
                       onPress={() => togglePreference(p)}
                       activeOpacity={0.7}
                       style={{
-                        paddingHorizontal: 14, paddingVertical: 8,
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
                         borderRadius: 16,
                         borderWidth: 1,
                         borderColor: active ? theme.brand : theme.border,
@@ -272,6 +374,7 @@ export default function EditProfileScreen() {
               </View>
             </View>
           </View>
+
           <TouchableOpacity
             onPress={handleSave}
             disabled={saving || !hasChanges}
@@ -297,10 +400,11 @@ export default function EditProfileScreen() {
             >
               <Feather name={saving ? 'loader' : 'check'} size={16} color={C.white} />
               <Text style={{ color: C.white, fontSize: 14, fontWeight: '800', letterSpacing: 0.5 }}>
-                {saving ? 'Enregistrement…' : 'Enregistrer les modifications'}
+                {saving ? 'Enregistrementâ€¦' : 'Enregistrer les modifications'}
               </Text>
             </LinearGradient>
           </TouchableOpacity>
+
           <TouchableOpacity
             onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}
             activeOpacity={0.8}
