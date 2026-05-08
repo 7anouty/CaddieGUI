@@ -231,7 +231,7 @@ export default function ScanClientScreen() {
             <>
               <CameraView
                 style={{ flex: 1 }}
-                facing="back"
+                facing={isTablet ? "front" : "back"}
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                 onBarcodeScanned={qrScanning && !qrLoading ? handleQrScanned : undefined}
               />
