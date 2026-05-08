@@ -15,7 +15,7 @@ type PaymentMethod = "CARTE_DE_CREDIT" | "CARTE_FIDELITE" | null;
 export default function CheckoutScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
-  const { cart, totalPrice, totalItems, clearCart } = useCart();
+  const { cart, panierId, totalPrice, totalItems, clearCart } = useCart();
   const { refreshLoyalty } = useLoyaltyContext();
   const router = useRouter();
 
@@ -23,8 +23,10 @@ export default function CheckoutScreen() {
   const [isLoading, setIsLoading] = useState(false);
 
   const savings = cart.reduce((sum, i) => {
-    if (i.product.originalPrice) {
-      return sum + (i.product.originalPrice - i.product.price) * i.qty;
+    if (i.product.discount && i.product.discount > 0) {
+      // discount is a percentage — back-calculate original price
+      const originalPrice = i.product.price / (1 - i.product.discount / 100);
+      return sum + (originalPrice - i.product.price) * i.qty;
     }
     return sum;
   }, 0);
@@ -35,20 +37,15 @@ export default function CheckoutScreen() {
 
     setIsLoading(true);
     try {
-      // 1. Create a backend panier
-      const panier = (await paniersApi.create({})) as any;
-      const panierId = panier.idPanier;
-
-      // 2. Sync cart items to backend panier
-      for (const item of cart) {
-        await paniersApi.addItem(panierId, {
-          idProduit: String(item.product.id),
-          qte: item.qty,
-        });
+      // Use the existing panier that CartContext has been syncing items to
+      // all along — no need to create a new one or re-add items.
+      const resolvedPanierId = panierId;
+      if (!resolvedPanierId) {
+        throw new Error("Aucun panier actif trouvé. Veuillez ajouter des articles au panier.");
       }
 
-      // 3. Checkout
-      const receipt = (await paniersApi.checkout(panierId, {
+      // Checkout the already-populated panier directly
+      const receipt = (await paniersApi.checkout(resolvedPanierId, {
         methodeDePaiement: selectedMethod,
       })) as any;
 

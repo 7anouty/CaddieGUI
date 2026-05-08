@@ -54,7 +54,7 @@ export default function SingleOfferScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top", "bottom"]}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+      <StatusBar style={isDark ? "light" : "dark"} />
 
       {/* Header */}
       <View style={{

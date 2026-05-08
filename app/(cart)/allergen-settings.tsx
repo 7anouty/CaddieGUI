@@ -1,12 +1,12 @@
+import { usersApi } from "@/src/api/users";
 import { useTheme } from "@/src/context/ThemeContext";
 import { UserCtx } from "@/src/context/UserContext";
-import { useTranslation } from "react-i18next";
-import { usersApi } from "@/src/api/users";
-import { ALL_COMPOSANTS, getComposantLabel } from "@/src/utils/allergens";
 import { C } from "@/src/theme";
+import { ALL_COMPOSANTS, getComposantLabel } from "@/src/utils/allergens";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useContext, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   ScrollView,
@@ -50,7 +50,7 @@ export default function AllergenSettingsScreen() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await usersApi.updateAllergies(selected);
+      await usersApi.updateAllergies(selected as import("@/src/api/users").Composants[]);
       // Update local context
       if (userCtx?.updatePreferences) {
         await userCtx.updatePreferences("done", selected as any);

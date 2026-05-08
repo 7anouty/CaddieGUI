@@ -1,12 +1,13 @@
 import Header from "@/src/components/Header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { UserCtx } from "@/src/context/UserContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -28,35 +29,15 @@ type EntreePoints = {
 const HISTORIQUE_POINTS: EntreePoints[] = [
   {
     icone: "shopping-cart",
-    libelle: "Courses du 14 Fév",
+    libelle: "Creation du compte",
     date: "14 Fév 2025",
-    pts: +342,
+    pts: +0,
   },
-  {
-    icone: "shopping-cart",
-    libelle: "Courses du 08 Fév",
-    date: "08 Fév 2025",
-    pts: +189,
-  },
-  {
-    icone: "gift",
-    libelle: "Bon de réduction utilisé",
-    date: "02 Fév 2025",
-    pts: -500,
-  },
-  {
-    icone: "shopping-cart",
-    libelle: "Courses du 22 Jan",
-    date: "22 Jan 2025",
-    pts: +210,
-  },
-  {
-    icone: "star",
-    libelle: "Bonus anniversaire",
-    date: "15 Jan 2025",
-    pts: +100,
-  },
+
 ];
+// to remove this shouldnt exist
+// this if the user has no history
+// it should be either empty or has the day of the opening of the account 
 
 const RING_SIZE = 180;
 const STROKE = 14;
@@ -66,6 +47,8 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export default function CartProfileScreen() {
   const { t } = useTranslation();
   const { client, utilisateur, signOut, walletBalance } = useAuth();
+  const userCtx = useContext(UserCtx);
+  const topUpWallet = userCtx?.topUpWallet;
 
   const displayPoints = client?.points ?? 0;
   const { theme, isDark } = useTheme();
@@ -79,9 +62,8 @@ export default function CartProfileScreen() {
     `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase() ||
     utilisateur?.username?.[0]?.toUpperCase() ||
     "?";
-  const displayName = `${utilisateur?.prenom ?? client?.prenom ?? ""} ${
-    utilisateur?.nom ?? client?.nom ?? ""
-  }`.trim();
+  const displayName = `${utilisateur?.prenom ?? client?.prenom ?? ""} ${utilisateur?.nom ?? client?.nom ?? ""
+    }`.trim();
   const MAX_RING_PTS = 5000;
   const thresholds = [2000, 4000, 5000];
   const CENTER = RING_SIZE / 2;
@@ -215,17 +197,17 @@ export default function CartProfileScreen() {
               </Text>
             </LinearGradient>
             {displayName && (
-            <Text
-              style={{
-                color: theme.ink,
-                fontSize: 24,
-                fontWeight: "900",
-                letterSpacing: 0.2,
-                textAlign: "center",
-              }}
-            >
-              {displayName}
-            </Text>)}
+              <Text
+                style={{
+                  color: theme.ink,
+                  fontSize: 24,
+                  fontWeight: "900",
+                  letterSpacing: 0.2,
+                  textAlign: "center",
+                }}
+              >
+                {displayName}
+              </Text>)}
             <View
               style={{
                 flexDirection: "row",
@@ -296,7 +278,7 @@ export default function CartProfileScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  <Feather name={row.icone} size={18} color={theme.brand} />
+                 // tweak this gng pls <Feather name={row.icone} size={18} color={theme.brand} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -455,10 +437,10 @@ export default function CartProfileScreen() {
                     { text: t("common.cancel"), style: "cancel" },
                     {
                       text: t("wallet.addMoney"),
-                      onPress: async (val) => {
+                      onPress: async (val: string | undefined) => {
                         const amount = parseInt(val || "0");
                         if (amount > 0) {
-                          await topUpWallet(amount);
+                          await topUpWallet?.(amount);
                         }
                       },
                     },
@@ -641,8 +623,8 @@ export default function CartProfileScreen() {
                 >
                   {manquants > 0
                     ? t("loyalty.keepGoing", {
-                        count: manquants.toLocaleString("fr-FR"),
-                      })
+                      count: manquants.toLocaleString("fr-FR"),
+                    })
                     : t("loyalty.congrats")}
                 </Text>
               </View>
@@ -710,7 +692,7 @@ export default function CartProfileScreen() {
             </View>
 
             <View style={{ paddingHorizontal: 8, paddingBottom: 16 }}>
-              {(client?.pointsHistory ?? HISTORIQUE_POINTS).map((entree, i) => {
+              {(client?.pointsHistory ?? HISTORIQUE_POINTS).map((entree: EntreePoints, i: number) => {
                 const positif = entree.pts > 0;
                 const historyArray = client?.pointsHistory ?? HISTORIQUE_POINTS;
                 return (

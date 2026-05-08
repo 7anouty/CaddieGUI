@@ -48,7 +48,7 @@ export default function CashierScreen() {
     i18n.changeLanguage(nextLang);
   };
   const { theme, isDark } = useTheme();
-  const { addPurchaseRecord, signOut } = useAuth();
+  const { signOut } = useAuth();
   const router = useRouter();
   const { width } = Dimensions.get("window");
   const isTablet = width >= 768;
@@ -1630,7 +1630,7 @@ export default function CashierScreen() {
                   justifyContent: "center",
                 }}
               >
-                <Feather name="shield-check" size={36} color={POS.brand} />
+                <Feather name="check" size={36} color={POS.brand} />
               </View>
               <Text style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}>
                 {t("cashier.validationTitle")}

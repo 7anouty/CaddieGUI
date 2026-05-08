@@ -1,4 +1,4 @@
-import { ReleveAchat } from "@/interfaces/interfaces";
+import { ProduitRecu, Recu } from "@/interfaces/interfaces";
 import { recusApi } from "@/src/api/recus";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
@@ -33,7 +33,7 @@ export default function ReceiptScreen() {
   const isTablet = width >= 768;
 
   // Local record passed as JSON params (always available as fallback)
-  const localRecord: ReleveAchat | null = params.record
+  const localRecord: Recu | null = params.record
     ? JSON.parse(params.record)
     : null;
 
@@ -82,7 +82,7 @@ export default function ReceiptScreen() {
     return () => { cancelled = true; };
   }, [params.idRecu]);
 
-  const record: ReleveAchat | null = localRecord;
+  const record: Recu | null = localRecord;
   const clientName = params.clientName ?? "Client anonyme";
 
   const screenBg = theme.screen;
@@ -397,7 +397,7 @@ export default function ReceiptScreen() {
               </Text>
             </View>
             <ScrollView style={{ maxHeight: isTablet ? 360 : 280 }}>
-              {record.items.map((item, i) => (
+              {record.items.map((item: ProduitRecu, i: number) => (
                 <View
                   key={i}
                   style={{
@@ -470,11 +470,11 @@ export default function ReceiptScreen() {
                 value: `${record.sousTotal.toLocaleString("fr-FR")} DA`,
                 muted: true,
               },
-              ...(record.tip > 0
+              ...(record.pourboire > 0
                 ? [
                   {
                     label: t("cashier.receiptTip"),
-                    value: `+${record.tip.toLocaleString("fr-FR")} DA`,
+                    value: `+${record.pourboire.toLocaleString("fr-FR")} DA`,
                     brand: true,
                   },
                 ]
