@@ -2,7 +2,9 @@ import Header from "@/src/components/Header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
+import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
 import { C } from "@/src/theme";
+import { formatDA, formatDate } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -71,10 +73,12 @@ export default function CartProfileScreen() {
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const router = useRouter();
+  const { purchases, isLoading } = usePurchaseHistory();
 
   const firstName = utilisateur?.prenom ?? client?.prenom ?? "";
   const lastName = utilisateur?.nom ?? client?.nom ?? "";
   const screenBg = theme.screen;
+  const recentPurchases = purchases.slice(0, 3);
   const initiales =
     `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase() ||
     utilisateur?.username?.[0]?.toUpperCase() ||
@@ -648,150 +652,80 @@ export default function CartProfileScreen() {
               </View>
             </View>
           </View>
+{/* Recent Purchases */}
+<View
+  style={{
+    backgroundColor: theme.card,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: theme.border,
+    padding: 20,
+  }}
+>
+  <View
+    style={{
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
+    }}
+  >
+    <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900" }}>
+      Historique
+    </Text>
 
-          {/* Points History */}
-          <View
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 24,
-              borderWidth: 1,
-              borderColor: theme.border,
-              overflow: "hidden",
-            }}
-          >
-            <View
-              style={{
-                paddingHorizontal: 24,
-                paddingVertical: 20,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-              >
-                <View
-                  style={{
-                    backgroundColor: "rgba(34,197,94,0.1)",
-                    padding: 8,
-                    borderRadius: 12,
-                  }}
-                >
-                  <Feather name="clock" size={20} color={theme.brand} />
-                </View>
-                <Text
-                  style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}
-                >
-                  {t("loyalty.history")}
-                </Text>
-              </View>
-              <View
-                style={{
-                  backgroundColor: theme.bg,
-                  borderRadius: 20,
-                  paddingHorizontal: 12,
-                  paddingVertical: 4,
-                }}
-              >
-                <Text
-                  style={{
-                    color: theme.brand,
-                    fontSize: 13,
-                    fontWeight: "800",
-                  }}
-                >
-                  {(client?.pointsHistory ?? HISTORIQUE_POINTS).length}{" "}
-                  {t("loyalty.transactions")}
-                </Text>
-              </View>
-            </View>
+    <TouchableOpacity onPress={() => router.push("/history" as any)}>
+      <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 12 }}>
+        Voir tout
+      </Text>
+    </TouchableOpacity>
+  </View>
 
-            <View style={{ paddingHorizontal: 8, paddingBottom: 16 }}>
-              {(client?.pointsHistory ?? HISTORIQUE_POINTS).map((entree, i) => {
-                const positif = entree.pts > 0;
-                const historyArray = client?.pointsHistory ?? HISTORIQUE_POINTS;
-                return (
-                  <View
-                    key={i}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      paddingHorizontal: 16,
-                      paddingVertical: 16,
-                      gap: 16,
-                      borderBottomWidth: i < historyArray.length - 1 ? 1 : 0,
-                      borderBottomColor: theme.border,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 16,
-                        flexShrink: 0,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: positif
-                          ? theme.bg
-                          : theme.danger + "1A",
-                      }}
-                    >
-                      <Feather
-                        name={entree.icone}
-                        size={20}
-                        color={positif ? theme.brand : theme.danger}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          color: theme.ink,
-                          fontSize: 16,
-                          fontWeight: "800",
-                          marginBottom: 4,
-                        }}
-                      >
-                        {entree.libelle}
-                      </Text>
-                      <Text
-                        style={{
-                          color: theme.muted,
-                          fontSize: 13,
-                          fontWeight: "500",
-                        }}
-                      >
-                        {entree.date}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        backgroundColor: positif
-                          ? "rgba(34,197,94,0.1)"
-                          : theme.danger + "1A",
-                        paddingHorizontal: 16,
-                        paddingVertical: 8,
-                        borderRadius: 12,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 16,
-                          fontWeight: "900",
-                          color: positif ? theme.brand : theme.danger,
-                        }}
-                      >
-                        {positif ? "+" : ""}
-                        {entree.pts.toLocaleString("fr-FR")} pts
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
+  {isLoading ? (
+    <Text style={{ color: theme.muted }}>Chargement...</Text>
+  ) : recentPurchases.length === 0 ? (
+    <Text style={{ color: theme.muted, fontSize: 13 }}>
+      Aucun achat récent
+    </Text>
+  ) : (
+    recentPurchases.map((p) => (
+      <TouchableOpacity
+        key={p.idPanier}
+        onPress={() =>
+          router.push({
+            pathname: "/history",
+            params: { id: p.idPanier },
+          })
+        }
+        style={{
+          paddingVertical: 12,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.border,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Text style={{ color: theme.ink, fontWeight: "800" }}>
+            {p.numRecu.slice(-6)}
+          </Text>
+
+          <Text style={{ color: theme.brand, fontWeight: "900" }}>
+            {formatDA(p.total)}
+          </Text>
+        </View>
+
+        <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
+          {formatDate(p.date)} • {p.itemCount} articles
+        </Text>
+      </TouchableOpacity>
+    ))
+  )}
+</View>
         </View>
       </ScrollView>
     </SafeAreaView>

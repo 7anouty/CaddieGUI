@@ -82,7 +82,7 @@ export default function SingleOfferScreen() {
         
         <View style={{ flex: 1, marginLeft: 16 }}>
           <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}>
-            {offer?.titre ?? "Offre Spéciale"}
+            {offer?.titreOffre ?? "Offre Spéciale"}
           </Text>
           {offer?.pourcentageReduction && (
             <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "700" }}>
