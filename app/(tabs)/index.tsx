@@ -1,3 +1,4 @@
+import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import HeroCard from "@/src/components/HeroCard";
@@ -7,7 +8,6 @@ import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { Product, mapBackendProduct } from "@/src/data/products";
 import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";

@@ -1,8 +1,10 @@
 import { offresApi } from "@/src/api/offres";
+import ProductCard from "@/src/components/cart/ProductCard";
+import { SkeletonRow } from "@/src/components/SkeletonLoader";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
-import { showToast } from "@/src/utils/toast";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -14,9 +16,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import ProductCard from "@/src/components/cart/ProductCard";
-import { useDeviceType } from "@/src/hooks/useDeviceType";
-import { SkeletonRow } from "@/src/components/SkeletonLoader";
 
 export default function SingleOfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,7 +23,7 @@ export default function SingleOfferScreen() {
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const { addToCart, incrementItem, decrementItem, getQuantity } = useCart();
-  
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [offer, setOffer] = useState<any>(null);
@@ -37,7 +36,7 @@ export default function SingleOfferScreen() {
           offresApi.getById(id),
           offresApi.listProducts(id)
         ]);
-        
+
         setOffer(offerData);
         const mapped = (Array.isArray(productsData) ? productsData : []).map((p: any) =>
           mapBackendProduct(p.produit ?? p)
@@ -56,30 +55,30 @@ export default function SingleOfferScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top", "bottom"]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
-      
+
       {/* Header */}
-      <View style={{ 
-        flexDirection: "row", 
-        alignItems: "center", 
-        paddingHorizontal: 20, 
+      <View style={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 20,
         paddingVertical: 15,
         borderBottomWidth: 1,
         borderBottomColor: theme.border
       }}>
-        <TouchableOpacity 
+        <TouchableOpacity
           onPress={() => router.back()}
-          style={{ 
-            width: 44, 
-            height: 44, 
-            borderRadius: 12, 
-            backgroundColor: theme.surfaceElevated, 
-            alignItems: "center", 
-            justifyContent: "center" 
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            backgroundColor: theme.surfaceElevated,
+            alignItems: "center",
+            justifyContent: "center"
           }}
         >
           <Feather name="arrow-left" size={24} color={theme.ink} />
         </TouchableOpacity>
-        
+
         <View style={{ flex: 1, marginLeft: 16 }}>
           <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}>
             {offer?.titre ?? "Offre Spéciale"}

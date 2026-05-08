@@ -1,5 +1,5 @@
-import api from "./client";
 import type { UserDTO } from "@/src/types/dto";
+import api from "./client";
 
 /**
  * Backend enum mirror (IMPORTANT)
@@ -73,4 +73,15 @@ export const usersApi = {
   // GERANT / ADMIN
   // ─────────────────────────────────────────────
   listClients: () => api.get("/users/clients"),
+
+  /** GET /users/me/favoris — returns the client's favorite products */
+  getFavoris: (): Promise<any[]> => api.get("/users/me/favoris"),
+
+  /** POST /users/me/favoris/:productId — add a product to favorites */
+  addFavori: (productId: string): Promise<any> =>
+    api.post(`/users/me/favoris/${productId}`),
+
+  /** DELETE /users/me/favoris/:productId — remove a product from favorites */
+  removeFavori: (productId: string): Promise<any> =>
+    api.delete(`/users/me/favoris/${productId}`),
 };

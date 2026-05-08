@@ -1,18 +1,6 @@
 import { CategoryPieChart } from "@/src/components/charts/CategoryPieChart";
 import { WeeklyBarChart } from "@/src/components/charts/WeeklyBarChart";
 import Header from "@/src/components/Header";
-import {
-    Skeleton,
-    SkeletonPurchaseCard,
-} from "@/src/components/SkeletonLoader";
-import { useCart } from "@/src/context/CartContext";
-import { useTheme } from "@/src/context/ThemeContext";
-import { mapBackendProduct } from "@/src/data/products";
-import {
-    PurchaseRecord,
-    usePurchaseHistory
-} from "@/src/hooks/usePurchaseHistory";
-import { C } from "@/src/theme";
 import { formatDA, formatDate } from "@/src/utils/format";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
@@ -30,6 +18,18 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+    Skeleton,
+    SkeletonPurchaseCard,
+} from "../../src/components/SkeletonLoader";
+import { useCart } from "../../src/context/CartContext";
+import { useTheme } from "../../src/context/ThemeContext";
+import { mapBackendProduct } from "../../src/data/products";
+import {
+    PurchaseRecord,
+    usePurchaseHistory
+} from "../../src/hooks/usePurchaseHistory";
+import { C } from "../../src/theme";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

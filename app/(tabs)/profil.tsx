@@ -7,7 +7,6 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useUserContext } from "@/src/context/UserContext";
-import { Product, mapBackendProduct } from "@/src/data/products";
 import { formatDate } from "@/src/utils/format";
 import { showToast } from "@/src/utils/toast";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
@@ -36,6 +35,7 @@ import {
     LinearGradient as SvgGradient,
     Line as SvgLine,
 } from "react-native-svg";
+import { Product, mapBackendProduct } from "../../src/data/products";
 
 type Tab = "infos" | "points" | "wallet" | "favoris";
 

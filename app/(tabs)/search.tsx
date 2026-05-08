@@ -1,10 +1,10 @@
 import { productsApi } from "@/src/api/products";
 import Header from "@/src/components/Header";
+import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { CATEGORIES, Product, mapBackendProduct } from "@/src/data/products";
 import { showToast } from "@/src/utils/toast";
 import { Feather, FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -23,8 +23,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { CATEGORIES, Product, mapBackendProduct } from "../../src/data/products";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_COUNT = 2;
@@ -227,7 +227,7 @@ export default function SearchScreen() {
         );
         setAllProducts(mapped);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const filteredProducts = useMemo(() => {
