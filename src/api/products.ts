@@ -1,4 +1,5 @@
 import i18n from "../i18n";
+import api from "./client";
 
 export type Category = {
   id: string;
@@ -175,27 +176,14 @@ export function mapBackendProduct(raw: any): Product {
   };
 }
 
-// ========== ADDED productsApi ==========
 export const productsApi = {
+  getAll: (params?: Record<string, unknown>) =>
+    api.get("/products", { params }),
 
-  getById: async (id: string): Promise<any> => {
-    // Replace with your actual API endpoint
-    const response = await fetch(`/api/products/${id}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch product ${id}`);
-    }
-    return response.json();
-  },
+  getById: (id: string) => api.get(`/products/${id}`),
 
-  rate: async (productId: string, rating: number): Promise<void> => {
-    // Replace with your actual API endpoint
-    const response = await fetch(`/api/products/${productId}/rate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating }),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to rate product ${productId}`);
-    }
-  },
+  getByBarcode: (barcode: string) => api.get(`/products/barcode/${barcode}`),
+
+  rate: (productId: string, note: number) =>
+    api.post(`/products/${productId}/rate`, { note }),
 };
