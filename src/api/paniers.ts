@@ -32,4 +32,9 @@ export const paniersApi = {
 
   // Get receipt linked to a panier
   getRecu: (panierId: string) => api.get(`/paniers/${panierId}/recu`),
+
+  // QR checkout handoff
+  getQrToken: (panierId: string) => api.get(`/paniers/${panierId}/qr-token`),
+
+  claim: (token: string) => api.post('/paniers/claim', { token }),
 };

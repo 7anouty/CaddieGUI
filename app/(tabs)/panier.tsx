@@ -1,3 +1,4 @@
+import { paniersApi } from "@/src/api/paniers";
 import Header from "@/src/components/Header";
 import { CartItem, useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
@@ -7,13 +8,16 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
+    ActivityIndicator,
     FlatList,
     Image,
+    Modal,
     StyleSheet,
     Text,
     TouchableOpacity,
     View,
 } from "react-native";
+import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function PanierScreen() {
@@ -21,6 +25,7 @@ export default function PanierScreen() {
     const { theme } = useTheme();
     const {
         cart,
+        panierId,
         totalItems,
         totalPrice,
         incrementItem,
@@ -28,6 +33,24 @@ export default function PanierScreen() {
         removeItem,
     } = useCart();
     const router = useRouter();
+
+    const [qrModal, setQrModal] = React.useState(false);
+    const [qrToken, setQrToken] = React.useState<string | null>(null);
+    const [qrLoading, setQrLoading] = React.useState(false);
+
+    const handleProceedToCheckout = async () => {
+        if (!panierId) return;
+        setQrLoading(true);
+        setQrModal(true);
+        try {
+            const res = await paniersApi.getQrToken(panierId) as any;
+            setQrToken(res?.data?.token ?? res?.token ?? null);
+        } catch {
+            setQrToken(null);
+        } finally {
+            setQrLoading(false);
+        }
+    };
 
     const renderItem = ({ item }: { item: CartItem }) => {
         const { product, qty, weight } = item;
@@ -153,7 +176,7 @@ export default function PanierScreen() {
                         </View>
 
                         <TouchableOpacity
-                            onPress={() => router.push("/(cart)/checkout" as any)}
+                            onPress={handleProceedToCheckout}
                             style={[styles.checkoutBtn, { backgroundColor: theme.brand }]}
                         >
                             <Text style={styles.checkoutBtnText}>Passer à la caisse</Text>
@@ -162,6 +185,41 @@ export default function PanierScreen() {
                     </View>
                 </>
             )}
+            {/* QR Code Modal */}
+            <Modal visible={qrModal} transparent animationType="fade" onRequestClose={() => setQrModal(false)}>
+                <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center", padding: 32 }}>
+                    <View style={{ backgroundColor: theme.card, borderRadius: 28, padding: 32, alignItems: "center", width: "100%", maxWidth: 380, gap: 20 }}>
+                        <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "900", textAlign: "center" }}>
+                            Montrez ce QR au caissier
+                        </Text>
+                        <Text style={{ color: theme.muted, fontSize: 14, textAlign: "center", lineHeight: 20 }}>
+                            Le caissier va scanner ce code pour récupérer votre panier automatiquement.
+                        </Text>
+                        <View style={{ padding: 16, backgroundColor: "#fff", borderRadius: 16 }}>
+                            {qrLoading ? (
+                                <ActivityIndicator size="large" color={theme.brand} style={{ width: 200, height: 200 }} />
+                            ) : qrToken ? (
+                                <QRCode value={qrToken} size={200} />
+                            ) : (
+                                <View style={{ width: 200, height: 200, alignItems: "center", justifyContent: "center" }}>
+                                    <Text style={{ color: theme.danger, textAlign: "center", fontWeight: "700" }}>
+                                        Erreur de génération. Réessayez.
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+                        <Text style={{ color: theme.muted, fontSize: 12, textAlign: "center" }}>
+                            Ce code expire dans 15 minutes
+                        </Text>
+                        <TouchableOpacity
+                            onPress={() => { setQrModal(false); setQrToken(null); }}
+                            style={{ backgroundColor: theme.brandSoft, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 32 }}
+                        >
+                            <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 16 }}>Fermer</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }
