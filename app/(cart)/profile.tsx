@@ -77,7 +77,7 @@ export default function CartProfileScreen() {
   // Normalise backend Recu[] → EntreePoints[] so the history list always
   // receives the same shape regardless of data source.
   const pointsHistory: EntreePoints[] = client?.purchaseHistory?.length
-    ? client.purchaseHistory.map((recu) => ({
+    ? client.purchaseHistory.map((recu: any) => ({
       icone: "shopping-cart" as React.ComponentProps<typeof Feather>["name"],
       libelle: `Achat — ${recu.methodePaiement ?? ""}`.trim().replace(/— $/, "Achat"),
       dateISO: recu.date,
@@ -318,7 +318,7 @@ export default function CartProfileScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  <Feather name={row.icone} size={18} color={theme.brand} />
+                  <Feather name={row.icone as any} size={18} color={theme.brand} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text

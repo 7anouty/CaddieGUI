@@ -1,17 +1,16 @@
 import { Utilisateur } from "@/interfaces/interfaces";
 import { paniersApi } from "@/src/api/paniers";
+import { usersApi } from "@/src/api/users";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Dimensions, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, Vibration, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-const USER_KEY = "caddie_user";
 
 export default function ScanClientScreen() {
   const { t } = useTranslation();
@@ -59,51 +58,48 @@ export default function ScanClientScreen() {
     if (!manualId.trim()) return;
     setLoading(true);
 
-    // Dev bypass
-    if (manualId.trim() === "admin" || manualId.trim() === "u_1234567890") {
-      setFoundUser({
-        idUtilisateur: manualId.trim(),
-        prenom: manualId.trim() === "admin" ? "Dev" : "Test",
-        nom: manualId.trim() === "admin" ? "Admin" : "User",
-        username: manualId.trim(),
-        numTelephone: "0600000000",
-        points: 9999,
-        couponsUtilises: [],
-        methodePaiement: "Espèces",
-      } as unknown as Utilisateur);
-      setLoading(false);
-      return;
-    }
+    try {
+      const query = manualId.trim();
 
-    await new Promise((r) => setTimeout(r, 600));
-    const raw = await SecureStore.getItemAsync(USER_KEY);
-    let found = false;
-
-    if (raw) {
+      // 1. Try fetching by exact ID first
       try {
-        const u: Utilisateur = JSON.parse(raw);
-        if (
-          u.idUtilisateur === manualId.trim() ||
-          u.username.toLowerCase() === manualId.trim().toLowerCase() ||
-          (u.numTelephone && u.numTelephone.includes(manualId.trim()))
-        ) {
-          setFoundUser(u);
-          found = true;
+        const res = await usersApi.getById(query) as any;
+        const user = res?.data ?? res;
+        if (user?.idUtilisateur) {
+          setFoundUser(user as unknown as Utilisateur);
+          setLoading(false);
+          return;
         }
       } catch {
-        // Not JSON -- fall through to plain ID lookup
+        // Not found by ID — fall through to list search
       }
-    }
 
-    // API lookup removed
+      // 2. Search across all clients (cashier-level access)
+      const listRes = await usersApi.listClients() as any;
+      const clients: any[] = listRes?.data ?? listRes ?? [];
 
-    if (!found) {
+      const match = clients.find((u: any) =>
+        u.idUtilisateur === query ||
+        u.username?.toLowerCase() === query.toLowerCase() ||
+        (u.numTelephone && u.numTelephone.includes(query))
+      );
+
+      if (match) {
+        setFoundUser(match as unknown as Utilisateur);
+      } else {
+        Alert.alert(
+          t("cashier.clientNotFound"),
+          t("cashier.clientNotFoundDesc", { id: query }),
+        );
+      }
+    } catch (err: any) {
       Alert.alert(
         t("cashier.clientNotFound"),
-        t("cashier.clientNotFoundDesc", { id: manualId.trim() }),
+        err?.response?.data?.message ?? t("cashier.clientNotFoundDesc", { id: manualId.trim() }),
       );
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const confirm = () => {
