@@ -122,7 +122,9 @@ function RecommendationCard({
         >
           <Feather
             name={
-              typeof product.icon === "string" ? (product.icon as any) : "package"
+              typeof product.icon === "string"
+                ? (product.icon as any)
+                : "package"
             }
             size={42}
             color={theme.brand}
@@ -143,7 +145,9 @@ function RecommendationCard({
               marginTop: 6,
             }}
           >
-            <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>
+            <Text
+              style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}
+            >
               {product.price} DA
             </Text>
             <TouchableOpacity
@@ -182,11 +186,7 @@ export default function HomeScreen() {
   // QR payload with rotating timestamp for security
   const [qrTimestamp, setQrTimestamp] = useState(() => Date.now());
   const qrPayload = client?.idUtilisateur
-    ? JSON.stringify({
-      userId: client.idUtilisateur,
-      type: "7anouti-auth",
-      ts: qrTimestamp,
-    })
+    ? `7ANOUTY:USER:${client.idUtilisateur}`
     : "";
 
   const refreshQr = useCallback(() => {
@@ -226,7 +226,7 @@ export default function HomeScreen() {
 
           // Mark as consulted
           const recId = recsArray[0].idRecommandation ?? recsArray[0].id;
-          if (recId) recommandationsApi.markConsulted(recId).catch(() => { });
+          if (recId) recommandationsApi.markConsulted(recId).catch(() => {});
         }
       } catch {
         // Recommendations are optional -- graceful degradation
@@ -292,7 +292,11 @@ export default function HomeScreen() {
                 onPress={() => router.push("/(tabs)/recommandations" as any)}
               >
                 <Text
-                  style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
+                  style={{
+                    color: theme.brand,
+                    fontSize: 14,
+                    fontWeight: "700",
+                  }}
                 >
                   Voir tout
                 </Text>

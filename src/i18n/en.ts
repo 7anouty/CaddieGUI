@@ -305,6 +305,9 @@ export default {
   "ingredients.GLUTEN": "Gluten",
   "ingredients.NOIX": "Nuts",
   "ingredients.POISSON": "Fish",
-  "checkout.email":"Send receipt in email"
+  "checkout.email":"Send receipt in email",
+
+  "offer.save_percent": "Save {{percent}}% on these items",
+  "offer.ends_on": "until",
 
 };

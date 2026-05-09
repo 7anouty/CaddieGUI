@@ -66,6 +66,8 @@ export enum Composants {
   POISSON = "POISSON",
 }
 
+
+
 export const INGREDIENT_LABELS: Record<Composants, string> = {
   [Composants.EAU]: "Eau",
   [Composants.SUCRE]: "Sucre",

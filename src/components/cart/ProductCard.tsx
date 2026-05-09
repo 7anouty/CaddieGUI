@@ -16,6 +16,7 @@ interface ProductCardProps {
   onAdd: () => void;
   onIncrement: () => void;
   onDecrement: () => void;
+  readonly?: boolean;
 
   offerPricing?: {
     hasPromo: boolean;
@@ -31,6 +32,7 @@ export default function ProductCard({
   onIncrement,
   onDecrement,
   offerPricing,
+  readonly = false,
 }: ProductCardProps) {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
@@ -292,7 +294,7 @@ export default function ProductCard({
         </View>
       </TouchableOpacity>
 
-      {quantity === 0 ? (
+      {readonly ? null : quantity === 0 ? (
         <TouchableOpacity
           onPress={onAdd}
           activeOpacity={0.8}

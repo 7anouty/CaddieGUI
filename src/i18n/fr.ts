@@ -412,5 +412,7 @@ export default {
   "ingredients.GLUTEN": "Gluten",
   "ingredients.NOIX": "Noix",
   "ingredients.POISSON": "Poisson",
-  "checkout.email":"Envoyer le reçu par email"
+  "checkout.email":"Envoyer le reçu par email",
+  "offer.save_percent": "Économisez {{percent}}% sur ces articles",
+  "offer.ends_on": "jusqu'au",
 };

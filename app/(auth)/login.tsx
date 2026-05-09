@@ -290,8 +290,9 @@ export default function Login() {
           style={{
             width: isTablet ? 560 : 200,
             height: isTablet ? 400 : 160,
+            left:-35,
             resizeMode: "contain",
-            marginBottom: isTablet ? -100 : -30,
+            marginBottom: isTablet ? -120 : -30,
             alignSelf: isTablet ? "flex-start" : "center",
             opacity: fadeAnim,
             transform: [{ translateY: cardAnim }],
@@ -302,7 +303,8 @@ export default function Login() {
             color: theme.muted,
             fontSize: isTablet ? 22 : 16,
             fontWeight: "600",
-            textAlign: isTablet ? "left" : "center",
+            right:15,
+            textAlign: isTablet ? "center" : "center",
             maxWidth: isTablet ? 460 : "100%",
             lineHeight: isTablet ? 32 : 24,
           }}
