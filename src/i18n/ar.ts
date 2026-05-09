@@ -283,6 +283,7 @@ export default {
 
   "loyalty.history": "سجل النقاط",
   "loyalty.transactions": "معاملات",
+  "loyalty.redeemPoints": "استخدام نقاط الولاء",
 
   "ingredients.EAU": "ماء",
   "ingredients.SUCRE": "سكر",
@@ -298,5 +299,5 @@ export default {
   "ingredients.GLUTEN": "غلوتين",
   "ingredients.NOIX": "مكسرات",
   "ingredients.POISSON": "سمك",
-  "checkout.email":"إرسال الإيصال عبر البريد الإلكتروني"
+  "checkout.email": "إرسال الإيصال عبر البريد الإلكتروني"
 };

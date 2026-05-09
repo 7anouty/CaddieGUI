@@ -1,19 +1,46 @@
 import api from './client';
 
-// The backend has no dedicated /fidelite/* routes.
-// Loyalty data lives on the user object (GET /users/me) and
-// purchase history comes from receipts (GET /recus).
+export interface LoyaltySummary {
+  totalPoints: number;
+  currentDiscount: number;
+  nextTierPoints: number | null;
+  pointsNeeded: number | null;
+  discountTiers: Array<{ points: number; discount: number }>;
+}
+
+export interface PointsTransaction {
+  id: string;
+  type: 'EARN' | 'SPEND' | 'ADJUST';
+  points: number;
+  balanceAfter: number;
+  source: string;
+  refId: string | null;
+  createdAt: string;
+}
+
+export interface DiscountResult {
+  pointsSpent: number;
+  discountPercent: number;
+  remainingPoints: number;
+}
 
 export const fideliteApi = {
-  /**
-   * Returns the current user's loyalty summary (points, solde).
-   * Maps to GET /users/me — the client sub-object contains the fields.
-   */
-  getMySummary: () => api.get('/users/me'),
+  /** GET /fidelite/me*/
+  getMySummary: (): Promise<LoyaltySummary> =>
+    api.get('/fidelite/me') as unknown as Promise<LoyaltySummary>,
 
-  /**
-   * Returns the client's purchase history as a proxy for points history.
-   * Maps to GET /recus.
-   */
-  history: () => api.get('/recus'),
+  /** GET /fidelite/history */
+  history: (): Promise<PointsTransaction[]> =>
+    api.get('/fidelite/history') as unknown as Promise<PointsTransaction[]>,
+
+  /**POST /fidelite/apply-discount */
+
+  applyDiscount: (
+    idPanier: string,
+    pointsToUse: number,
+  ): Promise<DiscountResult> =>
+    api.post('/fidelite/apply-discount', {
+      idPanier,
+      pointsToUse,
+    }) as unknown as Promise<DiscountResult>,
 };

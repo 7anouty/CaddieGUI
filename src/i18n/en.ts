@@ -289,6 +289,7 @@ export default {
 
   "loyalty.history": "Points History",
   "loyalty.transactions": "transactions",
+  "loyalty.redeemPoints": "Use my loyalty points",
 
 
   "ingredients.EAU": "Water",
@@ -305,6 +306,6 @@ export default {
   "ingredients.GLUTEN": "Gluten",
   "ingredients.NOIX": "Nuts",
   "ingredients.POISSON": "Fish",
-  "checkout.email":"Send receipt in email"
+  "checkout.email": "Send receipt in email"
 
 };

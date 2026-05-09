@@ -16,11 +16,17 @@ export default function CheckoutScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { cart, panierId, totalPrice, totalItems, clearCart } = useCart();
-  const { refreshLoyalty } = useLoyaltyContext();
+  const { refreshLoyalty, points, currentDiscount, applyDiscount } = useLoyaltyContext();
   const router = useRouter();
 
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [usePoints, setUsePoints] = useState(false);
+  // Set after applyDiscount confirms — holds the server-authoritative discount.
+  const [discountResult, setDiscountResult] = useState<{
+    discountPercent: number;
+    pointsSpent: number;
+  } | null>(null);
 
   const savings = cart.reduce((sum, i) => {
     if (i.product.discount && i.product.discount > 0) {
@@ -30,37 +36,59 @@ export default function CheckoutScreen() {
     }
     return sum;
   }, 0);
-  const finalTotal = totalPrice;
+
+  // Preview the loyalty discount locally using the current tier percentage.
+  // The authoritative deduction happens server-side in handleCheckout via
+  // POST /fidelite/apply-discount before the checkout call.
+  const loyaltyDiscountAmount = usePoints && currentDiscount > 0
+    ? Math.round(totalPrice * (currentDiscount / 100))
+    : 0;
+
+  const finalTotal = Math.max(0, totalPrice - loyaltyDiscountAmount);
 
   const handleCheckout = async () => {
     if (!selectedMethod || cart.length === 0) return;
 
     setIsLoading(true);
     try {
-      // Use the existing panier that CartContext has been syncing items to
-      // all along — no need to create a new one or re-add items.
       const resolvedPanierId = panierId;
       if (!resolvedPanierId) {
         throw new Error("Aucun panier actif trouvé. Veuillez ajouter des articles au panier.");
       }
 
-      // Checkout the already-populated panier directly
+      // If the user opted in to spend their points, apply the discount to the
+      // panier BEFORE checkout so the backend finalPrice is already reduced.
+      // The minimum spend is 10 000 points (enforced by the backend DTO).
+      if (usePoints && points >= 10000) {
+        try {
+          const result = await applyDiscount(resolvedPanierId, points);
+          setDiscountResult({
+            discountPercent: result.discountPercent,
+            pointsSpent: result.pointsSpent,
+          });
+        } catch (discountErr: any) {
+          // Non-fatal — if the discount call fails we still proceed with
+          // checkout at full price so the user isn't blocked.
+          console.warn("[Checkout] applyDiscount failed:", discountErr);
+          setUsePoints(false);
+        }
+      }
+
+      // Checkout the already-populated (and now discounted) panier.
       const receipt = (await paniersApi.checkout(resolvedPanierId, {
         methodeDePaiement: selectedMethod,
       })) as any;
 
-      // 4. Clear cart and refresh loyalty
       clearCart();
       refreshLoyalty().catch(() => { });
 
-      // 5. Navigate to success screen
       router.replace({
         pathname: "/(cart)/checkout-success" as any,
         params: {
           idRecu: receipt.idRecu,
           numRecu: receipt.numRecu,
-          total: String(receipt.prix_total),
-          savings: String(savings),
+          total: String(receipt.prix_total ?? receipt.total ?? finalTotal),
+          savings: String(savings + loyaltyDiscountAmount),
           method: receipt.methodeDePaiement,
           date: receipt.dateR,
         },
@@ -355,6 +383,23 @@ export default function CheckoutScreen() {
               </View>
             )}
 
+            {loyaltyDiscountAmount > 0 && (
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  marginBottom: 10,
+                }}
+              >
+                <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "600" }}>
+                  {t("loyalty.redeemPoints")} (-{currentDiscount}%)
+                </Text>
+                <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "800" }}>
+                  -{loyaltyDiscountAmount.toLocaleString("fr-FR")} DA
+                </Text>
+              </View>
+            )}
+
             <View
               style={{
                 height: 1,
@@ -377,6 +422,61 @@ export default function CheckoutScreen() {
                 {finalTotal.toLocaleString("fr-FR")} DA
               </Text>
             </View>
+          </View>
+        )}
+
+        {/* Loyalty points redemption */}
+        {points >= 10000 && currentDiscount > 0 && cart.length > 0 && (
+          <View
+            style={{
+              backgroundColor: theme.card,
+              borderRadius: 16,
+              padding: 18,
+              marginBottom: 24,
+              borderWidth: 2,
+              borderColor: usePoints ? theme.brand : theme.border,
+            }}
+          >
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setUsePoints((v) => !v)}
+              style={{ flexDirection: "row", alignItems: "center", gap: 14 }}
+            >
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                  backgroundColor: usePoints ? theme.brand : theme.brandSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="award" size={22} color={usePoints ? "#FFF" : theme.brand} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800" }}>
+                  {t("loyalty.redeemPoints")}
+                </Text>
+                <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>
+                  {points.toLocaleString("fr-FR")} pts · -{currentDiscount}% ({loyaltyDiscountAmount.toLocaleString("fr-FR")} DA)
+                </Text>
+              </View>
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 8,
+                  borderWidth: 2,
+                  borderColor: usePoints ? theme.brand : theme.border,
+                  backgroundColor: usePoints ? theme.brand : "transparent",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {usePoints && <Feather name="check" size={16} color="#FFF" />}
+              </View>
+            </TouchableOpacity>
           </View>
         )}
 

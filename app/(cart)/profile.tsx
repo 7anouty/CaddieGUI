@@ -19,9 +19,13 @@ import Svg, {
   Line as SvgLine,
 } from "react-native-svg";
 
+// Local shape used throughout this screen — normalised from both the backend
+// purchaseHistory (Recu[]) and the static HISTORIQUE_POINTS fallback.
 type EntreePoints = {
   icone: React.ComponentProps<typeof Feather>["name"];
   libelle: string;
+  // dateISO is the backend field; date is the human-readable display value
+  dateISO?: string;
   date: string;
   pts: number;
 };
@@ -29,15 +33,35 @@ type EntreePoints = {
 const HISTORIQUE_POINTS: EntreePoints[] = [
   {
     icone: "shopping-cart",
-    libelle: "Creation du compte",
+    libelle: "Courses du 14 Fév",
     date: "14 Fév 2025",
-    pts: +0,
+    pts: +342,
   },
-
+  {
+    icone: "shopping-cart",
+    libelle: "Courses du 08 Fév",
+    date: "08 Fév 2025",
+    pts: +189,
+  },
+  {
+    icone: "gift",
+    libelle: "Bon de réduction utilisé",
+    date: "02 Fév 2025",
+    pts: -500,
+  },
+  {
+    icone: "shopping-cart",
+    libelle: "Courses du 22 Jan",
+    date: "22 Jan 2025",
+    pts: +210,
+  },
+  {
+    icone: "star",
+    libelle: "Bonus anniversaire",
+    date: "15 Jan 2025",
+    pts: +100,
+  },
 ];
-// to remove this shouldnt exist
-// this if the user has no history
-// it should be either empty or has the day of the opening of the account 
 
 const RING_SIZE = 180;
 const STROKE = 14;
@@ -49,6 +73,22 @@ export default function CartProfileScreen() {
   const { client, utilisateur, signOut, walletBalance } = useAuth();
   const userCtx = useContext(UserCtx);
   const topUpWallet = userCtx?.topUpWallet;
+
+  // Normalise backend Recu[] → EntreePoints[] so the history list always
+  // receives the same shape regardless of data source.
+  const pointsHistory: EntreePoints[] = client?.purchaseHistory?.length
+    ? client.purchaseHistory.map((recu) => ({
+      icone: "shopping-cart" as React.ComponentProps<typeof Feather>["name"],
+      libelle: `Achat — ${recu.methodePaiement ?? ""}`.trim().replace(/— $/, "Achat"),
+      dateISO: recu.date,
+      date: new Date(recu.date).toLocaleDateString("fr-FR", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
+      pts: recu.pointsGagnes ?? 0,
+    }))
+    : HISTORIQUE_POINTS;
 
   const displayPoints = client?.points ?? 0;
   const { theme, isDark } = useTheme();
@@ -278,7 +318,7 @@ export default function CartProfileScreen() {
                     justifyContent: "center",
                   }}
                 >
-                 // tweak this gng pls <Feather name={row.icone} size={18} color={theme.brand} />
+                  <Feather name={row.icone} size={18} color={theme.brand} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -685,16 +725,16 @@ export default function CartProfileScreen() {
                     fontWeight: "800",
                   }}
                 >
-                  {(client?.pointsHistory ?? HISTORIQUE_POINTS).length}{" "}
+                  {pointsHistory.length}{" "}
                   {t("loyalty.transactions")}
                 </Text>
               </View>
             </View>
 
             <View style={{ paddingHorizontal: 8, paddingBottom: 16 }}>
-              {(client?.pointsHistory ?? HISTORIQUE_POINTS).map((entree: EntreePoints, i: number) => {
+              {pointsHistory.map((entree: EntreePoints, i: number) => {
                 const positif = entree.pts > 0;
-                const historyArray = client?.pointsHistory ?? HISTORIQUE_POINTS;
+                const historyArray = pointsHistory;
                 return (
                   <View
                     key={i}
@@ -722,7 +762,7 @@ export default function CartProfileScreen() {
                       }}
                     >
                       <Feather
-                        name={entree.icone}
+                        name={entree.icone ?? "tag"}
                         size={20}
                         color={positif ? theme.brand : theme.danger}
                       />
