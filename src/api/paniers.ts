@@ -1,35 +1,81 @@
 import api from "./client";
 
 export const paniersApi = {
-  // List current user's paniers (active and completed)
-  getAll: () => api.get("/paniers"),
+  create: (body?: { idCaddie?: string }) => api.post("/paniers", body),
+
+  getMine: () => api.get("/paniers"),
 
   getById: (id: string) => api.get(`/paniers/${id}`),
 
-  create: (data: { idClient?: string; idCaddie?: string }) =>
-    api.post("/paniers", data),
+  getItems: (id: string) => api.get(`/paniers/${id}/items`),
 
-  update: (id: string, data: Record<string, unknown>) =>
-    api.patch(`/paniers/${id}`, data),
+  addItem: (
+    id: string,
+    body: {
+      idProduit: string;
+      qte: number;
+    },
+  ) => api.post(`/paniers/${id}/items`, body),
 
-  remove: (id: string) => api.delete(`/paniers/${id}`),
+  updateItem: (
+    id: string,
+    idProduit: string,
+    body: {
+      qte: number;
+    },
+  ) => api.patch(`/paniers/${id}/items/${idProduit}`, body),
 
-  // Items
-  listItems: (panierId: string) => api.get(`/paniers/${panierId}/items`),
+  removeItem: (id: string, idProduit: string) =>
+    api.delete(`/paniers/${id}/items/${idProduit}`),
 
-  addItem: (panierId: string, data: { idProduit: string; qte: number }) =>
-    api.post(`/paniers/${panierId}/items`, data),
+  addOffer: (
+    id: string,
+    body: {
+      idOffre: string;
+      qteOffre: number;
+    },
+  ) => api.post(`/paniers/${id}/offres`, body),
 
-  updateItem: (panierId: string, idProduit: string, data: { qte: number }) =>
-    api.patch(`/paniers/${panierId}/items/${idProduit}`, data),
+   deletePanier: (id: string) =>
+    api.delete(`/paniers/${id}`),
+};
 
-  removeItem: (panierId: string, idProduit: string) =>
-    api.delete(`/paniers/${panierId}/items/${idProduit}`),
+export type ProduitPanier = {
+  idProduit: string;
+  nomProduit: string;
+  imageP?: string | null;
+  prixP: number;
+};
 
-  // Checkout
-  checkout: (panierId: string, data: { methodeDePaiement: string }) =>
-    api.post(`/paniers/${panierId}/checkout`, data),
+export type OffrePanier = {
+  idOffre: string;
+  titre: string;
+  image?: string | null;
+  qte: number;
+  prixTotal: number;
+};
 
-  // Get receipt linked to a panier
-  getRecu: (panierId: string) => api.get(`/paniers/${panierId}/recu`),
+export type PanierItem =
+  | {
+      type: "PRODUIT";
+      data: {
+        idProduit: string;
+        nomProduit: string;
+        imageP?: string | null;
+        qte: number;
+        prixUnitaire: number;
+      };
+    }
+  | {
+      type: "OFFRE";
+      data: OffrePanier;
+    };
+
+export type Panier = {
+  idPanier: string;
+  idClient: string;
+  idCaddie?: string | null;
+  poidsTotale: number;
+  finalPrice?: number | null;
+  dateCreation: string;
 };

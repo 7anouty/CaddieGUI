@@ -7,8 +7,10 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useEffect,
 } from "react";
 import { paniersApi } from "../api/paniers";
+import { getCaddieSession, CaddieSession } from "../api/client";
 
 export interface CartItem {
   product: Product;
@@ -17,8 +19,13 @@ export interface CartItem {
 }
 
 interface CartContextType {
-  cart: CartItem[];
+  // Session & Panier
+  caddieSession: CaddieSession | null;
   panierId: string | null;
+  isInitializing: boolean;
+
+  // Cart items
+  cart: CartItem[];
   addToCart: (product: Product, weight?: number) => void;
   incrementItem: (productId: string) => void;
   decrementItem: (productId: string) => void;
@@ -27,9 +34,13 @@ interface CartContextType {
   totalItems: number;
   totalPrice: number;
   clearCart: () => void | Promise<void>;
+
+  // Weight handling
   pendingWeightedProduct: Product | null;
   setPendingWeightedProduct: (product: Product | null) => void;
   confirmWeight: (weight: number) => void;
+
+  // UI state
   cartOpen: boolean;
   setCartOpen: (v: boolean) => void;
 }
@@ -41,157 +52,225 @@ import WeightScaleModal from "../components/cart/WeightScaleModal";
 interface CartProviderProps {
   children: ReactNode;
   /**
-   * The caddie device ID for the active session.
-   * Obtained after the customer scans the QR code on the physical caddie.
-   * When provided, WeightScaleModal polls GET /iot/weight/:idCaddie instead of
-   * using the simulated random weight. Also passed to POST /paniers on creation.
+   * Optional: pre-initialized caddie session from QR scan.
+   * If provided, skips manual panier creation and uses this session's panier.
+   *
+   * Example usage:
+   * ```tsx
+   * const session = await iotAuthApi.scanQR(qrCode, deviceId);
+   * <CartProvider initialSession={session} idCaddie={session.idCaddie}>
+   *   ...
+   * </CartProvider>
+   * ```
    */
+  initialSession?: CaddieSession | null;
   idCaddie?: string | null;
 }
 
-export function CartProvider({ children, idCaddie }: CartProviderProps) {
+export function CartProvider({
+  children,
+  initialSession,
+  idCaddie,
+}: CartProviderProps) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [isInitializing, setIsInitializing] = useState(!initialSession);
 
   const [pendingWeightedProduct, setPendingWeightedProduct] =
     useState<Product | null>(null);
+
   const [cartOpen, setCartOpen] = useState(true);
 
-  // Backend panier ID — created lazily on first addToCart call
-  const [panierId, setPanierId] = useState<string | null>(null);
-  // Guard against concurrent creation requests
+  const [caddieSession, setCaddieSession] = useState<CaddieSession | null>(
+    initialSession ?? null,
+  );
+
+  const [panierId, setPanierId] = useState<string | null>(
+    initialSession?.idPanier ?? null,
+  );
+
   const panierCreatingRef = useRef(false);
 
-  /**
-   * Ensures a backend panier exists for this session.
-   * Creates one via POST /paniers if it doesn't yet exist.
-   * Returns the idPanier, or null if the request fails.
-   */
-  const ensurePanier = useCallback(async (): Promise<string | null> => {
-    if (panierId) {
-      console.debug("[CartContext] Using existing panierId:", panierId);
-      return panierId;
-    }
-    if (panierCreatingRef.current) {
-      console.debug(
-        "[CartContext] Panier creation already in progress — waiting",
-      );
-      // Poll until the other call finishes (max ~2s)
-      for (let i = 0; i < 20; i++) {
-        await new Promise((r) => setTimeout(r, 100));
-        if (panierId) return panierId;
-      }
-      console.warn("[CartContext] Timed out waiting for panier creation");
-      return null;
-    }
-
-    panierCreatingRef.current = true;
+  // ---------------------------
+  // HYDRATE CART
+  // ---------------------------
+  const hydrateCart = useCallback(async (id: string) => {
     try {
-      console.debug(
-        "[CartContext] Creating new panier — idCaddie:",
-        idCaddie ?? "none",
-      );
-      const created = (await paniersApi.create({
-        ...(idCaddie ? { idCaddie } : {}),
-      })) as unknown as { idPanier: string };
+      console.debug("[Cart] Hydrating cart from panier:", id);
 
-      console.debug(
-        "[CartContext] Panier created — idPanier:",
-        created.idPanier,
-      );
-      setPanierId(created.idPanier);
-      return created.idPanier;
+      const items = await paniersApi.getItems(id);
+
+      const mapped: CartItem[] = items
+        .map((item: any) => {
+          if (item.type === "PRODUIT") {
+            return {
+              product: {
+                id: item.data.idProduit,
+                name: item.data.nomProduit,
+                price: item.data.prixUnitaire,
+                image: item.data.imageP,
+                category: "UNKNOWN",
+              },
+              qty: item.data.qte,
+              weight: undefined,
+            };
+          }
+          return null;
+        })
+        .filter(Boolean);
+
+      setCart(mapped);
+      console.debug("[Cart] Hydrated", mapped.length, "items");
     } catch (err) {
-      console.error("[CartContext] Failed to create panier:", err);
-      return null;
-    } finally {
-      panierCreatingRef.current = false;
+      console.error("[Cart] Failed to hydrate cart:", err);
     }
-  }, [panierId, idCaddie]);
+  }, []);
 
-  /**
-   * Syncs a cart item to the backend via POST /paniers/{id}/items.
-   * product.id is the backend idProduit (mapped from raw.idProduit in products.ts).
-   */
+  // ---------------------------
+  // SYNC ITEM
+  // ---------------------------
   const syncItemToBackend = useCallback(
     async (resolvedPanierId: string, product: Product, qty: number) => {
       try {
-        console.debug(
-          "[CartContext] POST /paniers/:id/items — panierId:",
-          resolvedPanierId,
-          "| idProduit:",
-          product.id,
-          "| qte:",
-          qty,
-        );
-        const result = (await paniersApi.addItem(resolvedPanierId, {
+        await paniersApi.addItem(resolvedPanierId, {
           idProduit: product.id,
           qte: qty,
-        })) as unknown as { poidsTotale: number };
-        console.debug(
-          "[CartContext] Item synced — updated poidsTotale:",
-          result.poidsTotale,
-        );
+        });
       } catch (err) {
-        console.error(
-          "[CartContext] Failed to sync item to backend — idProduit:",
-          product.id,
-          "err:",
-          err,
-        );
+        console.error("[Cart] Sync error:", err);
       }
     },
     [],
   );
 
+  // ---------------------------
+  // ADD TO CART (MOVED ABOVE FIX)
+  // ---------------------------
   const addToCart = useCallback(
     async (product: Product, weight?: number) => {
-      // If it's a weighted product (fruits or vegetables) and no weight is provided, trigger modal
-      if (
-        (product.category === "FRUITS_LEGUMES") &&
-        weight === undefined
-      ) {
+      if (product.category === "FRUITS_LEGUMES" && weight === undefined) {
         setPendingWeightedProduct(product);
         return;
       }
 
-      // Update local state first for instant UI feedback
       let addedQty = 1;
+
       setCart((prev) => {
         const existing = prev.find((i) => i.product.id === product.id);
+
         if (existing) {
-          addedQty = weight ? 0 : 1; // weighted items don't increment qty
+          addedQty = weight ? 0 : 1;
+
           return prev.map((i) =>
             i.product.id === product.id
               ? {
-                ...i,
-                qty: weight ? i.qty : i.qty + 1,
-                weight: weight ? (i.weight ?? 0) + weight : i.weight,
-              }
+                  ...i,
+                  qty: weight ? i.qty : i.qty + 1,
+                  weight: weight ? (i.weight ?? 0) + weight : i.weight,
+                }
               : i,
           );
         }
+
         return [...prev, { product, qty: 1, weight }];
       });
 
-      // Sync to backend — ensure panier exists first
-      const resolvedPanierId = await ensurePanier();
-      if (resolvedPanierId && addedQty > 0) {
-        await syncItemToBackend(resolvedPanierId, product, addedQty);
+      if (!panierId) {
+        console.error("[Cart] No panier ID");
+        return;
+      }
+
+      if (addedQty > 0) {
+        await syncItemToBackend(panierId, product, addedQty);
       }
     },
-    [ensurePanier, syncItemToBackend],
+    [panierId, syncItemToBackend],
   );
 
+  // ---------------------------
+  // CONFIRM WEIGHT (FIXED DEPENDENCY)
+  // ---------------------------
   const confirmWeight = useCallback(
     async (weight: number) => {
-      if (pendingWeightedProduct) {
-        await addToCart(pendingWeightedProduct, weight);
-        setPendingWeightedProduct(null);
-      }
+      if (!pendingWeightedProduct) return;
+
+      await addToCart(pendingWeightedProduct, weight);
+      setPendingWeightedProduct(null);
     },
     [pendingWeightedProduct, addToCart],
   );
 
+  // ---------------------------
+  // INIT PANIER
+  // ---------------------------
+  useEffect(() => {
+    const initialize = async () => {
+      try {
+        if (initialSession?.idPanier) {
+          setPanierId(initialSession.idPanier);
+          setCaddieSession(initialSession);
+          await hydrateCart(initialSession.idPanier);
+          setIsInitializing(false);
+          return;
+        }
+
+        const mine = await paniersApi.getMine();
+
+        const existing = Array.isArray(mine)
+          ? mine[0]
+          : (mine?.data?.[0] ?? mine?.[0]);
+
+        if (existing?.idPanier) {
+          setPanierId(existing.idPanier);
+          setCaddieSession({
+            idCaddie: idCaddie ?? null,
+            idPanier: existing.idPanier,
+          } as CaddieSession);
+          await hydrateCart(existing.idPanier);
+          setIsInitializing(false);
+          return;
+        }
+
+        const created: any = await paniersApi.create({
+          ...(idCaddie ? { idCaddie } : {}),
+        });
+
+        const id =
+          created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
+
+        if (!id) {
+          console.error("[Cart] Missing panier ID:", created);
+          setIsInitializing(false);
+          return;
+        }
+
+        setPanierId(id);
+        setCaddieSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                idPanier: existing.idPanier,
+              }
+            : null,
+        );
+        await hydrateCart(id);
+
+        setIsInitializing(false);
+      } catch (err) {
+        console.error("[Cart] Init error:", err);
+        setIsInitializing(false);
+      }
+    };
+
+    initialize();
+  }, [initialSession, idCaddie, hydrateCart]);
+
+  /**
+   * Confirm weight for weighted products (via modal).
+   */
+
+  /**
+   * Increment item quantity.
+   */
   const incrementItem = useCallback(
     async (productId: string) => {
       let newQty = 1;
@@ -203,19 +282,24 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
         );
       });
 
-      const resolvedPanierId = await ensurePanier();
-      if (resolvedPanierId) {
-        try {
-          await paniersApi.updateItem(resolvedPanierId, productId, { qte: newQty });
-          console.debug("[CartContext] PATCH /paniers/:id/items/:productId — qte:", newQty);
-        } catch (err) {
-          console.error("[CartContext] Failed to update item qty on backend:", err);
-        }
+      if (!panierId) {
+        console.error("[Cart] No panier ID available");
+        return;
+      }
+
+      try {
+        await paniersApi.updateItem(panierId, productId, { qte: newQty });
+        console.debug("[Cart] Item qty updated:", newQty);
+      } catch (err) {
+        console.error("[Cart] Failed to update item qty:", err);
       }
     },
-    [ensurePanier, panierId],
+    [panierId],
   );
 
+  /**
+   * Decrement item quantity (remove if reaches 0).
+   */
   const decrementItem = useCallback(
     async (productId: string) => {
       let newQty = 0;
@@ -223,33 +307,36 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
         const item = prev.find((i) => i.product.id === productId);
         newQty = item ? item.qty - 1 : 0;
         return prev
-          .map((i) => (i.product.id === productId ? { ...i, qty: i.qty - 1 } : i))
+          .map((i) =>
+            i.product.id === productId ? { ...i, qty: i.qty - 1 } : i,
+          )
           .filter((i) => i.qty > 0);
       });
 
       if (!panierId) return;
 
       if (newQty <= 0) {
-        // Item removed — delete from backend
         try {
           await paniersApi.removeItem(panierId, productId);
-          console.debug("[CartContext] DELETE /paniers/:id/items/:productId —", productId);
+          console.debug("[Cart] Item removed");
         } catch (err) {
-          console.error("[CartContext] Failed to remove item from backend:", err);
+          console.error("[Cart] Failed to remove item:", err);
         }
       } else {
-        // Still has quantity — update backend
         try {
           await paniersApi.updateItem(panierId, productId, { qte: newQty });
-          console.debug("[CartContext] PATCH /paniers/:id/items/:productId — qte:", newQty);
+          console.debug("[Cart] Item qty updated:", newQty);
         } catch (err) {
-          console.error("[CartContext] Failed to update item qty on backend:", err);
+          console.error("[Cart] Failed to update item qty:", err);
         }
       }
     },
     [panierId],
   );
 
+  /**
+   * Remove product from cart.
+   */
   const removeItem = useCallback(
     async (productId: string) => {
       setCart((prev) => prev.filter((i) => i.product.id !== productId));
@@ -258,14 +345,17 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
 
       try {
         await paniersApi.removeItem(panierId, productId);
-        console.debug("[CartContext] DELETE /paniers/:id/items/:productId —", productId);
+        console.debug("[Cart] Item removed");
       } catch (err) {
-        console.error("[CartContext] Failed to remove item from backend:", err);
+        console.error("[Cart] Failed to remove item:", err);
       }
     },
     [panierId],
   );
 
+  /**
+   * Get quantity of a product in cart.
+   */
   const getQuantity = useCallback(
     (productId: string) => {
       return cart.find((i) => i.product.id === productId)?.qty ?? 0;
@@ -273,19 +363,22 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
     [cart],
   );
 
+  /**
+   * Clear entire cart and delete panier from backend.
+   */
   const clearCart = useCallback(async () => {
     const currentPanierId = panierId;
     setCart([]);
     setPanierId(null);
-    console.debug("[CartContext] Cart cleared — panierId reset");
+    console.debug("[Cart] Cart cleared");
 
     if (currentPanierId) {
       try {
-        await paniersApi.remove(currentPanierId);
-        console.debug("[CartContext] DELETE /paniers/:id —", currentPanierId);
+        await paniersApi.deletePanier(currentPanierId);
+        console.debug("[Cart] Panier deleted");
       } catch (err) {
-        // Non-critical — panier may already be checked out
-        console.warn("[CartContext] Could not delete panier on backend:", err);
+        // Non-critical
+        console.warn("[Cart] Could not delete panier:", err);
       }
     }
   }, [panierId]);
@@ -294,6 +387,7 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
     () => cart.reduce((sum, i) => sum + i.qty, 0),
     [cart],
   );
+
   const totalPrice = useMemo(
     () =>
       cart.reduce((sum, i) => {
@@ -311,6 +405,8 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
       value={{
         cart,
         panierId,
+        caddieSession,
+        isInitializing,
         addToCart,
         incrementItem,
         decrementItem,
@@ -329,7 +425,7 @@ export function CartProvider({ children, idCaddie }: CartProviderProps) {
       {children}
       <WeightScaleModal
         product={pendingWeightedProduct}
-        idCaddie={idCaddie}
+        idCaddie={caddieSession?.idCaddie}
         onConfirm={confirmWeight}
         onClose={() => setPendingWeightedProduct(null)}
       />
