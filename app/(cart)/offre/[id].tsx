@@ -21,7 +21,7 @@ export default function SingleOfferScreen() {
   const router = useRouter();
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
-  const { addToCart, incrementItem, decrementItem, getQuantity } = useCart();
+  const { addOfferToCart } = useCart();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -189,27 +189,14 @@ export default function SingleOfferScreen() {
 
             <TouchableOpacity
               onPress={() => {
-                addToCart({
-                  id: `offer-${offer.idOffre}`,
-                  name: offer.titreOffre,
-                  price: Number(offer.prixPromo ?? totalOriginalPrice),
-                  quantity: 1,
-                  image: offer.offreImg,
-                  category: "OFFRE",
-                  unit: `${products.length} produits`,
-                  icon: "gift",
-                  inStock: "EN_STOCK",
-                  description: offer.titreOffre,
-                  ingredients: [],
-                  rating: 0,
-                  nombreAvis: 0,
-                  ratingCount: 0,
+                if (!offer) return;
 
-                  // custom fields
-                  isOffer: true,
-                  offerProducts: products,
-                  originalPrice: totalOriginalPrice,
-                } as any);
+                addOfferToCart({
+                  idOffre: offer.idOffre,
+                  titre: offer.titreOffre,
+                  image: offer.offreImg,
+                  prixTotal: Number(offer.prixPromo ?? totalOriginalPrice),
+                });
 
                 showToast("L'offre a été ajoutée au panier");
               }}

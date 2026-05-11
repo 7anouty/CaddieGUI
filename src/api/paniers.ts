@@ -36,8 +36,24 @@ export const paniersApi = {
     },
   ) => api.post(`/paniers/${id}/offres`, body),
 
-   deletePanier: (id: string) =>
-    api.delete(`/paniers/${id}`),
+  updateOffer: (
+    id: string,
+    idOffre: string,
+    body: {
+      qteOffre: number;
+    },
+  ) => api.patch(`/paniers/${id}/offres/${idOffre}`, body),
+
+  removeOffer: (id: string, idOffre: string) =>
+    api.delete(`/paniers/${id}/offres/${idOffre}`),
+
+  deletePanier: (id: string) => api.delete(`/paniers/${id}`),
+
+  updateOffre: (idPanier: string, idOffre: string, qte: number) =>
+    api.patch(`/paniers/${idPanier}/offres/${idOffre}`, { qte }),
+
+  removeOffre: (idPanier: string, idOffre: string) =>
+    api.delete(`/paniers/${idPanier}/offres/${idOffre}`),
 };
 
 export type ProduitPanier = {
