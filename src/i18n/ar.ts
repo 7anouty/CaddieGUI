@@ -12,6 +12,7 @@ export default {
   "auth.loginDesc": "امسح رمز QR أو استخدم تسجيل الدخول اليدوي.",
   "auth.username": "اسم المستخدم",
   "auth.password": "كلمة المرور",
+  "auth.forgotPassword": "نسيت كلمة المرور؟",
   "auth.loginBtn": "دخول",
   "auth.noAccount": "جديد هنا؟",
   "auth.createAccount": "إنشاء حساب",
@@ -282,7 +283,6 @@ export default {
 
   "loyalty.history": "سجل النقاط",
   "loyalty.transactions": "معاملات",
-  "loyalty.redeemPoints": "استخدام نقاط الولاء",
 
   "ingredients.EAU": "ماء",
   "ingredients.SUCRE": "سكر",
@@ -298,5 +298,7 @@ export default {
   "ingredients.GLUTEN": "غلوتين",
   "ingredients.NOIX": "مكسرات",
   "ingredients.POISSON": "سمك",
-  "checkout.email": "إرسال الإيصال عبر البريد الإلكتروني"
+  "checkout.email":"إرسال الإيصال عبر البريد الإلكتروني",
+  "offer.save_percent_ar": "وفر {{percent}}٪ على هذه المنتجات",
+  "offer.ends_on": "حتى",
 };

@@ -1,15 +1,20 @@
 import { authApi } from "@/src/api/auth";
 import { iotApi } from "@/src/api/iot";
-import { productsApi } from "@/src/api/products";
 import * as SecureStore from "expo-secure-store";
 import {
   createContext,
   ReactNode,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
-import { loadAuthToken, setAuthToken, setRefreshToken, setTokensMemoryOnly } from "../api/client";
+import {
+  loadAuthToken,
+  setAuthToken,
+  setRefreshToken,
+  setTokensMemoryOnly,
+} from "../api/client";
 import { usersApi } from "../api/users";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
 
@@ -50,7 +55,7 @@ type AuthContextType = {
 
   qrLogin: (
     qrCode: string,
-    cartDeviceId: string
+    cartDeviceId: string,
   ) => Promise<{ error?: string; role?: Role }>;
 
   signOut: () => Promise<void>;
@@ -60,9 +65,6 @@ type AuthContextType = {
 
   updateUser: (data: any) => Promise<any>;
   updatePreferences: (a: any, b: any, c: any) => Promise<any>;
-
-  toggleFavorite: (product: { id: any }) => Promise<void>;
-  rateProduct: (productId: any, note: number) => Promise<void>;
 
   walletBalance: number;
   walletPoints: number;
@@ -90,6 +92,7 @@ export function AuthProvider({
   children: ReactNode;
   isTablet?: boolean;
 }) {
+  const initRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [role, setRole] = useState<Role | null>(null);
@@ -105,6 +108,8 @@ export function AuthProvider({
   // ─────────────────────────────────────────────
 
   useEffect(() => {
+    if (initRef.current) return;
+    initRef.current = true;
     (async () => {
       try {
         if (isTablet) {
@@ -117,7 +122,6 @@ export function AuthProvider({
         const token = await loadAuthToken();
 
         if (token) {
-
           const me = await authApi.getMe();
 
           const response = me.data ?? me;
@@ -145,8 +149,8 @@ export function AuthProvider({
             ...(user.client ?? {}),
             preferences: mapBack(
               user.client?.preferencesAlimentaires ??
-              user.preferencesAlimentaires ??
-              [],
+                user.preferencesAlimentaires ??
+                [],
             ),
             allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
           };
@@ -223,24 +227,29 @@ export function AuthProvider({
           : "client";
 
       const reverseMapping: Record<string, string> = {
-        "GLUTEN": "Gluten",
-        "LAIT": "Lactose",
-        "SUCRE": "Sucre",
-        "NOIX": "Noix",
-        "SOJA": "Soja",
-        "POISSON": "Poisson",
-        "BIO": "Bio",
-        "VEGETARIEN": "Végétarien",
-        "VEGAN": "Vegan",
-        "SANS_COLORANT": "Sans colorant",
-        "SANS_AROME": "Sans arôme"
+        GLUTEN: "Gluten",
+        LAIT: "Lactose",
+        SUCRE: "Sucre",
+        NOIX: "Noix",
+        SOJA: "Soja",
+        POISSON: "Poisson",
+        BIO: "Bio",
+        VEGETARIEN: "Végétarien",
+        VEGAN: "Vegan",
+        SANS_COLORANT: "Sans colorant",
+        SANS_AROME: "Sans arôme",
       };
-      const mapBack = (arr: string[]) => (arr || []).map(val => reverseMapping[val] || val);
+      const mapBack = (arr: string[]) =>
+        (arr || []).map((val) => reverseMapping[val] || val);
 
       const mergedClient = {
         ...user,
         ...(user.client ?? {}),
-        preferences: mapBack(user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []),
+        preferences: mapBack(
+          user.client?.preferencesAlimentaires ??
+            user.preferencesAlimentaires ??
+            [],
+        ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
 
@@ -251,7 +260,6 @@ export function AuthProvider({
       setRole(resolvedRole);
       setIsAuthenticated(true);
 
-      walkoutSocket.connect(token);
 
       return { role: resolvedRole };
     } catch (err: any) {
@@ -317,15 +325,14 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-          user.preferencesAlimentaires ??
-          [],
+            user.preferencesAlimentaires ??
+            [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
       setClient(mergedClient);
       setEmploye(user.employe ?? null);
 
-      walkoutSocket.connect(token);
 
       return { role: resolvedRole };
     } catch (err: any) {
@@ -414,8 +421,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-          user.preferencesAlimentaires ??
-          [],
+            user.preferencesAlimentaires ??
+            [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -487,8 +494,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-          user.preferencesAlimentaires ??
-          [],
+            user.preferencesAlimentaires ??
+            [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -498,54 +505,6 @@ export function AuthProvider({
       return { ok: true };
     } catch (err: any) {
       return { error: err?.response?.data?.message ?? "Update failed" };
-    }
-  };
-
-  // ─────────────────────────────────────────────
-  // TOGGLE FAVORITE
-  // ─────────────────────────────────────────────
-
-  const toggleFavorite = async (product: { id: any }) => {
-    if (!client) return;
-    const productId = String(product.id);
-
-    // Check if already a favorite (backend stores them as Produit objects with idProduit)
-    const currentFavoris: any[] = client.favoris ?? [];
-    const isFav = currentFavoris.some(
-      (f: any) => String(f.idProduit ?? f.id) === productId,
-    );
-
-    try {
-      if (isFav) {
-        await usersApi.removeFavori(productId);
-        setClient((prev: any) => ({
-          ...prev,
-          favoris: currentFavoris.filter(
-            (f: any) => String(f.idProduit ?? f.id) !== productId,
-          ),
-        }));
-      } else {
-        await usersApi.addFavori(productId);
-        // Optimistically add a minimal shape; full data loads on next /me fetch
-        setClient((prev: any) => ({
-          ...prev,
-          favoris: [...currentFavoris, { idProduit: productId }],
-        }));
-      }
-    } catch (err) {
-      console.error("[Auth] toggleFavorite error", err);
-    }
-  };
-
-  // ─────────────────────────────────────────────
-  // RATE PRODUCT
-  // ─────────────────────────────────────────────
-
-  const rateProduct = async (productId: any, note: number) => {
-    try {
-      await productsApi.rate(String(productId), note);
-    } catch (err) {
-      console.error("[Auth] rateProduct error", err);
     }
   };
 
@@ -572,8 +531,6 @@ export function AuthProvider({
 
         updateUser,
         updatePreferences,
-        toggleFavorite,
-        rateProduct,
         walletBalance: client?.solde ?? 0,
         walletPoints: client?.points ?? 0,
         points: client?.points ?? 0,

@@ -1,10 +1,9 @@
 import { Client, MethodeDePaiement, Utilisateur } from "@/interfaces/interfaces";
-import { paniersApi } from "@/src/api/paniers";
-import { productsApi } from "@/src/api/products";
-import { usersApi } from "@/src/api/users";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { buildPurchaseRecord } from "@/src/utils/cashier";
+import { productsApi } from "@/src/api/products";
+import { usersApi } from "@/src/api/users";
 import { showError } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
@@ -48,7 +47,7 @@ export default function CashierScreen() {
     i18n.changeLanguage(nextLang);
   };
   const { theme, isDark } = useTheme();
-  const { signOut } = useAuth();
+  const { addPurchaseRecord, signOut } = useAuth();
   const router = useRouter();
   const { width } = Dimensions.get("window");
   const isTablet = width >= 768;
@@ -93,7 +92,7 @@ export default function CashierScreen() {
   const [barcodeInput, setBarcodeInput] = useState("");
 
   const barcodeRef = useRef<TextInput>(null);
-  const params = useLocalSearchParams<{ selectedClient?: string; claimedPanier?: string }>();
+  const params = useLocalSearchParams<{ selectedClient?: string }>();
 
   useEffect(() => {
     if (params.selectedClient) {
@@ -107,44 +106,6 @@ export default function CashierScreen() {
       router.setParams({ selectedClient: undefined });
     }
   }, [params.selectedClient]);
-
-  // When a cashier scans a client QR code, the scan-client screen claims the
-  // panier via paniersApi.claim() and navigates here with the full panier
-  // payload. We read the items array and pre-populate the POS cart so the
-  // cashier immediately sees what the customer already added via the smart
-  // caddie app without having to re-scan anything.
-  useEffect(() => {
-    if (!params.claimedPanier) return;
-    try {
-      const claimed = JSON.parse(params.claimedPanier);
-      // claimed.items is ProduitPanierResponseDto[]
-      // Shape: { idProduit, qte, prixUnitaire, produit: { nomProduit, prixP, ... } }
-      const loadedItems: { productId: string; name: string; unitPrice: number; qty: number }[] =
-        (claimed.items ?? []).map((item: any) => ({
-          productId: item.idProduit ?? item.produit?.idProduit ?? "",
-          name: item.produit?.nomProduit ?? item.name ?? "Produit",
-          unitPrice: item.prixUnitaire ?? item.produit?.prixP ?? 0,
-          qty: item.qte ?? 1,
-        }));
-
-      if (loadedItems.length > 0) {
-        setItems(loadedItems);
-      }
-
-      // If the panier is associated with a client, pre-set it too
-      if (claimed.client) {
-        try {
-          setClient(claimed.client);
-          setTipModalVisible(true);
-        } catch {
-          // no-op — client is optional
-        }
-      }
-    } catch (e) {
-      showError("Erreur", "Données panier invalides.");
-    }
-    router.setParams({ claimedPanier: undefined });
-  }, [params.claimedPanier]);
 
   const [permission, requestPermission] = useCameraPermissions();
   const isCameraAvailable = !!permission?.granted;
@@ -204,7 +165,7 @@ export default function CashierScreen() {
       try {
         const res = await productsApi.getByBarcode(code);
         const productData = res.data ?? res;
-
+        
         const product = {
           id: productData.idProduit,
           name: productData.nomProduit,
@@ -328,7 +289,7 @@ export default function CashierScreen() {
     try {
       const res = await productsApi.getByBarcode(code);
       const productData = res.data ?? res;
-
+      
       const product = {
         id: productData.idProduit,
         name: productData.nomProduit,
@@ -403,50 +364,11 @@ export default function CashierScreen() {
     });
     // if (client) await addPurchaseRecord(record);
     setValidationModalVisible(false);
-
-    // Attempt to persist the transaction on the backend. We build a temporary
-    // panier, add all items, then checkout so the backend creates a proper Recu
-    // that the receipt screen can fetch by ID (matching how /(cart)/receipt/[id].tsx works).
-    let backendRecuId: string | null = null;
-    try {
-      const newPanier = (await paniersApi.create({
-        ...(client ? { idClient: client.idUtilisateur } : {}),
-      })) as any;
-      const createdPanierId: string = newPanier?.idPanier ?? newPanier?.data?.idPanier;
-
-      if (createdPanierId) {
-        for (const item of items) {
-          try {
-            await paniersApi.addItem(createdPanierId, {
-              idProduit: item.productId,
-              qte: item.qty,
-            });
-          } catch {
-            // Non-critical — item may not exist in backend catalog
-          }
-        }
-
-        const backendReceipt = (await paniersApi.checkout(createdPanierId, {
-          methodeDePaiement: paymentMethod,
-        })) as any;
-
-        backendRecuId =
-          backendReceipt?.idRecu ??
-          backendReceipt?.data?.idRecu ??
-          null;
-      }
-    } catch (err) {
-      // Backend persistence failed — fall back to local JSON params so the
-      // cashier flow is never blocked by a network error.
-      console.warn("[Cashier] Backend receipt persistence failed:", err);
-    }
-
     router.replace({
       pathname: "/(cashier)/receipt" as any,
       params: {
         record: JSON.stringify(record),
         clientName: clientName ?? "Client anonyme",
-        ...(backendRecuId ? { idRecu: backendRecuId } : {}),
       },
     });
   };
@@ -1630,7 +1552,7 @@ export default function CashierScreen() {
                   justifyContent: "center",
                 }}
               >
-                <Feather name="check" size={36} color={POS.brand} />
+                <Feather name="shield-check" size={36} color={POS.brand} />
               </View>
               <Text style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}>
                 {t("cashier.validationTitle")}

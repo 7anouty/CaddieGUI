@@ -1,13 +1,14 @@
 import Header from "@/src/components/Header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { UserCtx } from "@/src/context/UserContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
+import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
 import { C } from "@/src/theme";
+import { formatDA, formatDate } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React, { useContext } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,13 +20,9 @@ import Svg, {
   Line as SvgLine,
 } from "react-native-svg";
 
-// Local shape used throughout this screen — normalised from both the backend
-// purchaseHistory (Recu[]) and the static HISTORIQUE_POINTS fallback.
 type EntreePoints = {
   icone: React.ComponentProps<typeof Feather>["name"];
   libelle: string;
-  // dateISO is the backend field; date is the human-readable display value
-  dateISO?: string;
   date: string;
   pts: number;
 };
@@ -71,33 +68,17 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export default function CartProfileScreen() {
   const { t } = useTranslation();
   const { client, utilisateur, signOut, walletBalance } = useAuth();
-  const userCtx = useContext(UserCtx);
-  const topUpWallet = userCtx?.topUpWallet;
-
-  // Normalise backend Recu[] → EntreePoints[] so the history list always
-  // receives the same shape regardless of data source.
-  const pointsHistory: EntreePoints[] = client?.purchaseHistory?.length
-    ? client.purchaseHistory.map((recu: any) => ({
-      icone: "shopping-cart" as React.ComponentProps<typeof Feather>["name"],
-      libelle: `Achat — ${recu.methodePaiement ?? ""}`.trim().replace(/— $/, "Achat"),
-      dateISO: recu.date,
-      date: new Date(recu.date).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }),
-      pts: recu.pointsGagnes ?? 0,
-    }))
-    : HISTORIQUE_POINTS;
 
   const displayPoints = client?.points ?? 0;
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const router = useRouter();
+  const { purchases, isLoading } = usePurchaseHistory();
 
   const firstName = utilisateur?.prenom ?? client?.prenom ?? "";
   const lastName = utilisateur?.nom ?? client?.nom ?? "";
   const screenBg = theme.screen;
+  const recentPurchases = purchases.slice(0, 3);
   const initiales =
     `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase() ||
     utilisateur?.username?.[0]?.toUpperCase() ||
@@ -477,10 +458,10 @@ export default function CartProfileScreen() {
                     { text: t("common.cancel"), style: "cancel" },
                     {
                       text: t("wallet.addMoney"),
-                      onPress: async (val: string | undefined) => {
+                      onPress: async (val: any) => {
                         const amount = parseInt(val || "0");
                         if (amount > 0) {
-                          await topUpWallet?.(amount);
+                          await topUpWallet(amount);
                         }
                       },
                     },
@@ -670,149 +651,79 @@ export default function CartProfileScreen() {
               </View>
             </View>
           </View>
-
-          {/* Points History */}
+          {/* Recent Purchases */}
           <View
             style={{
               backgroundColor: theme.card,
               borderRadius: 24,
               borderWidth: 1,
               borderColor: theme.border,
-              overflow: "hidden",
+              padding: 20,
             }}
           >
             <View
               style={{
-                paddingHorizontal: 24,
-                paddingVertical: 20,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
+                marginBottom: 12,
               }}
             >
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-              >
-                <View
-                  style={{
-                    backgroundColor: "rgba(34,197,94,0.1)",
-                    padding: 8,
-                    borderRadius: 12,
-                  }}
-                >
-                  <Feather name="clock" size={20} color={theme.brand} />
-                </View>
-                <Text
-                  style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}
-                >
-                  {t("loyalty.history")}
+              <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900" }}>
+                Historique
+              </Text>
+
+              <TouchableOpacity onPress={() => router.push("/history" as any)}>
+                <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 12 }}>
+                  Voir tout
                 </Text>
-              </View>
-              <View
-                style={{
-                  backgroundColor: theme.bg,
-                  borderRadius: 20,
-                  paddingHorizontal: 12,
-                  paddingVertical: 4,
-                }}
-              >
-                <Text
-                  style={{
-                    color: theme.brand,
-                    fontSize: 13,
-                    fontWeight: "800",
-                  }}
-                >
-                  {pointsHistory.length}{" "}
-                  {t("loyalty.transactions")}
-                </Text>
-              </View>
+              </TouchableOpacity>
             </View>
 
-            <View style={{ paddingHorizontal: 8, paddingBottom: 16 }}>
-              {pointsHistory.map((entree: EntreePoints, i: number) => {
-                const positif = entree.pts > 0;
-                const historyArray = pointsHistory;
-                return (
+            {isLoading ? (
+              <Text style={{ color: theme.muted }}>Chargement...</Text>
+            ) : recentPurchases.length === 0 ? (
+              <Text style={{ color: theme.muted, fontSize: 13 }}>
+                Aucun achat récent
+              </Text>
+            ) : (
+              recentPurchases.map((p) => (
+                <TouchableOpacity
+                  key={p.idPanier}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/history",
+                      params: { id: p.idPanier },
+                    })
+                  }
+                  style={{
+                    paddingVertical: 12,
+                    borderBottomWidth: 1,
+                    borderBottomColor: theme.border,
+                  }}
+                >
                   <View
-                    key={i}
                     style={{
                       flexDirection: "row",
+                      justifyContent: "space-between",
                       alignItems: "center",
-                      paddingHorizontal: 16,
-                      paddingVertical: 16,
-                      gap: 16,
-                      borderBottomWidth: i < historyArray.length - 1 ? 1 : 0,
-                      borderBottomColor: theme.border,
                     }}
                   >
-                    <View
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 16,
-                        flexShrink: 0,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: positif
-                          ? theme.bg
-                          : theme.danger + "1A",
-                      }}
-                    >
-                      <Feather
-                        name={entree.icone ?? "tag"}
-                        size={20}
-                        color={positif ? theme.brand : theme.danger}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          color: theme.ink,
-                          fontSize: 16,
-                          fontWeight: "800",
-                          marginBottom: 4,
-                        }}
-                      >
-                        {entree.libelle}
-                      </Text>
-                      <Text
-                        style={{
-                          color: theme.muted,
-                          fontSize: 13,
-                          fontWeight: "500",
-                        }}
-                      >
-                        {entree.date}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        backgroundColor: positif
-                          ? "rgba(34,197,94,0.1)"
-                          : theme.danger + "1A",
-                        paddingHorizontal: 16,
-                        paddingVertical: 8,
-                        borderRadius: 12,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 16,
-                          fontWeight: "900",
-                          color: positif ? theme.brand : theme.danger,
-                        }}
-                      >
-                        {positif ? "+" : ""}
-                        {entree.pts.toLocaleString("fr-FR")} pts
-                      </Text>
-                    </View>
+                    <Text style={{ color: theme.ink, fontWeight: "800" }}>
+                      {p.numRecu.slice(-6)}
+                    </Text>
+
+                    <Text style={{ color: theme.brand, fontWeight: "900" }}>
+                      {formatDA(p.total)}
+                    </Text>
                   </View>
-                );
-              })}
-            </View>
+
+                  <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
+                    {formatDate(p.date)} • {p.itemCount} articles
+                  </Text>
+                </TouchableOpacity>
+              ))
+            )}
           </View>
         </View>
       </ScrollView>

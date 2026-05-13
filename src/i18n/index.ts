@@ -6,6 +6,27 @@ import en from "./en";
 import fr from "./fr";
 
 const LANG_KEY = "caddie_lang";
+const canUseClientStorage = typeof window !== "undefined";
+
+const loadSavedLanguage = async () => {
+  if (!canUseClientStorage) return null;
+
+  try {
+    return await AsyncStorage.getItem(LANG_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const persistLanguage = async (lng: string) => {
+  if (!canUseClientStorage) return;
+
+  try {
+    await AsyncStorage.setItem(LANG_KEY, lng);
+  } catch {
+    // Ignore persistence failures so i18n still works.
+  }
+};
 
 i18n.use(initReactI18next).init({
   resources: {
@@ -20,7 +41,7 @@ i18n.use(initReactI18next).init({
 });
 
 // Restore saved language after init
-AsyncStorage.getItem(LANG_KEY).then((saved) => {
+loadSavedLanguage().then((saved) => {
   if (saved && saved !== i18n.language) {
     i18n.changeLanguage(saved);
   }
@@ -28,7 +49,7 @@ AsyncStorage.getItem(LANG_KEY).then((saved) => {
 
 // Persist language changes
 i18n.on("languageChanged", (lng) => {
-  AsyncStorage.setItem(LANG_KEY, lng);
+  void persistLanguage(lng);
 });
 
 export default i18n;

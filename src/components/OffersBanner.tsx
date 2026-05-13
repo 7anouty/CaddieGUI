@@ -1,15 +1,25 @@
-import { useTheme } from '@/src/context/ThemeContext';
-import { C } from '@/src/theme';
-import { useEffect, useRef, useState } from 'react';
-import { Image, ImageSourcePropType, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollView, TouchableOpacity, View, Text } from 'react-native';
-import { useRouter } from 'expo-router';
-import { offresApi } from '@/src/api/offres';
+import { useTheme } from "@/src/context/ThemeContext";
+import { C } from "@/src/theme";
+import { useEffect, useRef, useState } from "react";
+import {
+  Image,
+  ImageSourcePropType,
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollView,
+  TouchableOpacity,
+  View,
+  Text,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { offresApi } from "@/src/api/offres";
 
 const STATIC_BANNERS: { [key: string]: ImageSourcePropType } = {
-  "1": require('@/assets/banners/banner2.png'),
-  "2": require('@/assets/banners/banner3.png'),
-  "3": require('@/assets/banners/banner.jpg'),
-  "default": require('@/assets/banners/banner.jpg'),
+  "1": require("@/assets/banners/banner2.png"),
+  "2": require("@/assets/banners/banner3.png"),
+  "3": require("@/assets/banners/banner.jpg"),
+  default: require("@/assets/banners/banner.jpg"),
 };
 
 export default function OffersBanner() {
@@ -91,17 +101,22 @@ export default function OffersBanner() {
           }}
         >
           {offres.map((o, i) => (
-            <TouchableOpacity 
-              key={o.idOffre ?? o.id ?? i} 
+            <TouchableOpacity
+              key={o.idOffre ?? o.id ?? i}
               activeOpacity={0.9}
               onPress={() => handlePress(o.idOffre ?? o.id)}
             >
               <Image
-                source={STATIC_BANNERS[(o.idOffre ?? o.id).toString()] ?? STATIC_BANNERS.default}
+                source={
+                  o.offreImg
+                    ? { uri: o.offreImg }
+                    : (STATIC_BANNERS[(o.idOffre ?? o.id).toString()] ??
+                      STATIC_BANNERS.default)
+                }
                 style={{
                   width: bannerW,
                   height: bannerHeight,
-                  borderRadius: 24
+                  borderRadius: 24,
                 }}
                 resizeMode="cover"
               />
@@ -111,13 +126,15 @@ export default function OffersBanner() {
       )}
 
       {offres.length > 1 && (
-        <View style={{
-          flexDirection: 'row',
-          justifyContent: 'center',
-          alignItems: 'center',
-          gap: 8,
-          marginTop: 16
-        }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "center",
+            alignItems: "center",
+            gap: 8,
+            marginTop: 16,
+          }}
+        >
           {offres.map((_, i) => (
             <TouchableOpacity
               key={i}
@@ -127,13 +144,15 @@ export default function OffersBanner() {
                 setIdx(i);
               }}
             >
-              <View style={{
-                width: i === idx ? 28 : 8,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: i === idx ? theme.brand : theme.border,
-                transform: [{ scale: i === idx ? 1 : 0.9 }],
-              }} />
+              <View
+                style={{
+                  width: i === idx ? 28 : 8,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: i === idx ? theme.brand : theme.border,
+                  transform: [{ scale: i === idx ? 1 : 0.9 }],
+                }}
+              />
             </TouchableOpacity>
           ))}
         </View>

@@ -7,6 +7,8 @@ export const API_URL =
 
 const TOKEN_KEY = "caddie_token";
 const REFRESH_TOKEN_KEY = "caddie_refresh_token";
+const CADDIE_SESSION_KEY = "caddie_session";
+const PANIER_ID_KEY = "panier_id";
 
 console.debug("[API] Base URL:", API_URL);
 
@@ -17,8 +19,90 @@ console.debug("[API] Base URL:", API_URL);
 let authToken: string | null = null;
 let refreshToken: string | null = null;
 let isRefreshing = false;
-// Queue of { resolve, reject } for requests that arrived during a refresh
 let refreshQueue: { resolve: (t: string) => void; reject: (e: any) => void }[] = [];
+
+// ─────────────────────────────────────────────
+// SESSION DATA (caddie & panier)
+// ─────────────────────────────────────────────
+
+export interface CaddieSession {
+  idCaddie: string;
+  idPanier: string;
+  userId: string;
+  clientId: string;
+  customerName: string;
+  allergies: string[];
+  token: string;
+  createdAt: number; // timestamp
+  isMemoryOnly: boolean; // if true, don't persist to SecureStore
+}
+
+let currentSession: CaddieSession | null = null;
+
+/**
+ * Set caddie session after successful QR authentication.
+ * Persists to SecureStore unless isMemoryOnly=true (for kiosk/tablet modes).
+ */
+export const setCaddieSession = async (
+  session: CaddieSession,
+  isMemoryOnly?: boolean
+) => {
+  const sessionData = { ...session, isMemoryOnly: isMemoryOnly ?? false };
+  currentSession = sessionData;
+
+  if (!isMemoryOnly) {
+    await SecureStore.setItemAsync(CADDIE_SESSION_KEY, JSON.stringify(sessionData));
+  }
+  setAuthToken(session.token); // Use JWT from QR auth
+};
+
+/**
+ * Load caddie session from SecureStore on app start.
+ * Returns null if no session exists or session is too old.
+ */
+export const loadCaddieSession = async (): Promise<CaddieSession | null> => {
+  try {
+    const stored = await SecureStore.getItemAsync(CADDIE_SESSION_KEY);
+    if (!stored) return null;
+
+    const session: CaddieSession = JSON.parse(stored);
+    const ageMinutes = (Date.now() - session.createdAt) / 1000 / 60;
+
+    // Auto-expire sessions older than 24 hours
+    if (ageMinutes > 1440) {
+      await clearCaddieSession();
+      return null;
+    }
+
+    currentSession = session;
+    setAuthToken(session.token);
+    return session;
+  } catch (err) {
+    console.error("[API] Failed to load caddie session:", err);
+    return null;
+  }
+};
+
+/**
+ * Clear caddie session and related tokens.
+ */
+export const clearCaddieSession = async () => {
+  currentSession = null;
+  setAuthToken(null);
+  setRefreshToken(null);
+  await Promise.all([
+    SecureStore.deleteItemAsync(CADDIE_SESSION_KEY),
+    SecureStore.deleteItemAsync(TOKEN_KEY),
+    SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
+    SecureStore.deleteItemAsync(PANIER_ID_KEY),
+  ]);
+};
+
+export const getCaddieSession = (): CaddieSession | null => currentSession;
+
+// ─────────────────────────────────────────────
+// TOKEN MANAGEMENT
+// ─────────────────────────────────────────────
 
 const drainQueue = (newToken: string) => {
   refreshQueue.forEach(({ resolve }) => resolve(newToken));
@@ -30,7 +114,6 @@ const rejectQueue = (err: any) => {
   refreshQueue = [];
 };
 
-/** Call after login / on restore — persists to SecureStore */
 export const setAuthToken = (token: string | null) => {
   authToken = token;
   if (token) {
@@ -40,7 +123,6 @@ export const setAuthToken = (token: string | null) => {
   }
 };
 
-/** Call after login / on restore — persists to SecureStore */
 export const setRefreshToken = (token: string | null) => {
   refreshToken = token;
   if (token) {
@@ -50,16 +132,11 @@ export const setRefreshToken = (token: string | null) => {
   }
 };
 
-/**
- * Set tokens in memory ONLY — does not touch SecureStore.
- * Use for tablet/kiosk sessions that must not persist across restarts.
- */
 export const setTokensMemoryOnly = (access: string | null, refresh: string | null) => {
   authToken = access;
   refreshToken = refresh;
 };
 
-/** Load both tokens on app start */
 export const loadAuthToken = async () => {
   const [access, refresh] = await Promise.all([
     SecureStore.getItemAsync(TOKEN_KEY),
@@ -79,6 +156,7 @@ const api = axios.create({
 // ─────────────────────────────────────────────
 // REQUEST INTERCEPTOR
 // ─────────────────────────────────────────────
+
 api.interceptors.request.use((config) => {
   if (authToken) {
     config.headers.Authorization = `Bearer ${authToken}`;
@@ -89,6 +167,7 @@ api.interceptors.request.use((config) => {
 // ─────────────────────────────────────────────
 // RESPONSE INTERCEPTOR — unwrap + auto-refresh
 // ─────────────────────────────────────────────
+
 api.interceptors.response.use(
   (response) => {
     console.debug(`[API] ← ${response.status} ${response.config.url}`);
@@ -102,7 +181,7 @@ api.interceptors.response.use(
     if (error.response) {
       console.error(
         `[API] ← ERROR ${error.response.status} ${error.config?.url}`,
-        error.response.data,
+        error.response.data
       );
     } else {
       console.error(`[API] ← NETWORK ERROR`, error.message);
@@ -111,9 +190,6 @@ api.interceptors.response.use(
 
     const status = error.response?.status;
 
-    // ── Auto-refresh on 401 ──────────────────────────────────────────────────
-    // Only attempt if: it's a 401, we have a refresh token, and this isn't
-    // already a retry or the refresh call itself.
     if (
       status === 401 &&
       refreshToken &&
@@ -123,7 +199,6 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       if (isRefreshing) {
-        // Another request is already refreshing — queue this one
         return new Promise((resolve, reject) => {
           refreshQueue.push({ resolve, reject });
         }).then((newToken) => {
@@ -136,7 +211,6 @@ api.interceptors.response.use(
 
       try {
         console.debug("[API] Access token expired — attempting refresh");
-        // Use axios directly to avoid the interceptor loop on this call
         const res = await axios.post(`${API_URL}/auth/refresh`, {
           refreshToken,
         });
@@ -155,9 +229,7 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         console.error("[API] Refresh failed — clearing session", refreshError);
-        // Wipe tokens so the user is redirected to login
-        setAuthToken(null);
-        setRefreshToken(null);
+        await clearCaddieSession();
         rejectQueue(refreshError);
         return Promise.reject(refreshError);
       } finally {
@@ -166,7 +238,7 @@ api.interceptors.response.use(
     }
 
     return Promise.reject(error);
-  },
+  }
 );
 
 export default api;

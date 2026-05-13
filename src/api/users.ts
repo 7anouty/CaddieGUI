@@ -1,5 +1,5 @@
-import type { UserDTO } from "@/src/types/dto";
 import api from "./client";
+import type { UserDTO } from "@/src/types/dto";
 
 /**
  * Backend enum mirror (IMPORTANT)
@@ -8,13 +8,13 @@ import api from "./client";
 export enum Composants {
   EAU = "EAU",
   SUCRE = "SUCRE",
+  AROME = "AROME",
+  COLORANT = "COLORANT",
   SEL = "SEL",
   HUILE_VEGETALE = "HUILE_VEGETALE",
   LAIT = "LAIT",
   BEURRE = "BEURRE",
   OEUFS = "OEUFS",
-  AROME = "AROME",
-  COLORANT = "COLORANT",
   GELATINE = "GELATINE",
   FARINE = "FARINE",
   GLUTEN = "GLUTEN",
@@ -81,6 +81,7 @@ export const usersApi = {
   addFavori: (productId: string): Promise<any> =>
     api.post(`/users/me/favoris/${productId}`),
 
+  
   /** DELETE /users/me/favoris/:productId — remove a product from favorites */
   removeFavori: (productId: string): Promise<any> =>
     api.delete(`/users/me/favoris/${productId}`),
