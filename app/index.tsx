@@ -1,4 +1,6 @@
 import "@/globals.css";
+import { setTokensMemoryOnly } from "@/src/api/client";
+import { iotApi } from "@/src/api/iot";
 import { usersApi } from "@/src/api/users";
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import LanguageSwitcher from "@/src/components/LanguageSwitcher";
@@ -138,6 +140,7 @@ export default function IndexScreen() {
 
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
+  const { qrLogin } = useAuth();
   const [connectedUser, setConnectedUser] = useState<{
     name: string;
     id: string;
@@ -179,63 +182,17 @@ export default function IndexScreen() {
 
   const handleBarCodeScanned = async ({ data }: { data: string }) => {
     if (scanned || !isTablet) return;
+
     setScanned(true);
     Vibration.vibrate(100);
 
     try {
-      let userId: string | null = null;
+      await qrLogin(data, "cmoa8urxy000434wjtitwr3mj");
 
-      if (data.startsWith("{")) {
-        const parsed = JSON.parse(data);
-        if (parsed.type !== "7anouty-auth") {
-          Alert.alert(t("landing.invalidQR"), t("landing.invalidQRDesc"));
-          setTimeout(resetScanner, 2000);
-          return;
-        }
-        if (parsed.ts) {
-          const age = Date.now() - parsed.ts;
-          if (age > QR_MAX_AGE_MS) {
-            Alert.alert(t("landing.expiredQR"), t("landing.expiredQRDesc"));
-            setTimeout(resetScanner, 2000);
-            return;
-          }
-        }
-        userId = parsed.userId ?? parsed.idUtilisateur ?? null;
-      } else {
-        userId = data;
-      }
-
-      if (!userId) {
-        Alert.alert(t("common.error"), t("landing.userNotFound"));
-        setTimeout(resetScanner, 2000);
-        return;
-      }
-
-      const targetUser = await usersApi.getById(userId);
-
-      if (targetUser) {
-        if ((targetUser as any).role !== "client") {
-          await SecureStore.setItemAsync(
-            "caddie_user",
-            JSON.stringify(targetUser),
-          );
-          await SecureStore.setItemAsync("caddie_session_active", "true");
-        }
-
-        const userName =
-          `${(targetUser as any).prenom ?? ""} ${(targetUser as any).nom ?? ""}`.trim() ||
-          t("landing.unknownUser");
-        setConnectedUser({ name: userName, id: userId });
-
-        setTimeout(() => {
-          const route =
-            (targetUser as any).role === "employe" ? "/(cashier)" : "/(cart)";
-          router.replace(route as any);
-        }, 2000);
-      } else {
-        Alert.alert(t("common.error"), t("landing.userNotFound"));
-        setTimeout(resetScanner, 2000);
-      }
+      // optional UX only (NOT auth logic)
+      setTimeout(() => {
+        router.replace("/(cart)");
+      }, 1500);
     } catch (e) {
       showError(t("common.error"), t("landing.qrProcessError"));
       resetScanner();

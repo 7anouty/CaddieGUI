@@ -16,6 +16,13 @@ interface ProductCardProps {
   onAdd: () => void;
   onIncrement: () => void;
   onDecrement: () => void;
+  readonly?: boolean;
+
+  offerPricing?: {
+    hasPromo: boolean;
+    originalPrice?: number;
+    promoPrice?: number;
+  };
 }
 
 export default function ProductCard({
@@ -24,6 +31,8 @@ export default function ProductCard({
   onAdd,
   onIncrement,
   onDecrement,
+  offerPricing,
+  readonly = false,
 }: ProductCardProps) {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
@@ -224,19 +233,46 @@ export default function ProductCard({
             marginBottom: 10,
           }}
         >
+          {offerPricing?.hasPromo ? (
+            <View style={{ alignItems: "center" }}>
+              {/* old price */}
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: isTablet ? 14 : 12,
+                  fontWeight: "700",
+                  textDecorationLine: "line-through",
+                }}
+              >
+                {formatDA(offerPricing.originalPrice ?? product.price)}
+              </Text>
+
+              {/* promo price */}
+              <Text
+                style={{
+                  color: theme.brand,
+                  fontSize: isTablet ? 18 : 15,
+                  fontWeight: "900",
+                }}
+              >
+                {formatDA(offerPricing.promoPrice ?? product.price)}
+              </Text>
+            </View>
+          ) : (
             <Text
-            style={{
-              color: isDark ? theme.ink : theme.muted,
-              fontSize: isTablet ? 18 : 15,
-              fontWeight: "900",
-            }}
-          >
-            {formatDA(product.price)}
-          </Text>
+              style={{
+                color: isDark ? theme.ink : theme.muted,
+                fontSize: isTablet ? 18 : 15,
+                fontWeight: "900",
+              }}
+            >
+              {formatDA(product.price)}
+            </Text>
+          )}
         </View>
       </TouchableOpacity>
 
-      {quantity === 0 ? (
+      {readonly ? null : quantity === 0 ? (
         <TouchableOpacity
           onPress={onAdd}
           activeOpacity={0.8}

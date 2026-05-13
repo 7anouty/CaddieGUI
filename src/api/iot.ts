@@ -9,14 +9,31 @@ export interface WeightReading {
   capturedAt: string;
 }
 
+export interface ScanQrLoginResponse {
+  userId: string;
+  clientId: string;
+  panierId: string;
+  customerName: string;
+  allergies: string[];
+  token: string;
+}
+
 export const iotApi = {
-  getLatestWeight: async (
-    idCaddie: string,
-    params?: { stableOnly?: boolean },
-  ): Promise<WeightReading> => {
-    return api.get<WeightReading>(`/iot/weight/${idCaddie}`, { params }) as unknown as WeightReading;
+  getLatestWeight: async (params?: {
+    stableOnly?: boolean;
+  }): Promise<WeightReading> => {
+    return api.get<WeightReading>(`/iot/weight/cmoa8urxy000434wjtitwr3mj`, {
+      params,
+    }) as unknown as WeightReading;
   },
-  scanQrLogin: async (qrCode: string, cartDeviceId: string) => {
-    return api.post('/iot/auth/scan-qr', { qrCode, cartDeviceId });
+
+  scanQrLogin: async (
+    qrCode: string,
+    cartDeviceId: string,
+  ): Promise<ScanQrLoginResponse> => {
+    return api.post("/iot/auth/scan-qr", {
+      qrCode,
+      cartDeviceId,
+    }) as unknown as ScanQrLoginResponse;
   },
 };

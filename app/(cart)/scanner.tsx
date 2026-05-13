@@ -102,7 +102,7 @@ export default function ScannerScreen() {
     const handleAddToCart = useCallback(() => {
         if (!scannedProduct) return;
         addToCart(scannedProduct);
-        triggerAddConfirmation();
+        triggerAddConfirmation(); 
         setScannedProduct(null);
     }, [scannedProduct, addToCart, triggerAddConfirmation]);
 

@@ -1,5 +1,4 @@
 import { Alergene } from "@/interfaces/interfaces";
-import { Composants } from "@/src/api/users";
 import Header from "@/src/components/Header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
@@ -40,50 +39,77 @@ const ALLERGIES: Alergene[] = [
   "Poisson",
 ];
 
-const PREFERENCES: string[] = [
+const PREFERENCES = [
   "Bio",
-  "Végétarien",
+  "V\u00e9g\u00e9tarien",
   "Vegan",
-  "Sans gluten",
-  "Sans sucre",
-  "Sans lactose",
-];
+  "Sans colorant",
+  "Sans ar\u00f4me",
+] as const;
 
-const allergyMap: Record<Alergene, Composants> = {
-  Gluten: Composants.GLUTEN,
-  Lactose: Composants.LAIT,
-  Sucre: Composants.SUCRE,
-  Noix: Composants.NOIX,
-  Poisson: Composants.POISSON,
-  Soja: Composants.AROME,
+const allergyMap: Record<Alergene, string> = {
+  Gluten: "GLUTEN",
+  Lactose: "LAIT",
+  Sucre: "SUCRE",
+  Noix: "NOIX",
+  Soja: "SOJA",
+  Poisson: "POISSON",
 };
 
-const preferencesMap = {
+const preferencesMap: Record<(typeof PREFERENCES)[number], string> = {
   Bio: "BIO",
-  Végétarien: "VEGETARIEN",
+  "V\u00e9g\u00e9tarien": "VEGETARIEN",
   Vegan: "VEGAN",
-  "Sans gluten": "SANS_GLUTEN",
-  "Sans sucre": "SANS_SUCRE",
-  "Sans lactose": "SANS_LACTOSE",
+  "Sans colorant": "SANS_COLORANT",
+  "Sans ar\u00f4me": "SANS_AROME",
 };
 
-// ✅ Reverse map for converting backend enum strings to display names
-const reversePreferencesMap = {
-  BIO: "Bio",
-  VEGETARIEN: "Végétarien",
-  VEGAN: "Vegan",
-  SANS_GLUTEN: "Sans gluten",
-  SANS_SUCRE: "Sans sucre",
-  SANS_LACTOSE: "Sans lactose",
-} as const;
+const normalizeKey = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, "_")
+    .toUpperCase();
 
-const reverseAllergyMap: Partial<Record<Composants, Alergene>> = {
-  [Composants.GLUTEN]: "Gluten",
-  [Composants.LAIT]: "Lactose",
-  [Composants.SUCRE]: "Sucre",
-  [Composants.NOIX]: "Noix",
-  [Composants.POISSON]: "Poisson",
-  [Composants.AROME]: "Soja",
+const ALLERGY_LABELS: Record<string, Alergene> = {
+  GLUTEN: "Gluten",
+  LAIT: "Lactose",
+  LACTOSE: "Lactose",
+  SUCRE: "Sucre",
+  NOIX: "Noix",
+  SOJA: "Soja",
+  POISSON: "Poisson",
+};
+
+const PREFERENCE_LABELS: Record<string, (typeof PREFERENCES)[number]> = {
+  BIO: "Bio",
+  VEGETARIEN: "V\u00e9g\u00e9tarien",
+  VEGAN: "Vegan",
+  SANS_COLORANT: "Sans colorant",
+  SANS_AROME: "Sans ar\u00f4me",
+};
+
+const normalizeAllergy = (value: string): Alergene | undefined =>
+  ALLERGY_LABELS[normalizeKey(value)];
+
+const normalizePreference = (
+  value: string,
+): (typeof PREFERENCES)[number] | undefined => PREFERENCE_LABELS[normalizeKey(value)];
+
+const normalizeSelections = <T extends string>(
+  values: unknown,
+  normalizeValue: (value: string) => T | undefined,
+): T[] => {
+  if (!Array.isArray(values)) return [];
+
+  return Array.from(
+    new Set(
+      values
+        .map((value) => (typeof value === "string" ? normalizeValue(value) : undefined))
+        .filter((value): value is T => Boolean(value)),
+    ),
+  );
 };
 
 export default function CartEditProfileScreen() {
@@ -93,17 +119,26 @@ export default function CartEditProfileScreen() {
   const { isTablet } = useDeviceType();
   const router = useRouter();
 
+  const initialAllergies = normalizeSelections(client?.allergies, normalizeAllergy);
+  const initialPreferences = normalizeSelections(
+    client?.preferences ?? client?.preferencesAlimentaires,
+    normalizePreference,
+  );
+
   const [form, setForm] = useState({
     prenom: utilisateur?.prenom ?? "",
     nom: utilisateur?.nom ?? "",
     email: utilisateur?.email ?? "",
     numTelephone: utilisateur?.numTelephone ?? "",
   });
-  const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>([]);
-  const [selectedPreferences, setSelectedPreferences] = useState<string[]>([]);
+  const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>(
+    initialAllergies,
+  );
+  const [selectedPreferences, setSelectedPreferences] = useState<
+    (typeof PREFERENCES)[number][]
+  >(initialPreferences);
   const [saving, setSaving] = useState(false);
 
-  // ✅ Sync form with client data on mount and when client changes
   useEffect(() => {
     setForm({
       prenom: utilisateur?.prenom ?? "",
@@ -111,25 +146,13 @@ export default function CartEditProfileScreen() {
       email: utilisateur?.email ?? "",
       numTelephone: utilisateur?.numTelephone ?? "",
     });
-
-    // Convert backend allergies (Composants enums) to display names
-    const mappedAllergies = (client?.allergies ?? [])
-      .map((a: string) => {
-        const displayName =
-          reverseAllergyMap[a as keyof typeof reverseAllergyMap];
-        return displayName as Alergene | undefined;
-      })
-      .filter((a: string): a is Alergene => Boolean(a));
-    setSelectedAllergies(mappedAllergies);
-
-    // Convert backend preferences (enums) to display names
-    const mappedPreferences = (client?.preferences ?? [])
-      .map((p: string) => {
-        const key = p as keyof typeof reversePreferencesMap;
-        return reversePreferencesMap[key];
-      })
-      .filter(Boolean) as string[];
-    setSelectedPreferences(mappedPreferences);
+    setSelectedAllergies(normalizeSelections(client?.allergies, normalizeAllergy));
+    setSelectedPreferences(
+      normalizeSelections(
+        client?.preferences ?? client?.preferencesAlimentaires,
+        normalizePreference,
+      ),
+    );
   }, [client, utilisateur]);
 
   const screenBg = theme.screen;
@@ -169,19 +192,15 @@ export default function CartEditProfileScreen() {
       keyboardType: "phone-pad",
     },
   ];
-  const normalizedSelectedPreferences = selectedPreferences
-    .map((p) => preferencesMap[p as keyof typeof preferencesMap])
-    .sort();
 
-  const normalizedClientPreferences = (client?.preferences ?? []).sort();
   const hasChanges =
     form.prenom !== (client?.prenom ?? "") ||
     form.nom !== (client?.nom ?? "") ||
     form.numTelephone !== (client?.numTelephone ?? "") ||
-    JSON.stringify(selectedAllergies.sort()) !==
-      JSON.stringify([...(client?.allergies ?? [])].sort()) ||
-    JSON.stringify(normalizedSelectedPreferences) !==
-      JSON.stringify(normalizedClientPreferences);
+    JSON.stringify([...selectedAllergies].sort()) !==
+      JSON.stringify([...initialAllergies].sort()) ||
+    JSON.stringify([...selectedPreferences].sort()) !==
+      JSON.stringify([...initialPreferences].sort());
 
   const toggleAllergy = (a: Alergene) => {
     setSelectedAllergies((prev) =>
@@ -189,7 +208,7 @@ export default function CartEditProfileScreen() {
     );
   };
 
-  const togglePreference = (p: string) => {
+  const togglePreference = (p: (typeof PREFERENCES)[number]) => {
     setSelectedPreferences((prev) =>
       prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p],
     );
@@ -198,7 +217,6 @@ export default function CartEditProfileScreen() {
   const handleSave = async () => {
     const payload: any = {};
 
-    // ✅ Only send changed fields
     if (form.prenom.trim() !== (client?.prenom ?? "")) {
       payload.prenom = form.prenom.trim();
     }
@@ -211,35 +229,28 @@ export default function CartEditProfileScreen() {
       payload.numTelephone = form.numTelephone.trim();
     }
 
-    // ✅ Allergies mapping → backend enum
     if (
-      JSON.stringify(selectedAllergies.sort()) !==
-      JSON.stringify([...(client?.allergies ?? [])].sort())
+      JSON.stringify([...selectedAllergies].sort()) !==
+      JSON.stringify([...initialAllergies].sort())
     ) {
       payload.allergies = selectedAllergies.map((a) => allergyMap[a]);
     }
 
-    // ✅ Preferences mapping → backend enum (display names → enum values)
     if (
-      JSON.stringify(selectedPreferences.sort()) !==
-      JSON.stringify([...(client?.preferences ?? [])].sort())
+      JSON.stringify([...selectedPreferences].sort()) !==
+      JSON.stringify([...initialPreferences].sort())
     ) {
-      payload.preferencesAlimentaires = selectedPreferences
-        .map((p) => {
-          const key = p as keyof typeof preferencesMap;
-          return preferencesMap[key];
-        })
-        .filter(Boolean);
+      payload.preferencesAlimentaires = selectedPreferences.map(
+        (p) => preferencesMap[p],
+      );
     }
 
-    // 🚫 Nothing changed
     if (Object.keys(payload).length === 0) {
       return;
     }
 
-    // ✅ Validation - validate email and phone format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const phoneRegex = /^(?:\+213|0)[567]\d{8}$/; // Algerian phone: +213 or 0, then 5/6/7, then 8 digits
+    const phoneRegex = /^(?:\+213|0)[567]\d{8}$/;
 
     if (payload.email && !emailRegex.test(payload.email)) {
       Alert.alert(t("common.error"), t("auth.invalidEmail"));
@@ -256,9 +267,7 @@ export default function CartEditProfileScreen() {
 
     try {
       setSaving(true);
-
       await updateUser(payload);
-      console.log("client preferences after save:", client?.preferences);
       if (router.canGoBack()) router.back();
       else router.replace("/(cart)");
     } catch (e) {

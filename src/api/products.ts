@@ -1,5 +1,5 @@
-import i18n from "../i18n";
 import api from "./client";
+import i18n from "../i18n";
 
 export type Category = {
   id: string;
@@ -66,6 +66,8 @@ export enum Composants {
   POISSON = "POISSON",
 }
 
+
+
 export const INGREDIENT_LABELS: Record<Composants, string> = {
   [Composants.EAU]: "Eau",
   [Composants.SUCRE]: "Sucre",
@@ -117,6 +119,16 @@ export type Product = {
   tags?: string[];
   vectorEmbeddings?: number[];
   event?: string;
+};
+
+type RawProduct = Record<string, any>;
+
+const unwrapProductsPayload = (payload: any): RawProduct[] => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.products)) return payload.products;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
 };
 
 // Maps backend product response to client-side Product type
@@ -176,14 +188,32 @@ export function mapBackendProduct(raw: any): Product {
   };
 }
 
+// ========== ADDED productsApi ==========
 export const productsApi = {
-  getAll: (params?: Record<string, unknown>) =>
-    api.get("/products", { params }),
+  getAll: async (): Promise<RawProduct[]> => {
+    const response = await api.get("/products");
+    return unwrapProductsPayload(response);
+  },
 
-  getById: (id: string) => api.get(`/products/${id}`),
+  getById: (id: string): Promise<any> => api.get(`/products/${id}`),
 
-  getByBarcode: (barcode: string) => api.get(`/products/barcode/${barcode}`),
+  getByBarcode: async (barcode: string): Promise<any> => {
+    const normalizedBarcode = barcode.trim();
 
-  rate: (productId: string, note: number) =>
-    api.post(`/products/${productId}/rate`, { note }),
+    try {
+      return await api.get(`/products/barcode/${encodeURIComponent(normalizedBarcode)}`);
+    } catch (error: any) {
+      const status = error?.response?.status;
+      if (status && status !== 404) throw error;
+
+      const products = await productsApi.getAll();
+      return (
+        products.find((product) => String(product?.barcodeP ?? "").trim() === normalizedBarcode) ??
+        null
+      );
+    }
+  },
+
+  rate: (productId: string, rating: number): Promise<void> =>
+    api.post(`/products/${productId}/rate`, { rating }),
 };

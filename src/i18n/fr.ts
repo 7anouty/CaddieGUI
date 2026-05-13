@@ -17,6 +17,7 @@ export default {
   "auth.loginDesc": "Scannez votre QR ou utilisez la connexion manuelle.",
   "auth.username": "Nom d'utilisateur",
   "auth.password": "Mot de passe",
+  "auth.forgotPassword": "Mot de passe oublié ?",
   "auth.loginBtn": "CONNEXION",
   "auth.noAccount": "Nouveau ici ?",
   "auth.createAccount": "Créer un compte",
@@ -241,12 +242,13 @@ export default {
   "checkout.processing": "Traitement en cours...",
   "checkout.pleaseWait": "Veuillez patienter",
   "checkout.successDesc": "Votre commande a été traitée avec succès",
+  "checkout.success": "Paiement réussi !",
   "checkout.youSaved": "Vous avez économisé",
   "checkout.pointsEarned": "Points gagnés",
   "checkout.date": "Date",
   "checkout.receiptNumber": "Numéro de reçu",
   "checkout.receipt": "Voir le reçu",
-
+  
 
   // New Profile
   "profile.pointsHistory": "Historique des points",
@@ -364,7 +366,7 @@ export default {
   "cart.scale_timeout": "Impossible de lire le poids. Veuillez réessayer.",
   "cart.price_per_kg": "Prix / kg",
   "cart.total_price": "Prix total",
-  "cart.total": "Total",
+   "cart.total": "Total",
   "cart.confirm_and_add": "Confirmer et ajouter",
   "wallet.balanceLabel": "Solde portefeuille",
 
@@ -396,7 +398,6 @@ export default {
 
   "loyalty.history": "Historique des points",
   "loyalty.transactions": "transactions",
-  "loyalty.redeemPoints": "Utiliser mes points fidélité",
 
   "ingredients.EAU": "Eau",
   "ingredients.SUCRE": "Sucre",
@@ -412,5 +413,7 @@ export default {
   "ingredients.GLUTEN": "Gluten",
   "ingredients.NOIX": "Noix",
   "ingredients.POISSON": "Poisson",
-  "checkout.email": "Envoyer le reçu par email"
+  "checkout.email":"Envoyer le reçu par email",
+  "offer.save_percent": "Économisez {{percent}}% sur ces articles",
+  "offer.ends_on": "jusqu'au",
 };
