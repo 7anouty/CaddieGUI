@@ -346,7 +346,7 @@ export default function CartProfileScreen() {
               </View>
             ))}
             <TouchableOpacity
-              onPress={() => router.push("/(cart)/edit-profile" as any)}
+              onPress={() => router.push("/edit-profile" as any)}
               style={{
                 backgroundColor: theme.bg,
                 margin: 16,

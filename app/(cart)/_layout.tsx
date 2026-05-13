@@ -72,10 +72,6 @@ export default function CartLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="profile" options={{ presentation: "transparentModal" }} />
-          <Stack.Screen
-            name="edit-profile"
-            options={{ presentation: "transparentModal" }}
-          />
           <Stack.Screen name="coupons" options={{ presentation: "transparentModal" }} />
           <Stack.Screen
             name="product/[id]"
@@ -96,6 +92,7 @@ export default function CartLayout() {
             name="checkout-success"
             options={{ presentation: "fullScreenModal", gestureEnabled: false }}
           />
+
           <Stack.Screen
             name="receipt/[id]"
             options={{ presentation: "modal" }}
