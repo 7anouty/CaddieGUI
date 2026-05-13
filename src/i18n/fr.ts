@@ -242,6 +242,7 @@ export default {
   "checkout.processing": "Traitement en cours...",
   "checkout.pleaseWait": "Veuillez patienter",
   "checkout.successDesc": "Votre commande a été traitée avec succès",
+  "checkout.success": "Paiement réussi !",
   "checkout.youSaved": "Vous avez économisé",
   "checkout.pointsEarned": "Points gagnés",
   "checkout.date": "Date",

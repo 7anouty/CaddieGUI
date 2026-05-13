@@ -54,6 +54,13 @@ export const paniersApi = {
 
   removeOffre: (idPanier: string, idOffre: string) =>
     api.delete(`/paniers/${idPanier}/offres/${idOffre}`),
+
+  checkout: (
+    id: string,
+    body?: {
+      idTransaction?: string;
+    },
+  ) => api.post(`/paniers/${id}/checkout`, body),
 };
 
 export type ProduitPanier = {

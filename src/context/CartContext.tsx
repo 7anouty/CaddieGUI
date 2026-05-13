@@ -11,6 +11,14 @@ import React, {
 } from "react";
 import { paniersApi } from "../api/paniers";
 import { getCaddieSession, CaddieSession } from "../api/client";
+import { io, Socket } from "socket.io-client";
+import { showToast } from "@/src/utils/toast";
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const WS_URL = "https://hanouty-api-docs-ahsv.onrender.com/walkout";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface CartItem {
   product?: Product;
@@ -20,7 +28,6 @@ export interface CartItem {
     image?: string;
     prixTotal: number;
   };
-
   qty: number;
   weight?: number;
 }
@@ -43,6 +50,9 @@ interface CartContextType {
   clearCart: () => void | Promise<void>;
   addOfferToCart: (offer: any) => void | Promise<void>;
 
+  // CV scan — called by WebSocket when product is detected by camera
+  addScannedProduct: (scannedData: CvScanResult) => void;
+
   // Weight handling
   pendingWeightedProduct: Product | null;
   setPendingWeightedProduct: (product: Product | null) => void;
@@ -53,24 +63,38 @@ interface CartContextType {
   setCartOpen: (v: boolean) => void;
 }
 
+// Shape of the product:detected WebSocket event payload from NestJS
+interface CvScanResult {
+  success: boolean;
+  status?: string;
+  message?: string;
+  data?: {
+    product: {
+      idProduit: string;
+      nomProduit: string;
+      prixP: number;
+      imageP?: string;
+      barcode?: string;
+    };
+    allergenAlert?: {
+      hasAllergen: boolean;
+      allergens?: string[];
+      message?: string;
+    };
+    cartTotal?: number;
+    itemCount?: number;
+    cvConfidence?: number;
+  };
+}
+
+// ─── Context ──────────────────────────────────────────────────────────────────
+
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 import WeightScaleModal from "../components/cart/WeightScaleModal";
 
 interface CartProviderProps {
   children: ReactNode;
-  /**
-   * Optional: pre-initialized caddie session from QR scan.
-   * If provided, skips manual panier creation and uses this session's panier.
-   *
-   * Example usage:
-   * ```tsx
-   * const session = await iotAuthApi.scanQR(qrCode, deviceId);
-   * <CartProvider initialSession={session} idCaddie={session.idCaddie}>
-   *   ...
-   * </CartProvider>
-   * ```
-   */
   initialSession?: CaddieSession | null;
   idCaddie?: string | null;
 }
@@ -82,31 +106,156 @@ export function CartProvider({
 }: CartProviderProps) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isInitializing, setIsInitializing] = useState(!initialSession);
-
   const [pendingWeightedProduct, setPendingWeightedProduct] =
     useState<Product | null>(null);
-
   const [cartOpen, setCartOpen] = useState(true);
-
   const [caddieSession, setCaddieSession] = useState<CaddieSession | null>(
     initialSession ?? null,
   );
-
   const [panierId, setPanierId] = useState<string | null>(
     initialSession?.idPanier ?? null,
   );
 
   const panierCreatingRef = useRef(false);
+  const socketRef = useRef<Socket | null>(null);
 
-  // ---------------------------
-  // HYDRATE CART
-  // ---------------------------
+  // ─── CV Scan — add product received from WebSocket ──────────────────────────
+  //
+  // This is called when NestJS pushes a product:detected event after
+  // the ESP32 camera successfully scans a product. The product is already
+  // added to the panier on the backend side — we just update local cart state
+  // and notify the user.
+
+  const addScannedProduct = useCallback((scannedData: CvScanResult) => {
+    if (!scannedData.success || !scannedData.data?.product) {
+      const reason = scannedData.message ?? scannedData.status ?? "Scan failed";
+      showToast(`⚠️ ${reason}`, "error");
+      return;
+    }
+
+    const { product, allergenAlert, cvConfidence } = scannedData.data;
+
+    // Map backend product shape to local Product shape
+    const mappedProduct: Product = {
+      id: product.idProduit,
+      name: product.nomProduit,
+      price: product.prixP,
+      image: product.imageP,
+      category: "UNKNOWN",
+      // keep other fields as defaults — full details not needed for cart display
+      icon: "package",
+      unit: "",
+      rating: 0,
+      ratingCount: 0,
+    } as unknown as Product;
+
+    // Update local cart state — backend already persisted this
+    setCart((prev) => {
+      const existing = prev.find((i) => i.product?.id === mappedProduct.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.product?.id === mappedProduct.id
+            ? { ...i, qty: i.qty + 1 }
+            : i,
+        );
+      }
+      return [...prev, { product: mappedProduct, qty: 1 }];
+    });
+
+    // Open cart panel so customer sees the scanned product immediately
+    setCartOpen(true);
+
+    // Notify customer
+    showToast(`✅ ${product.nomProduit} added`, "success");
+
+    // Allergen warning — show as separate toast
+    if (allergenAlert?.hasAllergen && allergenAlert.allergens?.length) {
+      const allergenList = allergenAlert.allergens.join(", ");
+      setTimeout(() => {
+        showToast(`⚠️ Allergen alert: ${allergenList}`, "error");
+      }, 800);
+    }
+
+    console.log(
+      `[CV] Product scanned: ${product.nomProduit} (confidence: ${cvConfidence})`,
+    );
+  }, []);
+
+  // ─── WebSocket setup ─────────────────────────────────────────────────────────
+  //
+  // We initialize the socket once panierId is known. This replaces the socket
+  // logic that was previously in _layout.tsx, and adds the product:detected
+  // listener for CV scanning.
+
+  useEffect(() => {
+    if (!panierId) return;
+
+    // Avoid duplicate connections
+    if (socketRef.current?.connected) {
+      socketRef.current.disconnect();
+    }
+
+    console.log("[WS] Connecting for panier:", panierId);
+
+    const socket = io(WS_URL, {
+      transports: ["websocket", "polling"],
+    });
+
+    socketRef.current = socket;
+
+    socket.on("connect", () => {
+      console.log("[WS] Connected:", socket.id);
+
+      // Subscribe to caddie room for weight + walkout events
+      if (caddieSession?.idCaddie) {
+        socket.emit("walkout.subscribe", {
+          idCaddie: caddieSession.idCaddie,
+        });
+      }
+
+      // Subscribe to panier room for CV product:detected events
+      socket.emit("cv.subscribe", { idPanier: panierId });
+    });
+
+    // ── CV product detected by camera ──────────────────────────────────────
+    socket.on("product:detected", (data: CvScanResult) => {
+      console.log("[WS] product:detected", data);
+      addScannedProduct(data);
+    });
+
+    // ── Walkout / checkout result (existing logic) ──────────────────────────
+    socket.on("walkout.result", (data: any) => {
+      console.log("[WS] walkout.result", data);
+      // walkout navigation is handled in _layout.tsx via its own socket
+      // keeping it there to avoid moving router logic into context
+    });
+
+    // ── Weight update ────────────────────────────────────────────────────────
+    socket.on("weight:update", (data: any) => {
+      console.log("[WS] weight:update", data);
+    });
+
+    socket.on("connect_error", (err) => {
+      console.warn("[WS] Connection error:", err.message);
+    });
+
+    socket.on("disconnect", (reason) => {
+      console.log("[WS] Disconnected:", reason);
+    });
+
+    return () => {
+      console.log("[WS] Cleaning up socket");
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [panierId, caddieSession?.idCaddie, addScannedProduct]);
+
+  // ─── Hydrate cart ────────────────────────────────────────────────────────────
+
   const hydrateCart = useCallback(async (id: string) => {
     try {
       console.debug("[Cart] Hydrating cart from panier:", id);
-
       const items = await paniersApi.getItems(id);
-
       const mapped: CartItem[] = items
         .map((item: any) => {
           if (item.type === "PRODUIT") {
@@ -122,7 +271,6 @@ export function CartProvider({
               weight: undefined,
             };
           }
-
           if (item.type === "OFFRE") {
             return {
               offre: {
@@ -134,11 +282,9 @@ export function CartProvider({
               qty: item.data.qte,
             };
           }
-
           return null;
         })
         .filter(Boolean);
-
       setCart(mapped);
       console.debug("[Cart] Hydrated", mapped.length, "items");
     } catch (err) {
@@ -146,9 +292,8 @@ export function CartProvider({
     }
   }, []);
 
-  // ---------------------------
-  // SYNC ITEM
-  // ---------------------------
+  // ─── Sync item to backend ────────────────────────────────────────────────────
+
   const syncItemToBackend = useCallback(
     async (resolvedPanierId: string, product: Product, qty: number) => {
       try {
@@ -163,9 +308,8 @@ export function CartProvider({
     [],
   );
 
-  // ---------------------------
-  // ADD TO CART (MOVED ABOVE FIX)
-  // ---------------------------
+  // ─── Add to cart ─────────────────────────────────────────────────────────────
+
   const addToCart = useCallback(
     async (product: Product, weight?: number) => {
       if (product.category === "FRUITS_LEGUMES" && weight === undefined) {
@@ -177,10 +321,8 @@ export function CartProvider({
 
       setCart((prev) => {
         const existing = prev.find((i) => i.product?.id === product.id);
-
         if (existing) {
           addedQty = weight ? 0 : 1;
-
           return prev.map((i) =>
             i.product?.id === product.id
               ? {
@@ -191,7 +333,6 @@ export function CartProvider({
               : i,
           );
         }
-
         return [...prev, { product, qty: 1, weight }];
       });
 
@@ -207,22 +348,19 @@ export function CartProvider({
     [panierId, syncItemToBackend],
   );
 
-  // ---------------------------
-  // CONFIRM WEIGHT (FIXED DEPENDENCY)
-  // ---------------------------
+  // ─── Confirm weight ──────────────────────────────────────────────────────────
+
   const confirmWeight = useCallback(
     async (weight: number) => {
       if (!pendingWeightedProduct) return;
-
       await addToCart(pendingWeightedProduct, weight);
       setPendingWeightedProduct(null);
     },
     [pendingWeightedProduct, addToCart],
   );
 
-  // ---------------------------
-  // INIT PANIER
-  // ---------------------------
+  // ─── Init panier ─────────────────────────────────────────────────────────────
+
   useEffect(() => {
     const initialize = async () => {
       try {
@@ -235,9 +373,7 @@ export function CartProvider({
         }
 
         const mine = await paniersApi.getMine();
-
         const paniers = Array.isArray(mine) ? mine : (mine?.data ?? mine ?? []);
-
         const existing = paniers.find((p: any) => p.status === "ACTIVE");
 
         if (existing?.idPanier) {
@@ -266,15 +402,9 @@ export function CartProvider({
 
         setPanierId(id);
         setCaddieSession((prev) =>
-          prev
-            ? {
-                ...prev,
-                idPanier: existing.idPanier,
-              }
-            : null,
+          prev ? { ...prev, idPanier: id } : null,
         );
         await hydrateCart(id);
-
         setIsInitializing(false);
       } catch (err) {
         console.error("[Cart] Init error:", err);
@@ -285,64 +415,42 @@ export function CartProvider({
     initialize();
   }, [initialSession, idCaddie, hydrateCart]);
 
-  /**
-   * Confirm weight for weighted products (via modal).
-   */
+  // ─── Increment ───────────────────────────────────────────────────────────────
 
-  /**
-   * Increment item quantity.
-   */
   const incrementItem = useCallback(
     async (productId: string) => {
       const isOffer = productId.startsWith("offer-");
 
       if (isOffer) {
         const idOffre = productId.replace("offer-", "");
-
         let newQty = 1;
-
         setCart((prev) => {
           const item = prev.find((i) => i.offre?.idOffre === idOffre);
-
           newQty = item ? item.qty + 1 : 1;
-
           return prev.map((i) =>
             i.offre?.idOffre === idOffre ? { ...i, qty: i.qty + 1 } : i,
           );
         });
-
         if (!panierId) return;
-
         try {
-          await paniersApi.updateOffer(panierId, idOffre, {
-            qteOffre: newQty,
-          });
+          await paniersApi.updateOffer(panierId, idOffre, { qteOffre: newQty });
         } catch (err) {
           console.error("[Cart] Failed to update offer qty:", err);
         }
-
         return;
       }
 
-      // NORMAL PRODUCTS
       let newQty = 1;
-
       setCart((prev) => {
         const item = prev.find((i) => i.product?.id === productId);
-
         newQty = item ? item.qty + 1 : 1;
-
         return prev.map((i) =>
           i.product?.id === productId ? { ...i, qty: i.qty + 1 } : i,
         );
       });
-
       if (!panierId) return;
-
       try {
-        await paniersApi.updateItem(panierId, productId, {
-          qte: newQty,
-        });
+        await paniersApi.updateItem(panierId, productId, { qte: newQty });
       } catch (err) {
         console.error("[Cart] Failed to update item qty:", err);
       }
@@ -350,71 +458,53 @@ export function CartProvider({
     [panierId],
   );
 
-  /**
-   * Decrement item quantity (remove if reaches 0).
-   */
+  // ─── Decrement ───────────────────────────────────────────────────────────────
+
   const decrementItem = useCallback(
     async (productId: string) => {
       const isOffer = productId.startsWith("offer-");
 
       if (isOffer) {
         const idOffre = productId.replace("offer-", "");
-
         let newQty = 0;
-
         setCart((prev) => {
           const item = prev.find((i) => i.offre?.idOffre === idOffre);
-
           newQty = item ? item.qty - 1 : 0;
-
           return prev
             .map((i) =>
               i.offre?.idOffre === idOffre ? { ...i, qty: i.qty - 1 } : i,
             )
             .filter((i) => i.qty > 0);
         });
-
         if (!panierId) return;
-
         try {
           if (newQty <= 0) {
             await paniersApi.removeOffer(panierId, idOffre);
           } else {
-            await paniersApi.updateOffer(panierId, idOffre, {
-              qteOffre: newQty,
-            });
+            await paniersApi.updateOffer(panierId, idOffre, { qteOffre: newQty });
           }
         } catch (err) {
           console.error("[Cart] Failed to update/remove offer:", err);
         }
-
         return;
       }
 
-      // NORMAL PRODUCTS
       let newQty = 0;
-
       setCart((prev) => {
         const item = prev.find((i) => i.product?.id === productId);
-
         newQty = item ? item.qty - 1 : 0;
-
         return prev
           .map((i) =>
             i.product?.id === productId ? { ...i, qty: i.qty - 1 } : i,
           )
           .filter((i) => i.qty > 0);
       });
-
       if (!panierId) return;
-
       try {
         if (newQty <= 0) {
-          await paniersApi.removeOffer(panierId, idOffre);
+          await paniersApi.removeItem(panierId, productId);
         } else {
-          await paniersApi.updateItem(panierId, productId, {
-            qte: newQty,
-          });
+          await paniersApi.updateItem(panierId, productId, { qte: newQty });
         }
       } catch (err) {
         console.error("[Cart] Failed to update/remove item:", err);
@@ -423,22 +513,19 @@ export function CartProvider({
     [panierId],
   );
 
-  /**
-   * Remove product from cart.
-   */
+  // ─── Remove ──────────────────────────────────────────────────────────────────
+
   const removeItem = useCallback(
     async (productId: string) => {
       setCart((prev) =>
         prev.filter(
-          (i) => i.product?.id !== productId && i.offre?.idOffre !== productId,
+          (i) =>
+            i.product?.id !== productId && i.offre?.idOffre !== productId,
         ),
       );
-
       if (!panierId) return;
-
       try {
         await paniersApi.removeItem(panierId, productId);
-        console.debug("[Cart] Item removed");
       } catch (err) {
         console.error("[Cart] Failed to remove item:", err);
       }
@@ -446,9 +533,8 @@ export function CartProvider({
     [panierId],
   );
 
-  /**
-   * Get quantity of a product in cart.
-   */
+  // ─── Get quantity ────────────────────────────────────────────────────────────
+
   const getQuantity = useCallback(
     (productId: string) => {
       return cart.find((i) => i.product?.id === productId)?.qty ?? 0;
@@ -456,25 +542,22 @@ export function CartProvider({
     [cart],
   );
 
-  /**
-   * Clear entire cart and delete panier from backend.
-   */
+  // ─── Clear cart ──────────────────────────────────────────────────────────────
+
   const clearCart = useCallback(async () => {
     const currentPanierId = panierId;
     setCart([]);
     setPanierId(null);
-    console.debug("[Cart] Cart cleared");
-
     if (currentPanierId) {
       try {
         await paniersApi.deletePanier(currentPanierId);
-        console.debug("[Cart] Panier deleted");
       } catch (err) {
-        // Non-critical
         console.warn("[Cart] Could not delete panier:", err);
       }
     }
   }, [panierId]);
+
+  // ─── Totals ──────────────────────────────────────────────────────────────────
 
   const totalItems = useMemo(
     () => cart.reduce((sum, i) => sum + i.qty, 0),
@@ -484,24 +567,18 @@ export function CartProvider({
   const totalPrice = useMemo(
     () =>
       cart.reduce((sum, i) => {
-        if (i.offre) {
-          return sum + i.offre.prixTotal;
-        }
-
+        if (i.offre) return sum + i.offre.prixTotal;
         if (i.product) {
           const price = i.product?.price ?? 0;
-
-          if (i.weight) {
-            return sum + price * i.weight;
-          }
-
+          if (i.weight) return sum + price * i.weight;
           return sum + price * i.qty;
         }
-
         return sum;
       }, 0),
     [cart],
   );
+
+  // ─── Render ──────────────────────────────────────────────────────────────────
 
   return (
     <CartContext.Provider
@@ -518,6 +595,7 @@ export function CartProvider({
         totalItems,
         totalPrice,
         clearCart,
+        addScannedProduct,
         pendingWeightedProduct,
         setPendingWeightedProduct,
         confirmWeight,
@@ -525,12 +603,10 @@ export function CartProvider({
         setCartOpen,
         addOfferToCart: async (offer: any) => {
           if (!panierId) return;
-
           setCart((prev) => {
             const existing = prev.find(
               (i) => i.offre?.idOffre === offer.idOffre,
             );
-
             if (existing) {
               return prev.map((i) =>
                 i.offre?.idOffre === offer.idOffre
@@ -538,7 +614,6 @@ export function CartProvider({
                   : i,
               );
             }
-
             return [
               ...prev,
               {
@@ -552,7 +627,6 @@ export function CartProvider({
               },
             ];
           });
-
           try {
             await paniersApi.addOffer(panierId, {
               idOffre: offer.idOffre,

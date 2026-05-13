@@ -129,6 +129,7 @@ const ProductCard = ({
               elevation: 2,
             }}
           >
+        
             {isFavorite ? (
               <FontAwesome name="heart" size={16} color={theme.danger} />
             ) : (
