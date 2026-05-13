@@ -81,6 +81,7 @@ export const usersApi = {
   addFavori: (productId: string): Promise<any> =>
     api.post(`/users/me/favoris/${productId}`),
 
+  
   /** DELETE /users/me/favoris/:productId — remove a product from favorites */
   removeFavori: (productId: string): Promise<any> =>
     api.delete(`/users/me/favoris/${productId}`),
