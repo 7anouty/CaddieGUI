@@ -11,6 +11,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
+  Image,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -123,11 +124,19 @@ function OffreSection({ offre, theme, onProductPress, onAddToCart }: OffreSectio
                     justifyContent: "center",
                   }}
                 >
-                  <Feather
-                    name={typeof item.icon === "string" ? (item.icon as any) : "package"}
-                    size={40}
-                    color={theme.brand}
-                  />
+                  {item.image ? (
+                    <Image
+                      source={{ uri: item.image }}
+                      style={{ width: "80%", height: "80%" }}
+                      resizeMode="contain"
+                    />
+                  ) : (
+                    <Feather
+                      name={typeof item.icon === "string" ? (item.icon as any) : "package"}
+                      size={40}
+                      color={theme.brand}
+                    />
+                  )}
                   {offre.pourcentageReduction && (
                     <View
                       style={{

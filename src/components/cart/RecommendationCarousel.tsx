@@ -12,6 +12,7 @@ import {
   Animated,
   Dimensions,
   GestureResponderEvent,
+  Image,
   PanResponder,
   Text,
   TouchableOpacity,
@@ -368,11 +369,19 @@ export default function RecommendationCarousel({
                   : "rgba(34,197,94,0.1)",
               }}
             >
-              <Feather
-                name={product.icon as any}
-                size={26}
-                color={theme.brand}
-              />
+              {product.image ? (
+                <Image
+                  source={{ uri: product.image }}
+                  style={{ width: "85%", height: "85%" }}
+                  resizeMode="contain"
+                />
+              ) : (
+                <Feather
+                  name={product.icon as any}
+                  size={26}
+                  color={theme.brand}
+                />
+              )}
             </View>
 
             <View style={{ flex: 1 }}>

@@ -169,7 +169,7 @@ export default function ProductOverlay({
                             <Image
                                 source={{ uri: product.image }}
                                 style={styles.productImage}
-                                resizeMode="cover"
+                                resizeMode="contain"
                             />
                         ) : (
                             <Feather

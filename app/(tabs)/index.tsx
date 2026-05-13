@@ -125,13 +125,21 @@ function RecommendationCard({
             justifyContent: "center",
           }}
         >
-          <Feather
-            name={
-              typeof product.icon === "string" ? (product.icon as any) : "package"
-            }
-            size={42}
-            color={theme.brand}
-          />
+          {product.image ? (
+            <Image
+              source={{ uri: product.image }}
+              style={{ width: "80%", height: "80%" }}
+              resizeMode="contain"
+            />
+          ) : (
+            <Feather
+              name={
+                typeof product.icon === "string" ? (product.icon as any) : "package"
+              }
+              size={42}
+              color={theme.brand}
+            />
+          )}
         </View>
         <View style={{ padding: 10 }}>
           <Text

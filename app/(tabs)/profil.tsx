@@ -91,11 +91,19 @@ function FavoriteProductCard({
                         justifyContent: "center",
                     }}
                 >
-                    <Feather
-                        name={typeof product.icon === "string" ? (product.icon as any) : "package"}
-                        size={48}
-                        color={theme.brand}
-                    />
+                    {product.image ? (
+                        <Image
+                            source={{ uri: product.image }}
+                            style={{ width: "70%", height: "70%" }}
+                            resizeMode="contain"
+                        />
+                    ) : (
+                        <Feather
+                            name={typeof product.icon === "string" ? (product.icon as any) : "package"}
+                            size={48}
+                            color={theme.brand}
+                        />
+                    )}
                     <TouchableOpacity
                         onPress={(e) => {
                             e.stopPropagation();

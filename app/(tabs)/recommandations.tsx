@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import {
   Dimensions,
   FlatList,
+  Image,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -66,11 +67,19 @@ function RecProductCard({
           justifyContent: "center",
         }}
       >
-        <Feather
-          name={typeof product.icon === "string" ? (product.icon as any) : "package"}
-          size={36}
-          color={theme.brand}
-        />
+        {product.image ? (
+          <Image
+            source={{ uri: product.image }}
+            style={{ width: "80%", height: "80%" }}
+            resizeMode="contain"
+          />
+        ) : (
+          <Feather
+            name={typeof product.icon === "string" ? (product.icon as any) : "package"}
+            size={36}
+            color={theme.brand}
+          />
+        )}
       </TouchableOpacity>
 
       <View style={{ flex: 1 }}>
