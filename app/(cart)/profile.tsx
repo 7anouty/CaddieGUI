@@ -83,9 +83,8 @@ export default function CartProfileScreen() {
     `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase() ||
     utilisateur?.username?.[0]?.toUpperCase() ||
     "?";
-  const displayName = `${utilisateur?.prenom ?? client?.prenom ?? ""} ${
-    utilisateur?.nom ?? client?.nom ?? ""
-  }`.trim();
+  const displayName = `${utilisateur?.prenom ?? client?.prenom ?? ""} ${utilisateur?.nom ?? client?.nom ?? ""
+    }`.trim();
   const MAX_RING_PTS = 5000;
   const thresholds = [2000, 4000, 5000];
   const CENTER = RING_SIZE / 2;
@@ -219,17 +218,17 @@ export default function CartProfileScreen() {
               </Text>
             </LinearGradient>
             {displayName && (
-            <Text
-              style={{
-                color: theme.ink,
-                fontSize: 24,
-                fontWeight: "900",
-                letterSpacing: 0.2,
-                textAlign: "center",
-              }}
-            >
-              {displayName}
-            </Text>)}
+              <Text
+                style={{
+                  color: theme.ink,
+                  fontSize: 24,
+                  fontWeight: "900",
+                  letterSpacing: 0.2,
+                  textAlign: "center",
+                }}
+              >
+                {displayName}
+              </Text>)}
             <View
               style={{
                 flexDirection: "row",
@@ -300,7 +299,7 @@ export default function CartProfileScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  <Feather name={row.icone} size={18} color={theme.brand} />
+                  <Feather name={row.icone as any} size={18} color={theme.brand} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -328,7 +327,7 @@ export default function CartProfileScreen() {
               </View>
             ))}
             <TouchableOpacity
-              onPress={() => router.push("/(cart)/edit-profile" as any)}
+              onPress={() => router.push("/edit-profile" as any)}
               style={{
                 backgroundColor: theme.bg,
                 margin: 16,
@@ -459,7 +458,7 @@ export default function CartProfileScreen() {
                     { text: t("common.cancel"), style: "cancel" },
                     {
                       text: t("wallet.addMoney"),
-                      onPress: async (val) => {
+                      onPress: async (val: any) => {
                         const amount = parseInt(val || "0");
                         if (amount > 0) {
                           await topUpWallet(amount);
@@ -645,87 +644,87 @@ export default function CartProfileScreen() {
                 >
                   {manquants > 0
                     ? t("loyalty.keepGoing", {
-                        count: manquants.toLocaleString("fr-FR"),
-                      })
+                      count: manquants.toLocaleString("fr-FR"),
+                    })
                     : t("loyalty.congrats")}
                 </Text>
               </View>
             </View>
           </View>
-{/* Recent Purchases */}
-<View
-  style={{
-    backgroundColor: theme.card,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: theme.border,
-    padding: 20,
-  }}
->
-  <View
-    style={{
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginBottom: 12,
-    }}
-  >
-    <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900" }}>
-      Historique
-    </Text>
+          {/* Recent Purchases */}
+          <View
+            style={{
+              backgroundColor: theme.card,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: theme.border,
+              padding: 20,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900" }}>
+                Historique
+              </Text>
 
-    <TouchableOpacity onPress={() => router.push("/history" as any)}>
-      <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 12 }}>
-        Voir tout
-      </Text>
-    </TouchableOpacity>
-  </View>
+              <TouchableOpacity onPress={() => router.push("/history" as any)}>
+                <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 12 }}>
+                  Voir tout
+                </Text>
+              </TouchableOpacity>
+            </View>
 
-  {isLoading ? (
-    <Text style={{ color: theme.muted }}>Chargement...</Text>
-  ) : recentPurchases.length === 0 ? (
-    <Text style={{ color: theme.muted, fontSize: 13 }}>
-      Aucun achat récent
-    </Text>
-  ) : (
-    recentPurchases.map((p) => (
-      <TouchableOpacity
-        key={p.idPanier}
-        onPress={() =>
-          router.push({
-            pathname: "/history",
-            params: { id: p.idPanier },
-          })
-        }
-        style={{
-          paddingVertical: 12,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.border,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ color: theme.ink, fontWeight: "800" }}>
-            {p.numRecu.slice(-6)}
-          </Text>
+            {isLoading ? (
+              <Text style={{ color: theme.muted }}>Chargement...</Text>
+            ) : recentPurchases.length === 0 ? (
+              <Text style={{ color: theme.muted, fontSize: 13 }}>
+                Aucun achat récent
+              </Text>
+            ) : (
+              recentPurchases.map((p) => (
+                <TouchableOpacity
+                  key={p.idPanier}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/history",
+                      params: { id: p.idPanier },
+                    })
+                  }
+                  style={{
+                    paddingVertical: 12,
+                    borderBottomWidth: 1,
+                    borderBottomColor: theme.border,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text style={{ color: theme.ink, fontWeight: "800" }}>
+                      {p.numRecu.slice(-6)}
+                    </Text>
 
-          <Text style={{ color: theme.brand, fontWeight: "900" }}>
-            {formatDA(p.total)}
-          </Text>
-        </View>
+                    <Text style={{ color: theme.brand, fontWeight: "900" }}>
+                      {formatDA(p.total)}
+                    </Text>
+                  </View>
 
-        <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
-          {formatDate(p.date)} • {p.itemCount} articles
-        </Text>
-      </TouchableOpacity>
-    ))
-  )}
-</View>
+                  <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
+                    {formatDate(p.date)} • {p.itemCount} articles
+                  </Text>
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>

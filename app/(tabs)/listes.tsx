@@ -3,12 +3,6 @@ import Header from "@/src/components/Header";
 import { SkeletonRow } from "@/src/components/SkeletonLoader";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { Product, mapBackendProduct } from "@/src/data/products";
-import {
-    ShoppingItem,
-    ShoppingList,
-    useShoppingLists,
-} from "@/src/hooks/useShoppingLists";
 import { CustomItem } from "@/src/services/shopping-list-store";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
@@ -25,6 +19,12 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Product, mapBackendProduct } from "../../src/data/products";
+import {
+    ShoppingItem,
+    ShoppingList,
+    useShoppingLists,
+} from "../../src/hooks/useShoppingLists";
 
 export default function ListesScreen() {
     const { t } = useTranslation();

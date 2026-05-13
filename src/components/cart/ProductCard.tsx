@@ -16,6 +16,7 @@ interface ProductCardProps {
   onAdd: () => void;
   onIncrement: () => void;
   onDecrement: () => void;
+
   readonly?: boolean;
 
   offerPricing?: {
@@ -41,11 +42,12 @@ export default function ProductCard({
   const { isTablet } = useDeviceType();
 
   const isFavorite = client?.favoris?.some(
-    (f) => String((f as any).idProduit) === String(product.id),
+    (f: any) => String(f.idProduit ?? f.id) === String(product.id),
   );
 
   const handleToggleFav = () => {
     const catInfo = CATEGORIES.find((c) => c.id === product.category);
+
     toggleFavorite({
       id: product.id,
       icon: product.icon,
@@ -82,6 +84,7 @@ export default function ProductCard({
         position: "relative",
       }}
     >
+      {/* Favorite */}
       <TouchableOpacity
         onPress={handleToggleFav}
         activeOpacity={0.7}
@@ -102,6 +105,7 @@ export default function ProductCard({
         />
       </TouchableOpacity>
 
+      {/* Discount badge */}
       {product.discount && (
         <View
           style={{
@@ -127,6 +131,7 @@ export default function ProductCard({
         </View>
       )}
 
+      {/* Product body */}
       <TouchableOpacity
         activeOpacity={0.8}
         onPress={() =>
@@ -136,6 +141,7 @@ export default function ProductCard({
           })
         }
       >
+        {/* Image */}
         <View
           style={{
             width: isTablet ? 72 : 56,
@@ -162,6 +168,7 @@ export default function ProductCard({
           )}
         </View>
 
+        {/* Name */}
         <Text
           style={{
             color: theme.ink,
@@ -176,6 +183,7 @@ export default function ProductCard({
           {product.name}
         </Text>
 
+        {/* Unit */}
         <Text
           style={{
             color: theme.muted,
@@ -187,6 +195,7 @@ export default function ProductCard({
           {product.unit}
         </Text>
 
+        {/* Rating */}
         <View
           style={{
             flexDirection: "row",
@@ -199,6 +208,7 @@ export default function ProductCard({
           <View style={{ flexDirection: "row", gap: 2 }}>
             {[...Array(5)].map((_, i) => {
               const r = client?.avis?.[product.id] || product.rating || 0;
+
               return (
                 <FontAwesome
                   key={i}
@@ -215,7 +225,14 @@ export default function ProductCard({
               );
             })}
           </View>
-          <Text style={{ fontSize: 9, color: theme.muted, fontWeight: "700" }}>
+
+          <Text
+            style={{
+              fontSize: 9,
+              color: theme.muted,
+              fontWeight: "700",
+            }}
+          >
             (
             {client?.avis?.[product.id]
               ? t("cart.me")
@@ -224,6 +241,7 @@ export default function ProductCard({
           </Text>
         </View>
 
+        {/* Price */}
         <View
           style={{
             flexDirection: "row",
@@ -235,7 +253,6 @@ export default function ProductCard({
         >
           {offerPricing?.hasPromo ? (
             <View style={{ alignItems: "center" }}>
-              {/* old price */}
               <Text
                 style={{
                   color: theme.muted,
@@ -247,7 +264,6 @@ export default function ProductCard({
                 {formatDA(offerPricing.originalPrice ?? product.price)}
               </Text>
 
-              {/* promo price */}
               <Text
                 style={{
                   color: theme.brand,
@@ -272,6 +288,7 @@ export default function ProductCard({
         </View>
       </TouchableOpacity>
 
+      {/* Actions */}
       {readonly ? null : quantity === 0 ? (
         <TouchableOpacity
           onPress={onAdd}
@@ -287,6 +304,7 @@ export default function ProductCard({
           }}
         >
           <Feather name="plus" size={14} color={C.white} />
+
           <Text
             style={{
               color: C.white,

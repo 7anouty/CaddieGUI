@@ -1,67 +1,120 @@
 import api from "./client";
 
 export const paniersApi = {
-  create: (body?: { idCaddie?: string }) => api.post("/paniers", body),
+  // ─────────────────────────────────────────────
+  // PANIERS
+  // ─────────────────────────────────────────────
+
+  getAll: () => api.get("/paniers"),
 
   getMine: () => api.get("/paniers"),
 
   getById: (id: string) => api.get(`/paniers/${id}`),
 
-  getItems: (id: string) => api.get(`/paniers/${id}/items`),
+  create: (data?: { idClient?: string; idCaddie?: string }) =>
+    api.post("/paniers", data),
 
-  addItem: (
-    id: string,
-    body: {
-      idProduit: string;
-      qte: number;
-    },
-  ) => api.post(`/paniers/${id}/items`, body),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/paniers/${id}`, data),
 
-  updateItem: (
-    id: string,
-    idProduit: string,
-    body: {
-      qte: number;
-    },
-  ) => api.patch(`/paniers/${id}/items/${idProduit}`, body),
-
-  removeItem: (id: string, idProduit: string) =>
-    api.delete(`/paniers/${id}/items/${idProduit}`),
-
-  addOffer: (
-    id: string,
-    body: {
-      idOffre: string;
-      qteOffre: number;
-    },
-  ) => api.post(`/paniers/${id}/offres`, body),
-
-  updateOffer: (
-    id: string,
-    idOffre: string,
-    body: {
-      qteOffre: number;
-    },
-  ) => api.patch(`/paniers/${id}/offres/${idOffre}`, body),
-
-  removeOffer: (id: string, idOffre: string) =>
-    api.delete(`/paniers/${id}/offres/${idOffre}`),
+  remove: (id: string) => api.delete(`/paniers/${id}`),
 
   deletePanier: (id: string) => api.delete(`/paniers/${id}`),
 
-  updateOffre: (idPanier: string, idOffre: string, qte: number) =>
-    api.patch(`/paniers/${idPanier}/offres/${idOffre}`, { qte }),
+  // ─────────────────────────────────────────────
+  // ITEMS
+  // ─────────────────────────────────────────────
 
-  removeOffre: (idPanier: string, idOffre: string) =>
-    api.delete(`/paniers/${idPanier}/offres/${idOffre}`),
+  listItems: (panierId: string) =>
+    api.get(`/paniers/${panierId}/items`),
+
+  getItems: (panierId: string) =>
+    api.get(`/paniers/${panierId}/items`),
+
+  addItem: (
+    panierId: string,
+    data: {
+      idProduit: string;
+      qte: number;
+    },
+  ) => api.post(`/paniers/${panierId}/items`, data),
+
+  updateItem: (
+    panierId: string,
+    idProduit: string,
+    data: {
+      qte: number;
+    },
+  ) => api.patch(`/paniers/${panierId}/items/${idProduit}`, data),
+
+  removeItem: (panierId: string, idProduit: string) =>
+    api.delete(`/paniers/${panierId}/items/${idProduit}`),
+
+  // ─────────────────────────────────────────────
+  // OFFRES
+  // ─────────────────────────────────────────────
+
+  addOffer: (
+    panierId: string,
+    data: {
+      idOffre: string;
+      qteOffre: number;
+    },
+  ) => api.post(`/paniers/${panierId}/offres`, data),
+
+  updateOffer: (
+    panierId: string,
+    idOffre: string,
+    data: {
+      qteOffre: number;
+    },
+  ) => api.patch(`/paniers/${panierId}/offres/${idOffre}`, data),
+
+  removeOffer: (panierId: string, idOffre: string) =>
+    api.delete(`/paniers/${panierId}/offres/${idOffre}`),
+
+  // backwards compatibility aliases
+  updateOffre: (panierId: string, idOffre: string, qte: number) =>
+    api.patch(`/paniers/${panierId}/offres/${idOffre}`, {
+      qteOffre: qte,
+    }),
+
+  removeOffre: (panierId: string, idOffre: string) =>
+    api.delete(`/paniers/${panierId}/offres/${idOffre}`),
+
+  // ─────────────────────────────────────────────
+  // CHECKOUT
+  // ─────────────────────────────────────────────
 
   checkout: (
-    id: string,
-    body?: {
+    panierId: string,
+    data?: {
       idTransaction?: string;
+      methodeDePaiement?: string;
     },
-  ) => api.post(`/paniers/${id}/checkout`, body),
+  ) => api.post(`/paniers/${panierId}/checkout`, data),
+
+  // ─────────────────────────────────────────────
+  // RECEIPTS
+  // ─────────────────────────────────────────────
+
+  getRecu: (panierId: string) =>
+    api.get(`/paniers/${panierId}/recu`),
+
+  // ─────────────────────────────────────────────
+  // QR / CLAIM
+  // ─────────────────────────────────────────────
+
+  getQrToken: (panierId: string) =>
+    api.get(`/paniers/${panierId}/qr-token`),
+
+  claim: (token: string) =>
+    api.post("/paniers/claim", { token }),
 };
+
+// ─────────────────────────────────────────────
+// TYPES
+// ─────────────────────────────────────────────
 
 export type ProduitPanier = {
   idProduit: string;

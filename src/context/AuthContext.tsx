@@ -17,6 +17,7 @@ import {
 } from "../api/client";
 import { usersApi } from "../api/users";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
+import { productsApi } from "../api/products";
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -65,6 +66,8 @@ type AuthContextType = {
 
   updateUser: (data: any) => Promise<any>;
   updatePreferences: (a: any, b: any, c: any) => Promise<any>;
+  toggleFavorite: (product: { id: any }) => Promise<void>;
+  rateProduct: (productId: any, note: number) => Promise<void>;
 
   walletBalance: number;
   walletPoints: number;
@@ -259,7 +262,7 @@ export function AuthProvider({
       setUserId(user.idUtilisateur);
       setRole(resolvedRole);
       setIsAuthenticated(true);
-
+      walkoutSocket.connect(token);
 
       return { role: resolvedRole };
     } catch (err: any) {
@@ -332,8 +335,7 @@ export function AuthProvider({
       };
       setClient(mergedClient);
       setEmploye(user.employe ?? null);
-
-
+      walkoutSocket.connect(token);
       return { role: resolvedRole };
     } catch (err: any) {
       return {
@@ -508,6 +510,55 @@ export function AuthProvider({
     }
   };
 
+  // ─────────────────────────────────────────────
+  // TOGGLE FAVORITE
+  // ─────────────────────────────────────────────
+
+  const toggleFavorite = async (product: { id: any }) => {
+    if (!client) return;
+
+    const productId = String(product.id);
+
+    const currentFavoris: any[] = client.favoris ?? [];
+
+    const isFav = currentFavoris.some(
+      (f: any) => String(f.idProduit ?? f.id) === productId,
+    );
+
+    try {
+      if (isFav) {
+        await usersApi.removeFavori(productId);
+
+        setClient((prev: any) => ({
+          ...prev,
+          favoris: currentFavoris.filter(
+            (f: any) => String(f.idProduit ?? f.id) !== productId,
+          ),
+        }));
+      } else {
+        await usersApi.addFavori(productId);
+
+        setClient((prev: any) => ({
+          ...prev,
+          favoris: [...currentFavoris, { idProduit: productId }],
+        }));
+      }
+    } catch (err) {
+      console.error("[Auth] toggleFavorite error", err);
+    }
+  };
+
+  // ─────────────────────────────────────────────
+  // RATE PRODUCT
+  // ─────────────────────────────────────────────
+
+  const rateProduct = async (productId: any, note: number) => {
+    try {
+      await productsApi.rate(String(productId), note);
+    } catch (err) {
+      console.error("[Auth] rateProduct error", err);
+    }
+  };
   // ─────────────────────────────────────────────────────────────
   // PROVIDER VALUE
   // ─────────────────────────────────────────────────────────────
@@ -531,6 +582,8 @@ export function AuthProvider({
 
         updateUser,
         updatePreferences,
+        toggleFavorite,
+        rateProduct,
         walletBalance: client?.solde ?? 0,
         walletPoints: client?.points ?? 0,
         points: client?.points ?? 0,
