@@ -19,12 +19,14 @@ import {
   Animated,
   Dimensions,
   FlatList,
-  Image,
   ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 import { SafeAreaView } from "react-native-safe-area-context";
 // ── Frequently bought together card ──────────────────────────────────────────
 
@@ -44,34 +46,46 @@ function RelatedProductCard({
       activeOpacity={0.9}
       onPress={onPress}
       style={{
-        width: 130,
+        width: 140,
         backgroundColor: theme.card,
-        borderRadius: 14,
+        borderRadius: 20,
         borderWidth: 1,
         borderColor: theme.border,
         overflow: "hidden",
-        marginRight: 10,
+        marginRight: 12,
+        padding: 8,
       }}
     >
       <View
         style={{
-          height: 80,
+          height: 100,
           backgroundColor: theme.brandSoft,
+          borderRadius: 14,
           alignItems: "center",
           justifyContent: "center",
+          marginBottom: 8,
         }}
       >
-        <Feather
-          name={
-            typeof product.icon === "string" ? (product.icon as any) : "package"
-          }
-          size={32}
-          color={theme.brand}
-        />
+        {product.image ? (
+          <Image
+            source={{ uri: product.image }}
+            contentFit="contain"
+            style={{ width: "80%", height: "80%" }}
+            transition={300}
+          />
+        ) : (
+          <Feather
+            name={
+              typeof product.icon === "string" ? (product.icon as any) : "package"
+            }
+            size={32}
+            color={theme.brand}
+          />
+        )}
       </View>
-      <View style={{ padding: 8 }}>
+      <View style={{ paddingHorizontal: 4 }}>
         <Text
-          style={{ color: theme.ink, fontSize: 11, fontWeight: "700" }}
+          style={{ color: theme.ink, fontSize: 13, fontWeight: "800" }}
           numberOfLines={1}
         >
           {product.name}
@@ -81,10 +95,10 @@ function RelatedProductCard({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            marginTop: 4,
+            marginTop: 6,
           }}
         >
-          <Text style={{ color: theme.brand, fontSize: 12, fontWeight: "900" }}>
+          <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>
             {product.price} DA
           </Text>
           <TouchableOpacity
@@ -94,14 +108,14 @@ function RelatedProductCard({
             }}
             style={{
               backgroundColor: theme.brand,
-              width: 24,
-              height: 24,
-              borderRadius: 7,
+              width: 28,
+              height: 28,
+              borderRadius: 10,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Feather name="plus" size={12} color="#FFF" />
+            <Feather name="plus" size={16} color="#FFF" />
           </TouchableOpacity>
         </View>
       </View>
@@ -533,11 +547,12 @@ export default function ProductDetailScreen() {
                   {product.image ? (
                     <Image
                       source={{ uri: product.image }}
+                      contentFit="contain"
                       style={{
                         width: 200,
                         height: 200,
-                        resizeMode: "contain",
                       }}
+                      transition={500}
                     />
                   ) : (
                     <Feather
@@ -580,6 +595,7 @@ export default function ProductDetailScreen() {
               {quantity === 0 ? (
                 <TouchableOpacity
                   onPress={() => {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     addToCart(product);
                     showToast(t("product.added_to_cart"), product.name);
                   }}
@@ -617,7 +633,10 @@ export default function ProductDetailScreen() {
                   }}
                 >
                   <TouchableOpacity
-                    onPress={() => decrementItem(product.id)}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      decrementItem(product.id);
+                    }}
                     style={{
                       width: 56,
                       height: 56,
@@ -652,7 +671,10 @@ export default function ProductDetailScreen() {
                     </Text>
                   </View>
                   <TouchableOpacity
-                    onPress={() => incrementItem(product.id)}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      incrementItem(product.id);
+                    }}
                     style={{
                       width: 56,
                       height: 56,
@@ -980,41 +1002,50 @@ export default function ProductDetailScreen() {
         >
           <View
             style={{
-              height: 400,
+              height: 420,
               justifyContent: "center",
               alignItems: "center",
-              backgroundColor: isDark ? "rgba(6,78,59,0.1)" : "#E6F4F0",
+              backgroundColor: isDark ? "#064E3B" : "#E6F4F0",
               position: "relative",
             }}
           >
+            <LinearGradient
+              colors={
+                isDark
+                  ? ["rgba(0,0,0,0.1)", "rgba(0,0,0,0.4)"]
+                  : ["rgba(255,255,255,0.2)", "rgba(0,0,0,0.05)"]
+              }
+              style={{ position: "absolute", inset: 0 }}
+            />
             <View
               style={{
-                width: 180,
-                height: 180,
-                borderRadius: 90,
+                width: 220,
+                height: 220,
+                borderRadius: 110,
                 backgroundColor: isDark
-                  ? "rgba(16,185,129,0.15)"
-                  : "rgba(255,255,255,1)",
+                  ? "rgba(255,255,255,0.05)"
+                  : "rgba(255,255,255,0.8)",
                 justifyContent: "center",
                 alignItems: "center",
                 borderWidth: 1,
-                borderColor: isDark ? "transparent" : "rgba(16,185,129,0.1)",
+                borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(16,185,129,0.1)",
                 ...lightShadow,
               }}
             >
               {product.image ? (
                 <Image
                   source={{ uri: product.image }}
+                  contentFit="contain"
                   style={{
-                    width: 160,
-                    height: 160,
-                    resizeMode: "contain",
+                    width: 180,
+                    height: 180,
                   }}
+                  transition={500}
                 />
               ) : (
                 <Feather
                   name={product.icon as any}
-                  size={80}
+                  size={100}
                   color={theme.brand}
                 />
               )}
@@ -1083,9 +1114,9 @@ export default function ProductDetailScreen() {
                 <Text
                   style={{
                     color: theme.ink,
-                    fontSize: 32,
+                    fontSize: 34,
                     fontWeight: "900",
-                    lineHeight: 38,
+                    lineHeight: 40,
                   }}
                 >
                   {product.name}
@@ -1095,7 +1126,7 @@ export default function ProductDetailScreen() {
                 <Text
                   style={{
                     color: theme.brand,
-                    fontSize: isTablet ? 28 : 44,
+                    fontSize: 28,
                     fontWeight: "900",
                   }}
                 >
@@ -1218,43 +1249,51 @@ export default function ProductDetailScreen() {
             }}
           >
             <TouchableOpacity
-              onPress={() =>
-                router.canGoBack() ? router.back() : router.replace("/(cart)")
-              }
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.canGoBack() ? router.back() : router.replace("/(cart)");
+              }}
               style={{
                 width: 44,
                 height: 44,
                 borderRadius: 22,
-                backgroundColor: "rgba(255,255,255,0.95)",
+                backgroundColor: isDark ? "rgba(30,30,30,0.8)" : "rgba(255,255,255,0.9)",
                 justifyContent: "center",
                 alignItems: "center",
+                borderWidth: 1,
+                borderColor: theme.border,
                 ...lightShadow,
               }}
             >
-              <Feather name="chevron-left" size={24} color="#000" />
+              <Feather name="chevron-left" size={24} color={theme.ink} />
             </TouchableOpacity>
             <View
               style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
             >
-              <TouchableOpacity
-                onPress={() => toggleFavorite(product)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: "rgba(255,255,255,0.95)",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  ...lightShadow,
-                }}
-              >
-                <Feather
-                  name="heart"
-                  size={22}
-                  color={isFavorite ? theme.danger : theme.ink}
-                  fill={isFavorite ? theme.danger : "transparent"}
-                />
-              </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    toggleFavorite(product);
+                  }}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: isDark ? "rgba(30,30,30,0.8)" : "rgba(255,255,255,0.9)",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    ...lightShadow,
+                  }}
+                >
+                  <Feather
+                    name="heart"
+                    size={22}
+                    color={isFavorite ? theme.danger : theme.ink}
+                    fill={isFavorite ? theme.danger : "transparent"}
+                  />
+                </TouchableOpacity>
             </View>
           </View>
         </SafeAreaView>
@@ -1277,9 +1316,11 @@ export default function ProductDetailScreen() {
             {quantity === 0 ? (
               <TouchableOpacity
                 onPress={() => {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   addToCart(product);
                   showToast("Ajoute au panier", product.name);
                 }}
+                activeOpacity={0.8}
                 style={{
                   backgroundColor: theme.brand,
                   height: 60,
@@ -1288,6 +1329,11 @@ export default function ProductDetailScreen() {
                   justifyContent: "center",
                   alignItems: "center",
                   gap: 12,
+                  shadowColor: theme.brand,
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.3,
+                  shadowRadius: 10,
+                  elevation: 5,
                 }}
               >
                 <Feather name="shopping-cart" size={20} color="#FFF" />
@@ -1302,16 +1348,21 @@ export default function ProductDetailScreen() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
               >
                 <TouchableOpacity
-                  onPress={() => decrementItem(product.id)}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    decrementItem(product.id);
+                  }}
                   style={{
                     width: 50,
                     height: 50,
-                    borderRadius: 15,
+                    borderRadius: 18,
                     backgroundColor: isDark
                       ? "rgba(255,255,255,0.05)"
                       : "#F0F0F0",
                     justifyContent: "center",
                     alignItems: "center",
+                    borderWidth: 1,
+                    borderColor: theme.border,
                   }}
                 >
                   <Feather name="minus" size={20} color={theme.ink} />
@@ -1321,9 +1372,11 @@ export default function ProductDetailScreen() {
                     flex: 1,
                     height: 50,
                     backgroundColor: theme.input,
-                    borderRadius: 15,
+                    borderRadius: 18,
                     justifyContent: "center",
                     alignItems: "center",
+                    borderWidth: 1,
+                    borderColor: theme.border,
                   }}
                 >
                   <Text
@@ -1337,14 +1390,22 @@ export default function ProductDetailScreen() {
                   </Text>
                 </View>
                 <TouchableOpacity
-                  onPress={() => incrementItem(product.id)}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    incrementItem(product.id);
+                  }}
                   style={{
                     width: 50,
                     height: 50,
-                    borderRadius: 15,
+                    borderRadius: 18,
                     backgroundColor: theme.brand,
                     justifyContent: "center",
                     alignItems: "center",
+                    shadowColor: theme.brand,
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.3,
+                    shadowRadius: 5,
+                    elevation: 3,
                   }}
                 >
                   <Feather name="plus" size={20} color="#FFF" />
@@ -1357,26 +1418,35 @@ export default function ProductDetailScreen() {
     );
   };
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.5)",
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
+  if (isTablet) {
+    return (
       <View
         style={{
-          width: "75%",
-          height: "90%",
-          borderRadius: 24,
-          overflow: "hidden",
-          backgroundColor: theme.screen,
+          flex: 1,
+          backgroundColor: "rgba(0,0,0,0.5)",
+          justifyContent: "center",
+          alignItems: "center",
         }}
       >
-        {isTablet ? renderTabletLayout() : renderMobileLayout()}
+        <View
+          style={{
+            width: "80%",
+            height: "90%",
+            borderRadius: 32,
+            overflow: "hidden",
+            backgroundColor: theme.screen,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 20 },
+            shadowOpacity: 0.3,
+            shadowRadius: 40,
+            elevation: 10,
+          }}
+        >
+          {renderTabletLayout()}
+        </View>
       </View>
-    </View>
-  );
+    );
+  }
+
+  return renderMobileLayout();
 }
