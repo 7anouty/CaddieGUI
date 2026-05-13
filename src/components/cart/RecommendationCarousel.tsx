@@ -12,6 +12,7 @@ import {
   Animated,
   Dimensions,
   GestureResponderEvent,
+  Image,
   PanResponder,
   Text,
   TouchableOpacity,
@@ -354,26 +355,39 @@ export default function RecommendationCarousel({
                 gap: 12,
               }}
             >
-            <View
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: 14,
-                backgroundColor: theme.brandSoft,
-                alignItems: "center",
-                justifyContent: "center",
-                borderWidth: 1,
-                borderColor: isDark
-                  ? "rgba(34,197,94,0.15)"
-                  : "rgba(34,197,94,0.1)",
-              }}
-            >
-              <Feather
-                name={product.icon as any}
-                size={26}
-                color={theme.brand}
-              />
-            </View>
+ <View
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 14,
+                        backgroundColor: theme.bg
+                          ? "transparent"
+                          : theme.brandSoft,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {product.image ? (
+                        <Image
+                          source={{ uri: product.image }}
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                          }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Feather
+                          name={
+                            typeof product.icon === "string"
+                              ? (product.icon as any)
+                              : "package"
+                          }
+                          size={22}
+                          color={theme.brand}
+                        />
+                      )}
+                    </View>
 
             <View style={{ flex: 1 }}>
               <Text

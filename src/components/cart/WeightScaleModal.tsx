@@ -15,6 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { io } from "socket.io-client";
 
 interface WeightScaleModalProps {
   product: Product | null;
@@ -33,7 +34,7 @@ const MAX_POLL_ATTEMPTS = 20;
 
 export default function WeightScaleModal({
   product,
-  idCaddie,
+  idCaddie="cmoa8urxy000434wjtitwr3mj",
   onConfirm,
   onClose,
 }: WeightScaleModalProps) {
@@ -47,7 +48,6 @@ export default function WeightScaleModal({
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
-
   // Refs so interval callbacks always see the latest values without re-registering
   const pollAttemptsRef = useRef(0);
   const lastReadingIdRef = useRef<string | null>(null);
@@ -87,108 +87,74 @@ export default function WeightScaleModal({
     }, 50);
   };
 
-  useEffect(() => {
-    if (!product) return;
+useEffect(() => {
+  if (!product) return;
 
-    // Reset state
-    setWeight(0);
-    setIsMeasuring(true);
-    setError(null);
-    pollAttemptsRef.current = 0;
-    lastReadingIdRef.current = null;
+  setWeight(0);
+  setIsMeasuring(true);
+  setError(null);
 
-    // Fade + slide in
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
+  pollAttemptsRef.current = 0;
+  lastReadingIdRef.current = null;
+
+  Animated.parallel([
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }),
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 400,
+      useNativeDriver: true,
+    }),
+  ]).start();
+
+  Animated.loop(
+    Animated.sequence([
+      Animated.timing(pulseAnim, {
+        toValue: 1.1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.timing(pulseAnim, {
         toValue: 1,
-        duration: 300,
+        duration: 800,
         useNativeDriver: true,
       }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    ]),
+  ).start();
 
-    // Pulse while measuring
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-      ]),
-    ).start();
 
-    if (idCaddie) {
-      // ── Real API path: poll GET /iot/weight/:idCaddie ─────────────────
-      console.log(
-        "[WeightScale] Starting poll — idCaddie:",
-        idCaddie,
-        "| product:",
-        product.name,
-        "| barcode:",
-        product.barcode ?? "none",
-      );
+  console.log("[WS] listening for weight updates:", idCaddie);
 
-      const poll = async () => {
-        pollAttemptsRef.current += 1;
+  const socket = io("https://hanouty-api-docs-ahsv.onrender.com/walkout", {
+    transports: ["websocket"],
+  });
 
-        if (pollAttemptsRef.current > MAX_POLL_ATTEMPTS) {
-          console.log("[WeightScale] Timeout reached");
-          stopPolling();
-          stopAnimation();
-          setIsMeasuring(false);
-          setError(t("cart.scale_timeout"));
-          return;
-        }
-        console.log(
-          `[WeightScale] Poll attempt ${pollAttemptsRef.current}/${MAX_POLL_ATTEMPTS} — idCaddie: ${idCaddie}`,
-        );
+  socket.on("connect", () => {
+    socket.emit("walkout.subscribe", { idCaddie });
+  });
 
-        try {
-          const reading = await iotApi.getLatestWeight(idCaddie, {
-            stableOnly: false,
-          });
-          console.log("[WeightScale] reading:", reading);
+  socket.on("weight:update", (data:any) => {
+    console.log("[WS weight]", data);
 
-          if (!reading?.idWeightReading) return;
+    const reading = Array.isArray(data) ? data[0] : data;
 
-          if (reading.idWeightReading === lastReadingIdRef.current) {
-            return;
-          }
+    if (!reading?.weightKg) return;
 
-          lastReadingIdRef.current = reading.idWeightReading;
+    stopAnimation();
+    setIsMeasuring(false);
+    setWeight(reading.weightKg);
 
-          stopPolling();
-          stopAnimation();
-          animateToTarget(reading.weightKg);
-        } catch (err: any) {
-          console.log(
-            "[WeightScale] ERROR:",
-            err?.response?.data || err.message,
-          );
-        }
-      };
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  });
 
-      poll();
-      pollIntervalRef.current = setInterval(() => {
-        poll();
-      }, POLL_INTERVAL_MS);
-    }
-
-    return () => {
-      stopPolling();
-      stopAnimation();
-    };
-  }, [product]);
+  return () => {
+    socket.disconnect();
+    stopAnimation();
+  };
+}, [product, idCaddie]);
 
   if (!product) return null;
 

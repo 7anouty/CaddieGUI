@@ -1,10 +1,11 @@
 import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
-import { SkeletonRow } from "@/src/components/SkeletonLoader";
+import { SkeletonCarousel, SkeletonRow } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { Product, mapBackendProduct } from "@/src/data/products";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,7 +22,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Product, mapBackendProduct } from "../../src/data/products";
 
 const { width } = Dimensions.get("window");
 
@@ -54,8 +54,8 @@ function RecProductCard({
         gap: 16,
       }}
     >
-      <TouchableOpacity
-        activeOpacity={0.9}
+      <TouchableOpacity 
+        activeOpacity={0.9} 
         onPress={onPress}
         style={{
           width: 90,
@@ -72,7 +72,7 @@ function RecProductCard({
           color={theme.brand}
         />
       </TouchableOpacity>
-
+      
       <View style={{ flex: 1 }}>
         <Text
           style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}
@@ -83,7 +83,7 @@ function RecProductCard({
         <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>
           {product.category || "Épicerie"}
         </Text>
-
+        
         <View
           style={{
             flexDirection: "row",
@@ -124,7 +124,7 @@ export default function RecommendationsScreen() {
   const { isAuthenticated } = useAuth();
   const { addToCart } = useCart();
   const { theme, isDark } = useTheme();
-
+  
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -141,7 +141,7 @@ export default function RecommendationsScreen() {
         const recs = await recommandationsApi.getMine();
         const recsArray = Array.isArray(recs) ? recs : [];
         setRecommendations(recsArray);
-
+        
         if (recsArray.length > 0) {
           const firstId = recsArray[0].idRecommandation ?? recsArray[0].id;
           setSelectedRecId(firstId);
@@ -165,9 +165,9 @@ export default function RecommendationsScreen() {
         (p: any) => mapBackendProduct(p.produit ?? p)
       );
       setProducts(mapped);
-
+      
       // Mark as consulted
-      recommandationsApi.markConsulted(recId).catch(() => { });
+      recommandationsApi.markConsulted(recId).catch(() => {});
     } catch (err) {
       console.error("Failed to load products for rec", recId, err);
     } finally {
@@ -184,8 +184,8 @@ export default function RecommendationsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
       <StatusBar />
       <Header title={t("home.recommended").toUpperCase()} />
-
-      <ScrollView
+      
+      <ScrollView 
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
       >
@@ -223,7 +223,7 @@ export default function RecommendationsScreen() {
               justifyContent: "center",
             }}
           >
-            <Feather name="radio" size={32} color="#FFF" />
+            <Feather name="sparkles" size={32} color="#FFF" />
           </View>
         </LinearGradient>
 

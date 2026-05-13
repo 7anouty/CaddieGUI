@@ -1,14 +1,12 @@
-import { ProduitRecu, Recu } from "@/interfaces/interfaces";
-import { recusApi } from "@/src/api/recus";
+import { ReleveAchat } from "@/interfaces/interfaces";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useTranslation } from "react-i18next";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import React from "react";
 import {
-  ActivityIndicator,
   Alert,
   Dimensions,
   ScrollView,
@@ -27,80 +25,16 @@ export default function ReceiptScreen() {
   const params = useLocalSearchParams<{
     record?: string;
     clientName?: string;
-    idRecu?: string;
   }>();
   const { width } = Dimensions.get("window");
   const isTablet = width >= 768;
 
-  // Local record passed as JSON params (always available as fallback)
-  const localRecord: Recu | null = params.record
+  const record: ReleveAchat | null = params.record
     ? JSON.parse(params.record)
     : null;
-
-  // If the cashier index managed to persist the sale on the backend it will
-  // pass idRecu so we can fetch the authoritative copy — same pattern as
-  // /(cart)/receipt/[id].tsx which calls recusApi.getById(id).
-  const [backendFetching, setBackendFetching] = useState(!!params.idRecu);
-  const [backendError, setBackendError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!params.idRecu) return;
-
-    let cancelled = false;
-    (async () => {
-      setBackendFetching(true);
-      setBackendError(null);
-      try {
-        // recusApi.getById returns the raw axios response; unwrap if needed
-        const res = await recusApi.getById(params.idRecu as string);
-        const data = (res as any)?.data ?? res;
-        if (!cancelled) {
-          // Merge backend data into the local record so the display is fully
-          // server-authoritative (numRecu, idRecu, etc.) while keeping the
-          // locally-computed items list from buildPurchaseRecord which the
-          // backend checkout response doesn't include in the same shape.
-          if (localRecord && data) {
-            Object.assign(localRecord, {
-              id: data.idRecu ?? localRecord.id,
-              // Keep other localRecord fields intact
-            });
-          }
-        }
-      } catch (err: any) {
-        if (!cancelled) {
-          // Non-blocking — we still have the local record to display
-          setBackendError(
-            err?.response?.data?.message ?? "Impossible de charger le reçu depuis le serveur."
-          );
-          console.warn("[CashierReceipt] Backend fetch failed:", err);
-        }
-      } finally {
-        if (!cancelled) setBackendFetching(false);
-      }
-    })();
-
-    return () => { cancelled = true; };
-  }, [params.idRecu]);
-
-  const record: Recu | null = localRecord;
   const clientName = params.clientName ?? "Client anonyme";
 
   const screenBg = theme.screen;
-
-  // Show a brief spinner while we fetch the authoritative receipt from the
-  // backend. The local record is already available so this should be fast.
-  if (backendFetching) {
-    return (
-      <SafeAreaView
-        style={{ flex: 1, backgroundColor: screenBg, alignItems: "center", justifyContent: "center" }}
-      >
-        <ActivityIndicator size="large" color={theme.brand} />
-        <Text style={{ color: theme.muted, fontSize: 14, marginTop: 12, fontWeight: "600" }}>
-          Enregistrement du reçu...
-        </Text>
-      </SafeAreaView>
-    );
-  }
 
   if (!record) {
     return (
@@ -397,7 +331,7 @@ export default function ReceiptScreen() {
               </Text>
             </View>
             <ScrollView style={{ maxHeight: isTablet ? 360 : 280 }}>
-              {record.items.map((item: ProduitRecu, i: number) => (
+              {record.items.map((item, i) => (
                 <View
                   key={i}
                   style={{
@@ -470,14 +404,14 @@ export default function ReceiptScreen() {
                 value: `${record.sousTotal.toLocaleString("fr-FR")} DA`,
                 muted: true,
               },
-              ...(record.pourboire > 0
+              ...(record.tip > 0
                 ? [
-                  {
-                    label: t("cashier.receiptTip"),
-                    value: `+${record.pourboire.toLocaleString("fr-FR")} DA`,
-                    brand: true,
-                  },
-                ]
+                    {
+                      label: t("cashier.receiptTip"),
+                      value: `+${record.tip.toLocaleString("fr-FR")} DA`,
+                      brand: true,
+                    },
+                  ]
                 : []),
             ].map((row: any) => (
               <View

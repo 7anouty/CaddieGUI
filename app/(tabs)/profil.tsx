@@ -7,6 +7,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useUserContext } from "@/src/context/UserContext";
+import { Product, mapBackendProduct } from "@/src/data/products";
 import { formatDate } from "@/src/utils/format";
 import { showToast } from "@/src/utils/toast";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
@@ -35,7 +36,6 @@ import {
     LinearGradient as SvgGradient,
     Line as SvgLine,
 } from "react-native-svg";
-import { Product, mapBackendProduct } from "../../src/data/products";
 
 type Tab = "infos" | "points" | "wallet" | "favoris";
 
@@ -182,6 +182,10 @@ export default function ProfilScreen() {
     const { updateCartePaiement } = useUserContext();
 
     // ── Local stubs for features not yet on the backend ──
+    // addPoints: dev-only debug button — no-op in production
+    const addPoints = (_amount: number) => {
+        console.debug("[Profil] addPoints called — no backend endpoint available");
+    };
     // topUpWallet: no payment endpoint exists yet — show placeholder
     const topUpWallet = async (_amount: number) => {
         Alert.alert("Bientôt disponible", "Le rechargement du wallet sera disponible prochainement.");
@@ -434,7 +438,7 @@ export default function ProfilScreen() {
     }[] = [
             { id: "infos", label: "Infos", icone: "user" },
             { id: "points", label: "Points", icone: "star" },
-            { id: "wallet", label: "Wallet", icone: "credit-card" },
+            { id: "wallet", label: "Wallet", icone: "wallet" },
             { id: "favoris", label: "Favoris", icone: "heart" },
         ];
 
@@ -828,6 +832,26 @@ export default function ProfilScreen() {
                                             ? `Encore ${manquants.toLocaleString("fr-FR")} points pour votre prochain cadeau`
                                             : "Félicitations ! Vous avez atteint le niveau maximum. 🎉"}
                                     </Text>
+
+
+                                    {progressRatio < 1 && (
+                                        <TouchableOpacity
+                                            onPress={() => addPoints(100)}
+                                            style={{
+                                                marginTop: 16,
+                                                paddingVertical: 8,
+                                                paddingHorizontal: 16,
+                                                backgroundColor: theme.brandSoft,
+                                                borderRadius: 12,
+                                                borderWidth: 1,
+                                                borderColor: theme.border,
+                                            }}
+                                        >
+                                            <Text style={{ color: theme.brand, fontSize: 11, fontWeight: "800" }}>
+                                                SIMULER +100 POINTS
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
 
                                 {/* Historique */}
@@ -1015,7 +1039,7 @@ export default function ProfilScreen() {
                                         <Text style={{ color: 'white', fontSize: 42, fontWeight: '900', marginTop: 8 }}>{walletBalance.toLocaleString("fr-FR")} <Text style={{ fontSize: 24 }}>DA</Text></Text>
                                     </View>
                                     <View style={{ backgroundColor: 'rgba(255,255,255,0.2)', width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
-                                        <Feather name="credit-card" size={28} color="white" />
+                                        <Feather name="wallet" size={28} color="white" />
                                     </View>
                                 </View>
 

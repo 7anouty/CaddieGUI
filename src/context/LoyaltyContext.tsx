@@ -1,7 +1,8 @@
-import { fideliteApi, type DiscountResult, type PointsTransaction } from "@/src/api/fidelite";
+import { fideliteApi } from "@/src/api/fidelite";
 import { useUserContext } from "@/src/context/UserContext";
 import type {
   FideliteRewardDTO,
+  PointsTransactionDTO,
 } from "@/src/types/dto";
 import React, {
   createContext,
@@ -19,18 +20,13 @@ export type RewardWithAfford = FideliteRewardDTO & { canRedeem: boolean };
 
 export type LoyaltyContextType = {
   points: number;
-  currentDiscount: number;       // current tier discount %, e.g. 5
-  nextTierPoints: number | null; // points needed to reach next tier
-  pointsNeeded: number | null;
-  discountTiers: Array<{ points: number; discount: number }>;
   rewards: RewardWithAfford[];
-  coupons: any[];
-  pointsHistory: PointsTransaction[];
+  coupons: any[]; // Kept for type safety if needed elsewhere, but empty
+  pointsHistory: PointsTransactionDTO[];
   isLoading: boolean;
   refreshLoyalty: () => Promise<void>;
   addPoints: (amount: number) => Promise<void>;
   addPurchaseRecord: (record: { pointsGagnes?: number }) => Promise<void>;
-  applyDiscount: (idPanier: string, pointsToUse: number) => Promise<DiscountResult>;
 };
 
 export const LoyaltyCtx = createContext<LoyaltyContextType | null>(null);
@@ -47,13 +43,11 @@ export function LoyaltyProvider({
   clientPoints: number;
 }) {
   const [points, setPoints] = useState(0);
-  const [currentDiscount, setCurrentDiscount] = useState(0);
-  const [nextTierPoints, setNextTierPoints] = useState<number | null>(null);
-  const [pointsNeeded, setPointsNeeded] = useState<number | null>(null);
-  const [discountTiers, setDiscountTiers] = useState<Array<{ points: number; discount: number }>>([]);
   const [rewards, setRewards] = useState<RewardWithAfford[]>([]);
   const [coupons] = useState<any[]>([]);
-  const [pointsHistory, setPointsHistory] = useState<PointsTransaction[]>([]);
+  const [pointsHistory, setPointsHistory] = useState<PointsTransactionDTO[]>(
+    [],
+  );
   const [isLoading, setIsLoading] = useState(false);
   const prevAuthRef = useRef(false);
   const { client, addPoints: addPointsToUser } = useUserContext();
@@ -66,29 +60,53 @@ export function LoyaltyProvider({
   // Fetch all loyalty data from backend
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
-
     try {
-      // GET /fidelite/me — returns LoyaltySummary with tier data
-      const summary = await fideliteApi.getMySummary();
-      setPoints(summary.totalPoints);
-      setCurrentDiscount(summary.currentDiscount);
-      setNextTierPoints(summary.nextTierPoints);
-      setPointsNeeded(summary.pointsNeeded);
-      setDiscountTiers(summary.discountTiers ?? []);
-    } catch {
-      // Network error — keep stale state
-    }
-
-    try {
-      // GET /fidelite/history — returns PointsTransaction[] ledger
-      const history = await fideliteApi.history();
-      if (Array.isArray(history)) {
-        setPointsHistory(history);
+      const summary = (await fideliteApi.getMySummary()) as unknown as Record<
+        string,
+        unknown
+      >;
+      if (summary && typeof summary.points === "number") {
+        setPoints(summary.points);
+      }
+      // Compute canRedeem locally from current points
+      if (summary && Array.isArray(summary.rewards)) {
+        const rewardsWithAfford = (summary.rewards as FideliteRewardDTO[]).map(
+          (r) => ({
+            ...r,
+            canRedeem:
+              r.pointsCost <=
+              (typeof summary.points === "number" ? summary.points : points),
+          }),
+        );
+        setRewards(rewardsWithAfford);
       }
     } catch {
-      // Network error — keep stale state
+      // Network error -- keep local state, try rewards separately
+      try {
+        const rewardsData = (await fideliteApi.listRewards()) as unknown;
+        if (Array.isArray(rewardsData)) {
+          const rewardsWithAfford = (rewardsData as FideliteRewardDTO[]).map(
+            (r) => ({
+              ...r,
+              canRedeem: r.pointsCost <= points,
+            }),
+          );
+          setRewards(rewardsWithAfford);
+        }
+      } catch {
+        // Offline -- keep stale rewards
+      }
     }
 
+
+    try {
+      const history = (await fideliteApi.history()) as unknown;
+      if (Array.isArray(history)) {
+        setPointsHistory(history as PointsTransactionDTO[]);
+      }
+    } catch {
+      // Network error -- keep local state
+    }
     setIsLoading(false);
   }, []);
 
@@ -100,10 +118,6 @@ export function LoyaltyProvider({
 
     if (!isAuthenticated) {
       setPoints(0);
-      setCurrentDiscount(0);
-      setNextTierPoints(null);
-      setPointsNeeded(null);
-      setDiscountTiers([]);
       setRewards([]);
       setPointsHistory([]);
     }
@@ -131,19 +145,6 @@ export function LoyaltyProvider({
       }
     },
     [fetchAll],
-  );
-
-  // ── Apply points discount to a panier ────────────────────────────────────
-
-  const applyDiscount = useCallback(
-    async (idPanier: string, pointsToUse: number): Promise<DiscountResult> => {
-      const result = await fideliteApi.applyDiscount(idPanier, pointsToUse);
-      // Optimistically update local points so the UI reflects the spend
-      // immediately; the next refreshLoyalty() will confirm from the server.
-      setPoints(result.remainingPoints);
-      return result;
-    },
-    [],
   );
 
   // ── Refresh loyalty data (for pull-to-refresh) ───────────────────────────
@@ -174,8 +175,7 @@ export function LoyaltyProvider({
   return (
     <LoyaltyCtx.Provider
       value={{
-        points, currentDiscount, nextTierPoints, pointsNeeded,
-        discountTiers,
+        points,
         rewards,
         coupons,
         pointsHistory,
@@ -183,7 +183,6 @@ export function LoyaltyProvider({
         refreshLoyalty,
         addPoints,
         addPurchaseRecord,
-        applyDiscount,
       }}
     >
       {children}
