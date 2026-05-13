@@ -12,7 +12,6 @@ export default {
   "auth.loginDesc": "امسح رمز QR أو استخدم تسجيل الدخول اليدوي.",
   "auth.username": "اسم المستخدم",
   "auth.password": "كلمة المرور",
-  "auth.forgotPassword": "نسيت كلمة المرور؟",
   "auth.loginBtn": "دخول",
   "auth.noAccount": "جديد هنا؟",
   "auth.createAccount": "إنشاء حساب",

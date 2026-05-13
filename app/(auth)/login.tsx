@@ -385,15 +385,6 @@ export default function Login() {
           error={error}
         />
 
-        <View style={{ alignItems: "flex-end", marginBottom: 20 }}>
-          <TouchableOpacity activeOpacity={0.7}>
-            <Text
-              style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
-            >
-              {t("auth.forgotPassword")}
-            </Text>
-          </TouchableOpacity>
-        </View>
 
         <PremiumButton
           theme={theme}

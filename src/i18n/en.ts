@@ -13,7 +13,6 @@ export default {
   "auth.loginDesc": "Scan your QR or use manual login.",
   "auth.username": "Username",
   "auth.password": "Password",
-  "auth.forgotPassword": "Forgot password?",
   "auth.loginBtn": "LOGIN",
   "auth.noAccount": "New here?",
   "auth.createAccount": "Create account",

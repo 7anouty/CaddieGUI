@@ -17,7 +17,6 @@ export default {
   "auth.loginDesc": "Scannez votre QR ou utilisez la connexion manuelle.",
   "auth.username": "Nom d'utilisateur",
   "auth.password": "Mot de passe",
-  "auth.forgotPassword": "Mot de passe oublié ?",
   "auth.loginBtn": "CONNEXION",
   "auth.noAccount": "Nouveau ici ?",
   "auth.createAccount": "Créer un compte",
