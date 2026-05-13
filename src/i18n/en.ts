@@ -13,6 +13,7 @@ export default {
   "auth.loginDesc": "Scan your QR or use manual login.",
   "auth.username": "Username",
   "auth.password": "Password",
+  "auth.forgotPassword": "Forgot password?",
   "auth.loginBtn": "LOGIN",
   "auth.noAccount": "New here?",
   "auth.createAccount": "Create account",
@@ -288,7 +289,6 @@ export default {
 
   "loyalty.history": "Points History",
   "loyalty.transactions": "transactions",
-  "loyalty.redeemPoints": "Use my loyalty points",
 
 
   "ingredients.EAU": "Water",
@@ -305,6 +305,9 @@ export default {
   "ingredients.GLUTEN": "Gluten",
   "ingredients.NOIX": "Nuts",
   "ingredients.POISSON": "Fish",
-  "checkout.email": "Send receipt in email"
+  "checkout.email":"Send receipt in email",
+
+  "offer.save_percent": "Save {{percent}}% on these items",
+  "offer.ends_on": "until",
 
 };

@@ -3,6 +3,7 @@ import { SkeletonCarousel } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { Product, mapBackendProduct } from "@/src/data/products";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -18,7 +19,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Product, mapBackendProduct } from "../../src/data/products";
 
 interface OffreSectionProps {
   offre: any;
@@ -232,7 +232,7 @@ export default function OffresScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
       <StatusBar />
-
+      
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100, paddingTop: 16 }}

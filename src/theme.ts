@@ -1,6 +1,6 @@
 export const C = {
   // Brand & Core Colors
-  brand: '#059669',     // Forest Green (Organic)
+  brand: '#064e3b',     // Forest Green (Organic)
   brandDeep: '#064E3B', // Deep Woods
   brandSoft: '#F0FDF4', // Fresh Mint
   gold: '#F59E0B',

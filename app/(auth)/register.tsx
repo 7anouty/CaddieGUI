@@ -316,6 +316,7 @@ export default function Register() {
             style={{
               width: isTablet ? 560 : 200,
               height: isTablet ? 400 : 160,
+              left:-40,
               resizeMode: "contain",
               marginBottom: isTablet ? -120 : -30,
               alignSelf: isTablet ? "flex-start" : "center",
@@ -329,7 +330,8 @@ export default function Register() {
             color: theme.muted,
             fontSize: isTablet ? 22 : 16,
             fontWeight: "600",
-            textAlign: isTablet ? "left" : "center",
+            right:15,
+            textAlign: isTablet ? "center" : "center",
             maxWidth: 460,
             lineHeight: isTablet ? 32 : 24,
           }}

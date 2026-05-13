@@ -1,5 +1,3 @@
-import { offresApi } from "@/src/api/offres";
-import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import HeroCard from "@/src/components/HeroCard";
@@ -9,22 +7,19 @@ import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { Product, mapBackendProduct } from "@/src/data/products";
 import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
-import { useShoppingLists } from "@/src/hooks/useShoppingLists";
 import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
-  Keyboard,
   Modal,
   Platform,
   ScrollView,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -156,7 +151,9 @@ function RecommendationCard({
               marginTop: 6,
             }}
           >
-            <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>
+            <Text
+              style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}
+            >
               {product.price} DA
             </Text>
             <TouchableOpacity
@@ -192,47 +189,10 @@ export default function HomeScreen() {
   const displayUser = client;
   const iconBg = theme.brandSoft;
 
-  // ── Search ──────────────────────────────────────────────────────────────
-  const [search, setSearch] = useState("");
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const [showScanner, setShowScanner] = useState(false);
-
-  useEffect(() => {
-    productsApi.getAll().then((data) => {
-      const mapped = (Array.isArray(data) ? data : []).map((p: any) => mapBackendProduct(p));
-      setAllProducts(mapped);
-    }).catch(() => { });
-  }, []);
-
-  const searchResults = useMemo(() => {
-    if (!search.trim()) return [];
-    return allProducts.filter((p) =>
-      p.name.toLowerCase().includes(search.toLowerCase())
-    ).slice(0, 8);
-  }, [search, allProducts]);
-
-  // ── Offres ──────────────────────────────────────────────────────────────
-  const [offres, setOffres] = useState<any[]>([]);
-  useEffect(() => {
-    offresApi.getAll().then((res: any) => {
-      setOffres(Array.isArray(res) ? res.slice(0, 3) : (res?.data ?? []).slice(0, 3));
-    }).catch(() => { });
-  }, []);
-
-  // ── Shopping Lists ───────────────────────────────────────────────────────
-  const { lists, createList } = useShoppingLists();
-  const [showNewList, setShowNewList] = useState(false);
-  const [newListName, setNewListName] = useState("");
-
   // QR payload with rotating timestamp for security
   const [qrTimestamp, setQrTimestamp] = useState(() => Date.now());
-
   const qrPayload = client?.idUtilisateur
-    ? JSON.stringify({
-      userId: client.idUtilisateur,
-      type: "7anouti-auth",
-      ts: qrTimestamp,
-    })
+    ? `7ANOUTY:USER:${client.idUtilisateur}`
     : "";
 
   const refreshQr = useCallback(() => {
@@ -242,6 +202,7 @@ export default function HomeScreen() {
   // Frequently bought together
   const [recProducts, setRecProducts] = useState<Product[]>([]);
   const [recLoading, setRecLoading] = useState(true);
+  const [showScanner, setShowScanner] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -271,7 +232,7 @@ export default function HomeScreen() {
 
           // Mark as consulted
           const recId = recsArray[0].idRecommandation ?? recsArray[0].id;
-          if (recId) recommandationsApi.markConsulted(recId).catch(() => { });
+          if (recId) recommandationsApi.markConsulted(recId).catch(() => {});
         }
       } catch {
         // Recommendations are optional -- graceful degradation
@@ -316,177 +277,7 @@ export default function HomeScreen() {
         <Header title="ACCUEIL" />
         <HeroCard points={displayPoints} />
 
-        {/* ── Search Bar ── */}
-        <View style={{ marginHorizontal: 16, marginTop: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: theme.card, borderRadius: 20, paddingHorizontal: 16, paddingVertical: Platform.OS === "ios" ? 14 : 8, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
-            <Feather name="search" size={18} color={theme.muted} />
-            <TextInput
-              placeholder="Chercher un produit..."
-              placeholderTextColor={theme.muted}
-              value={search}
-              onChangeText={setSearch}
-              style={{ flex: 1, color: theme.ink, fontSize: 15, fontWeight: "600" }}
-              returnKeyType="search"
-              onSubmitEditing={Keyboard.dismiss}
-            />
-            {search.length > 0 ? (
-              <TouchableOpacity onPress={() => setSearch("")}>
-                <Feather name="x-circle" size={18} color={theme.muted} />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity onPress={() => setShowScanner(true)} style={{ backgroundColor: theme.brandSoft, padding: 6, borderRadius: 10 }}>
-                <Feather name="maximize" size={16} color={theme.brand} />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Search results dropdown */}
-          {searchResults.length > 0 && (
-            <View style={{ backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.border, marginTop: 4, overflow: "hidden" }}>
-              {searchResults.map((p, idx) => (
-                <TouchableOpacity
-                  key={p.id}
-                  onPress={() => { setSearch(""); router.push(`/(cart)/product/${p.id}` as any); }}
-                  style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: idx < searchResults.length - 1 ? 1 : 0, borderBottomColor: theme.border, gap: 12 }}
-                >
-                  <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.brandSoft, alignItems: "center", justifyContent: "center" }}>
-                    <Feather name="package" size={16} color={theme.brand} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "700" }} numberOfLines={1}>{p.name}</Text>
-                    <Text style={{ color: theme.muted, fontSize: 12 }}>{p.unit}</Text>
-                  </View>
-                  <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>{p.price} DA</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
-
-        {/* ── Offres du moment ── */}
-        {offres.length > 0 && (
-          <View style={{ marginTop: 24 }}>
-            <View style={{ marginHorizontal: 16, marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Feather name="tag" size={14} color={theme.brand} />
-                <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>Offres du moment</Text>
-              </View>
-              <TouchableOpacity onPress={() => router.push("/(tabs)/offre" as any)}>
-                <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "700" }}>Voir tout</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
-              {offres.map((offre) => (
-                <TouchableOpacity
-                  key={offre.idOffre ?? offre.id}
-                  onPress={() => router.push("/(tabs)/offre" as any)}
-                  activeOpacity={0.85}
-                  style={{ backgroundColor: theme.card, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: theme.border, width: 200, gap: 8 }}
-                >
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <View style={{ backgroundColor: theme.brandSoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                      <Text style={{ color: theme.brand, fontSize: 12, fontWeight: "900" }}>-{offre.pourcentageReduction}%</Text>
-                    </View>
-                    <Feather name="tag" size={14} color={theme.muted} />
-                  </View>
-                  <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }} numberOfLines={1}>{offre.titre}</Text>
-                  {offre.description && (
-                    <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>{offre.description}</Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* ── Mes Listes ── */}
-        <View style={{ marginHorizontal: 16, marginTop: 24 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Feather name="clipboard" size={14} color={theme.brand} />
-              <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>Mes listes</Text>
-            </View>
-            <TouchableOpacity onPress={() => router.push("/(tabs)/listes" as any)}>
-              <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "700" }}>Gérer</Text>
-            </TouchableOpacity>
-          </View>
-
-          {lists.length === 0 ? (
-            <TouchableOpacity
-              onPress={() => setShowNewList(true)}
-              style={{ backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.border, borderStyle: "dashed", padding: 20, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 10 }}
-              activeOpacity={0.8}
-            >
-              <Feather name="plus" size={18} color={theme.brand} />
-              <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "800" }}>Créer une liste de courses</Text>
-            </TouchableOpacity>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 4 }}>
-              {/* Create new list chip */}
-              <TouchableOpacity
-                onPress={() => setShowNewList(true)}
-                style={{ backgroundColor: theme.brandSoft, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: theme.brand + "40", flexDirection: "row", alignItems: "center", gap: 6, marginRight: 10 }}
-              >
-                <Feather name="plus" size={14} color={theme.brand} />
-                <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "800" }}>Nouvelle</Text>
-              </TouchableOpacity>
-
-              {lists.slice(0, 5).map((l) => {
-                const checkedCount = l.items.filter((i: any) => i.checked).length;
-                return (
-                  <TouchableOpacity
-                    key={l.idList}
-                    onPress={() => router.push("/(tabs)/listes" as any)}
-                    style={{ backgroundColor: theme.card, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: theme.border, marginRight: 10, minWidth: 130 }}
-                  >
-                    <Text style={{ color: theme.ink, fontSize: 13, fontWeight: "800" }} numberOfLines={1}>{l.name}</Text>
-                    <Text style={{ color: theme.muted, fontSize: 11, marginTop: 2 }}>
-                      {l.items.length} article{l.items.length !== 1 ? "s" : ""}
-                      {l.items.length > 0 ? ` · ${checkedCount}/${l.items.length}` : ""}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
-
-        {/* New list quick-create modal */}
-        <Modal visible={showNewList} transparent animationType="fade" onRequestClose={() => setShowNewList(false)}>
-          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 24 }}>
-            <View style={{ backgroundColor: theme.card, borderRadius: 24, padding: 24, gap: 16 }}>
-              <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}>Nouvelle liste</Text>
-              <TextInput
-                value={newListName}
-                onChangeText={setNewListName}
-                placeholder="Ex: Courses du weekend..."
-                placeholderTextColor={theme.muted}
-                autoFocus
-                style={{ backgroundColor: theme.screen, borderRadius: 14, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 16, paddingVertical: 12, color: theme.ink, fontSize: 15, fontWeight: "600" }}
-              />
-              <View style={{ flexDirection: "row", gap: 12 }}>
-                <TouchableOpacity onPress={() => { setShowNewList(false); setNewListName(""); }} style={{ flex: 1, borderRadius: 14, borderWidth: 1, borderColor: theme.border, paddingVertical: 14, alignItems: "center" }}>
-                  <Text style={{ color: theme.muted, fontWeight: "700" }}>Annuler</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={async () => {
-                    if (!newListName.trim()) return;
-                    try {
-                      await createList(newListName.trim());
-                      showToast("Liste créée", newListName.trim());
-                    } catch { Alert.alert("Erreur", "Impossible de créer la liste."); }
-                    setShowNewList(false);
-                    setNewListName("");
-                  }}
-                  disabled={!newListName.trim()}
-                  style={{ flex: 1, borderRadius: 14, backgroundColor: newListName.trim() ? theme.brand : theme.border, paddingVertical: 14, alignItems: "center" }}
-                >
-                  <Text style={{ color: "#FFF", fontWeight: "800" }}>Créer</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+        {/* ── Recommendations Carousel ── */}
         {(recLoading || recProducts.length > 0) && (
           <View style={{ marginTop: 20 }}>
             <View
@@ -507,7 +298,11 @@ export default function HomeScreen() {
                 onPress={() => router.push("/(tabs)/recommandations" as any)}
               >
                 <Text
-                  style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
+                  style={{
+                    color: theme.brand,
+                    fontSize: 14,
+                    fontWeight: "700",
+                  }}
                 >
                   Voir tout
                 </Text>

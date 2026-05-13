@@ -1,3 +1,4 @@
+import { paniersApi } from "@/src/api/paniers";
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import LanguageSwitcher from "@/src/components/LanguageSwitcher";
 import PremiumButton from "@/src/components/PremiumButton";
@@ -19,7 +20,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
 
 const AnimatedInput = ({
@@ -189,6 +190,7 @@ export default function Login() {
   const handleLogin = async () => {
     setError("");
     setLoading(true);
+
     const res = await signIn(username.trim(), password);
     setLoading(false);
 
@@ -196,8 +198,17 @@ export default function Login() {
       setError(res.error);
       return;
     }
-    // Prefer role returned by signIn; fallback to username heuristics
+
+    try {
+      await paniersApi.create({
+        idCaddie: "cmoa8urxy000434wjtitwr3mj",
+      });
+    } catch (e) {
+      console.log("Failed to attach panier to caddie", e);
+    }
+
     const role = (res as any).role as string | undefined;
+
     if (role === "employe" || username.trim().toLowerCase() === "caissier") {
       router.replace("/(cashier)" as any);
     } else {
@@ -290,8 +301,9 @@ export default function Login() {
           style={{
             width: isTablet ? 560 : 200,
             height: isTablet ? 400 : 160,
+            left: -35,
             resizeMode: "contain",
-            marginBottom: isTablet ? -100 : -30,
+            marginBottom: isTablet ? -120 : -30,
             alignSelf: isTablet ? "flex-start" : "center",
             opacity: fadeAnim,
             transform: [{ translateY: cardAnim }],
@@ -302,7 +314,8 @@ export default function Login() {
             color: theme.muted,
             fontSize: isTablet ? 22 : 16,
             fontWeight: "600",
-            textAlign: isTablet ? "left" : "center",
+            right: 15,
+            textAlign: isTablet ? "center" : "center",
             maxWidth: isTablet ? 460 : "100%",
             lineHeight: isTablet ? 32 : 24,
           }}
@@ -385,6 +398,15 @@ export default function Login() {
           error={error}
         />
 
+        <View style={{ alignItems: "flex-end", marginBottom: 20 }}>
+          <TouchableOpacity activeOpacity={0.7}>
+            <Text
+              style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
+            >
+              {t("auth.forgotPassword")}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         <PremiumButton
           theme={theme}
@@ -392,8 +414,6 @@ export default function Login() {
           loading={loading}
           onPress={handleLogin}
         />
-
-
 
         <View
           style={{

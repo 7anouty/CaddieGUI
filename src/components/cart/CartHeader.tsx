@@ -43,7 +43,7 @@ export default function CartHeader({
     <View
       style={{
         height: 64,
-        backgroundColor: isDark ? theme.card : "#059669",
+        backgroundColor: isDark ? theme.card : "#064e3b",
         borderBottomWidth: 1,
         borderBottomColor: isDark ? "#1F2937" : "#047857",
         flexDirection: "row",
@@ -84,7 +84,7 @@ export default function CartHeader({
           flex: 1,
           marginHorizontal: 24,
           height: 42,
-          backgroundColor: isDark ? "#1F2937" : "#047857",
+          backgroundColor: isDark ? "#1F2937" : "#FDFCF6",
           borderRadius: 12,
           borderWidth: 1,
           borderColor: isDark ? "#374151" : "#065F46",
@@ -97,11 +97,11 @@ export default function CartHeader({
         <Feather
           name="search"
           size={16}
-          color={isDark ? "#9CA3AF" : "#D1FAE5"}
+          color={isDark ? "#9CA3AF" : "#064e3b"}
         />
         <Text
           style={{
-            color: isDark ? "#9CA3AF" : "#D1FAE5",
+            color: isDark ? "#9CA3AF" : "#064e3b",
             fontSize: 14,
             fontWeight: "500",
           }}
