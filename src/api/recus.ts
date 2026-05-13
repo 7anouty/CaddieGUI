@@ -13,6 +13,7 @@ export const recusApi = {
   sendReceiptEmailByPanier: (idPanier: string) =>
     api.post(`/recus/${idPanier}/email`),
 
+  
   // ✅ Send via recu (NEW)
   sendReceiptEmailByRecu: (idRecu: string) =>
     api.post(`/recus/${idRecu}/email`),
