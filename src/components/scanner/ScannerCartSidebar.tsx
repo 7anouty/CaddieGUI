@@ -176,7 +176,7 @@ export default function ScannerCartSidebar({
                         <Image
                           source={{ uri: item.product.image }}
                           style={{ width: 40, height: 40, borderRadius: 10 }}
-                          resizeMode="cover"
+                          resizeMode="contain"
                         />
                       ) : (
                         <Feather

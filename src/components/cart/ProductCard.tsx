@@ -149,36 +149,14 @@ export default function ProductCard({
           }}
         >
           {product.image ? (
-            <View
+            <Image
+              source={{ uri: product.image }}
               style={{
-                width: isTablet ? 70 : 76,
-                height: isTablet ? 70 : 76,
-                borderRadius: 20,
-                backgroundColor: "transparent",
-                alignItems: "center",
-                justifyContent: "center",
-                alignSelf: "center",
-                marginBottom: 10,
-                overflow: "hidden",
+                width: isTablet ? 70 : 64,
+                height: isTablet ? 70 : 64,
               }}
-            >
-              {product.image ? (
-                <Image
-                  source={{ uri: product.image }}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                  }}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Feather
-                  name={product.icon as any}
-                  size={28}
-                  color={theme.brand}
-                />
-              )}
-            </View>
+              resizeMode="contain"
+            />
           ) : (
             <Feather name={product.icon as any} size={28} color={theme.brand} />
           )}

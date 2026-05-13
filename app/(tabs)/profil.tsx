@@ -34,7 +34,6 @@ import {
     Stop,
     Svg,
     LinearGradient as SvgGradient,
-    Line as SvgLine,
 } from "react-native-svg";
 
 type Tab = "infos" | "points" | "wallet" | "favoris";
@@ -92,11 +91,19 @@ function FavoriteProductCard({
                         justifyContent: "center",
                     }}
                 >
-                    <Feather
-                        name={typeof product.icon === "string" ? (product.icon as any) : "package"}
-                        size={48}
-                        color={theme.brand}
-                    />
+                    {product.image ? (
+                        <Image
+                            source={{ uri: product.image }}
+                            style={{ width: "70%", height: "70%" }}
+                            resizeMode="contain"
+                        />
+                    ) : (
+                        <Feather
+                            name={typeof product.icon === "string" ? (product.icon as any) : "package"}
+                            size={48}
+                            color={theme.brand}
+                        />
+                    )}
                     <TouchableOpacity
                         onPress={(e) => {
                             e.stopPropagation();
@@ -169,7 +176,6 @@ const RING_SIZE = 180;
 const STROKE = 14;
 const RADIUS = (RING_SIZE - STROKE) / 2;
 const MAX_RING_PTS = 5000;
-const THRESHOLDS = [2000, 4000, 5000];
 
 export default function ProfilScreen() {
     const { t } = useTranslation();
@@ -260,30 +266,11 @@ export default function ProfilScreen() {
         `${client?.prenom?.[0] ?? ""}${client?.nom?.[0] ?? ""}`.toUpperCase();
     const screenBg = theme.screen;
     const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-    const nextTier = THRESHOLDS.find((t) => displayPoints < t) || 5000;
     const progressRatio = Math.min(displayPoints / MAX_RING_PTS, 1);
     const strokeDashoffset = CIRCUMFERENCE * (1 - progressRatio);
-    const manquants = Math.max(nextTier - displayPoints, 0);
 
     const CENTER = RING_SIZE / 2;
 
-
-    const getMarkerCoords = (pts: number) => {
-        const angle = (pts / MAX_RING_PTS) * 360 - 90;
-        const rad = (angle * Math.PI) / 180;
-        const R_IN = RADIUS - 7;
-        const R_OUT = RADIUS + 7;
-        return {
-            x1: CENTER + R_IN * Math.cos(rad),
-            y1: CENTER + R_IN * Math.sin(rad),
-            x2: CENTER + R_OUT * Math.cos(rad),
-            y2: CENTER + R_OUT * Math.sin(rad),
-        };
-    };
-
-    const l2000 = getMarkerCoords(2000);
-    const l4000 = getMarkerCoords(4000);
-    const l5000 = getMarkerCoords(5000);
 
     // ── Payment Form State ──
     const [payModalVisible, setPayModalVisible] = useState(false);
@@ -779,30 +766,6 @@ export default function ProfilScreen() {
                                                 fill="none"
                                                 transform={`rotate(-90 ${CENTER} ${CENTER})`}
                                             />
-
-                                            {/* Status Ticks */}
-                                            <SvgLine
-                                                {...l2000}
-                                                stroke={
-                                                    displayPoints >= 2000 ? "#94A3B8" : "rgba(148,163,184,0.3)"
-                                                }
-                                                strokeWidth={3}
-                                                strokeLinecap="round"
-                                            />
-                                            <SvgLine
-                                                {...l4000}
-                                                stroke={
-                                                    displayPoints >= 4000 ? "#F59E0B" : "rgba(245,158,11,0.3)"
-                                                }
-                                                strokeWidth={3}
-                                                strokeLinecap="round"
-                                            />
-                                            <SvgLine
-                                                {...l5000}
-                                                stroke={displayPoints >= 5000 ? theme.brand : theme.brandSoft}
-                                                strokeWidth={3}
-                                                strokeLinecap="round"
-                                            />
                                         </Svg>
 
                                         {/* Inner Content */}
@@ -828,9 +791,7 @@ export default function ProfilScreen() {
                                             marginTop: 10,
                                         }}
                                     >
-                                        {manquants > 0
-                                            ? `Encore ${manquants.toLocaleString("fr-FR")} points pour votre prochain cadeau`
-                                            : "Félicitations ! Vous avez atteint le niveau maximum. 🎉"}
+                                        Gérez vos points de fidélité et profitez d'avantages exclusifs.
                                     </Text>
 
 

@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import Svg, { Circle, Line as SvgLine } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { TextureOverlay } from './TextureOverlay';
 
 interface HeroCardProps {
@@ -23,27 +23,7 @@ export default function HeroCard({ points = 0 }: HeroCardProps) {
   const CENTER = SIZE / 2;
   const RADIUS = (SIZE - STROKE) / 2;
   const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-  const R_IN = RADIUS - 6;
-  const R_OUT = RADIUS + 6;
   const strokeDashoffset = CIRCUMFERENCE * (1 - progress);
-
-  const getLinePoints = (pts: number) => {
-    const angle = (pts / MAX_PTS) * 360 - 90;
-    const rad = (angle * Math.PI) / 180;
-    return {
-      x1: CENTER + R_IN * Math.cos(rad),
-      y1: CENTER + R_IN * Math.sin(rad),
-      x2: CENTER + R_OUT * Math.cos(rad),
-      y2: CENTER + R_OUT * Math.sin(rad),
-    };
-  };
-
-  const l2000 = getLinePoints(2000);
-  const l4000 = getLinePoints(4000);
-  const l5000 = getLinePoints(5000);
-
-  const getColor = (threshold: number, reachedColor: string, unreachedColor: string) =>
-    points >= threshold ? reachedColor : unreachedColor;
 
   return (
     <TextureOverlay
@@ -120,9 +100,6 @@ export default function HeroCard({ points = 0 }: HeroCardProps) {
                 fill="none"
                 transform={`rotate(-90 ${CENTER} ${CENTER})`}
               />
-              <SvgLine {...l2000} stroke={getColor(2000, theme.accent, theme.border)} strokeWidth={3} strokeLinecap="round" />
-              <SvgLine {...l4000} stroke={getColor(4000, theme.accent, theme.border)} strokeWidth={3} strokeLinecap="round" />
-              <SvgLine {...l5000} stroke={getColor(5000, theme.accent, theme.border)} strokeWidth={3} strokeLinecap="round" />
             </Svg>
 
             <View style={{ position: 'absolute', alignItems: 'center' }}>
