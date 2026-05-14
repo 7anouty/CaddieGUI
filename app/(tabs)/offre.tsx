@@ -205,13 +205,22 @@ function OffreSection({ offre, theme, isDark, onProductPress, onAddToCart }: Off
                       {item.name}
                     </Text>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
-                      <View>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
                         {originalPrice && (
-                          <Text style={{ color: theme.muted, fontSize: 10, textDecorationLine: "line-through" }}>
+                          <Text style={{
+                            color: '#b52222ff',
+                            fontSize: 12,
+                            textDecorationLine: "line-through",
+                            marginRight: 6
+                          }}>
                             {originalPrice} DA
                           </Text>
                         )}
-                        <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>
+                        <Text style={{
+                          color: theme.brand,
+                          fontSize: 16,
+                          fontWeight: "800"
+                        }}>
                           {item.price} DA
                         </Text>
                       </View>
