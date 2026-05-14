@@ -1,3 +1,4 @@
+import { paymentsApi } from "@/src/api/payments";
 import { productsApi } from "@/src/api/products";
 import { recusApi } from "@/src/api/recus";
 import Header from "@/src/components/Header";
@@ -18,14 +19,16 @@ import { useTranslation } from "react-i18next";
 import {
     Alert,
     Dimensions,
+    Image,
     KeyboardAvoidingView,
+    Linking,
     Modal,
     Platform,
     ScrollView,
     Text,
     TextInput,
     TouchableOpacity,
-    View
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -41,7 +44,8 @@ type Tab = "infos" | "points" | "wallet" | "favoris";
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_COUNT = 2;
 const CARD_MARGIN = 8;
-const CARD_WIDTH = (SCREEN_WIDTH - 32 - CARD_MARGIN * (COLUMN_COUNT - 1)) / COLUMN_COUNT;
+const CARD_WIDTH =
+    (SCREEN_WIDTH - 32 - CARD_MARGIN * (COLUMN_COUNT - 1)) / COLUMN_COUNT;
 
 function FavoriteProductCard({
     product,
@@ -99,7 +103,11 @@ function FavoriteProductCard({
                         />
                     ) : (
                         <Feather
-                            name={typeof product.icon === "string" ? (product.icon as any) : "package"}
+                            name={
+                                typeof product.icon === "string"
+                                    ? (product.icon as any)
+                                    : "package"
+                            }
                             size={48}
                             color={theme.brand}
                         />
@@ -145,7 +153,9 @@ function FavoriteProductCard({
                             marginTop: 10,
                         }}
                     >
-                        <Text style={{ color: theme.accent, fontSize: 16, fontWeight: "900" }}>
+                        <Text
+                            style={{ color: theme.accent, fontSize: 16, fontWeight: "900" }}
+                        >
                             {product.price} DA
                         </Text>
                         <TouchableOpacity
@@ -160,7 +170,7 @@ function FavoriteProductCard({
                                 borderRadius: 12,
                                 alignItems: "center",
                                 justifyContent: "center",
-                                marginLeft: 'auto'
+                                marginLeft: "auto",
                             }}
                         >
                             <Feather name="plus" size={18} color="#FFF" />
@@ -179,27 +189,25 @@ const MAX_RING_PTS = 5000;
 
 export default function ProfilScreen() {
     const { t } = useTranslation();
-    const {
-        client,
-        signOut,
-        points: authPoints,
-        walletBalance,
-    } = useAuth();
+    const { client, signOut, points: authPoints, walletBalance, toggleFavorite } = useAuth();
     const { updateCartePaiement } = useUserContext();
 
     // ── Local stubs for features not yet on the backend ──
-    // addPoints: dev-only debug button — no-op in production
-    const addPoints = (_amount: number) => {
-        console.debug("[Profil] addPoints called — no backend endpoint available");
-    };
-    // topUpWallet: no payment endpoint exists yet — show placeholder
-    const topUpWallet = async (_amount: number) => {
-        Alert.alert("Bientôt disponible", "Le rechargement du wallet sera disponible prochainement.");
-    };
-    // toggleFavorite: favorites are read from client.favorites (server-side),
-    // toggling requires a dedicated endpoint not yet in the API.
-    const toggleFavorite = (_product: { id: any }) => {
-        showToast("Favoris", "La gestion des favoris sera bientôt disponible.");
+    const topUpWallet = async (amount: number) => {
+        try {
+            const res = await paymentsApi.walletTopUp(amount);
+            const checkoutUrl: string | undefined = res?.data?.data?.checkoutUrl;
+            if (checkoutUrl) {
+                await Linking.openURL(checkoutUrl);
+            } else {
+                Alert.alert("Erreur", "Aucune URL de paiement reçue. Réessayez.");
+            }
+        } catch (err: any) {
+            const msg =
+                err?.response?.data?.message ??
+                "Impossible de lancer le rechargement. Vérifiez votre connexion.";
+            Alert.alert("Erreur", msg);
+        }
     };
 
     const displayPoints = authPoints ?? 0;
@@ -226,7 +234,9 @@ export default function ProfilScreen() {
     const fetchProducts = React.useCallback(async () => {
         try {
             const data = await productsApi.getAll();
-            const mapped = (Array.isArray(data) ? data : []).map((p: any) => mapBackendProduct(p));
+            const mapped = (Array.isArray(data) ? data : []).map((p: any) =>
+                mapBackendProduct(p),
+            );
             setAllProducts(mapped);
         } catch {
         } finally {
@@ -252,15 +262,16 @@ export default function ProfilScreen() {
 
     const favoriteProducts = React.useMemo(
         () => allProducts.filter((p) => favoriteIds.has(String(p.id))),
-        [allProducts, favoriteIds]
+        [allProducts, favoriteIds],
     );
 
     const handleToggleFavorite = React.useCallback(
         (product: Product) => {
-            toggleFavorite({ id: Number(product.id) || (product.id as any) });
-            showToast("Retiré des favoris");
+            const isFav = favoriteIds.has(String(product.id));
+            toggleFavorite({ id: product.id });
+            showToast(isFav ? "Retiré des favoris" : "Ajouté aux favoris", product.name);
         },
-        [toggleFavorite]
+        [toggleFavorite, favoriteIds],
     );
     const initiales =
         `${client?.prenom?.[0] ?? ""}${client?.nom?.[0] ?? ""}`.toUpperCase();
@@ -270,7 +281,6 @@ export default function ProfilScreen() {
     const strokeDashoffset = CIRCUMFERENCE * (1 - progressRatio);
 
     const CENTER = RING_SIZE / 2;
-
 
     // ── Payment Form State ──
     const [payModalVisible, setPayModalVisible] = useState(false);
@@ -293,7 +303,9 @@ export default function ProfilScreen() {
             // Both points history and wallet history come from receipts —
             // /fidelite/* endpoints don't exist on the backend.
             const recRes = await recusApi.getAll();
-            const recData = Array.isArray(recRes) ? recRes : (recRes as any)?.data ?? [];
+            const recData = Array.isArray(recRes)
+                ? recRes
+                : ((recRes as any)?.data ?? []);
 
             setPointsHistory(recData);
             setWalletHistory(recData.slice(0, 5));
@@ -442,19 +454,40 @@ export default function ProfilScreen() {
                 valeur: `${client?.prenom ?? ""} ${client?.nom ?? ""}`.trim() || "—",
                 isEditable: true,
             },
-            { icone: "at-sign", label: t("profile.username"), valeur: client?.username, isEditable: true },
-            { icone: "phone", label: t("profile.phone"), valeur: client?.numTelephone, isEditable: true },
-            { icone: "mail", label: t("profile.email"), valeur: client?.email, isEditable: false },
+            {
+                icone: "at-sign",
+                label: t("profile.username"),
+                valeur: client?.username,
+                isEditable: true,
+            },
+            {
+                icone: "phone",
+                label: t("profile.phone"),
+                valeur: client?.numTelephone,
+                isEditable: true,
+            },
+            {
+                icone: "mail",
+                label: t("profile.email"),
+                valeur: client?.email,
+                isEditable: false,
+            },
             {
                 icone: "alert-triangle",
                 label: "Allergies",
-                valeur: (client?.allergies && client.allergies.length > 0) ? client.allergies.join(", ") : "Aucune",
+                valeur:
+                    client?.allergies && client.allergies.length > 0
+                        ? client.allergies.join(", ")
+                        : "Aucune",
                 isEditable: true,
             },
             {
                 icone: "settings",
                 label: "Préférences",
-                valeur: (client?.preferences && client.preferences.length > 0) ? client.preferences.join(", ") : "Aucune",
+                valeur:
+                    client?.preferences && client.preferences.length > 0
+                        ? client.preferences.join(", ")
+                        : "Aucune",
                 isEditable: true,
             },
             {
@@ -516,13 +549,16 @@ export default function ProfilScreen() {
                             </TextureOverlay>
                         </View>
 
-                        <Text
-                            style={{ color: theme.ink, fontSize: 24, fontWeight: "900" }}
-                        >
+                        <Text style={{ color: theme.ink, fontSize: 24, fontWeight: "900" }}>
                             {client?.prenom ?? "Client"} {client?.nom ?? ""}
                         </Text>
                         <Text
-                            style={{ color: theme.muted, fontSize: 13, fontWeight: "700", marginTop: 4 }}
+                            style={{
+                                color: theme.muted,
+                                fontSize: 13,
+                                fontWeight: "700",
+                                marginTop: 4,
+                            }}
                         >
                             {client?.email ?? "artisan@caddie.fr"}
                         </Text>
@@ -645,7 +681,11 @@ export default function ProfilScreen() {
                                             </Text>
                                         </View>
                                         {row.isEditable !== false && (
-                                            <Feather name="chevron-right" size={15} color={theme.muted} />
+                                            <Feather
+                                                name="chevron-right"
+                                                size={15}
+                                                color={theme.muted}
+                                            />
                                         )}
                                     </View>
                                 ))}
@@ -748,7 +788,9 @@ export default function ProfilScreen() {
                                                 cx={CENTER}
                                                 cy={CENTER}
                                                 r={RADIUS}
-                                                stroke={isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)"}
+                                                stroke={
+                                                    isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)"
+                                                }
                                                 strokeWidth={STROKE}
                                                 fill="none"
                                             />
@@ -769,14 +811,24 @@ export default function ProfilScreen() {
                                         </Svg>
 
                                         {/* Inner Content */}
-                                        <View style={{ position: "absolute", alignItems: "center" }}>
+                                        <View
+                                            style={{ position: "absolute", alignItems: "center" }}
+                                        >
                                             <Text
-                                                style={{ color: theme.ink, fontWeight: "900", fontSize: 38 }}
+                                                style={{
+                                                    color: theme.ink,
+                                                    fontWeight: "900",
+                                                    fontSize: 38,
+                                                }}
                                             >
                                                 {displayPoints}
                                             </Text>
                                             <Text
-                                                style={{ color: theme.muted, fontSize: 13, fontWeight: "600" }}
+                                                style={{
+                                                    color: theme.muted,
+                                                    fontSize: 13,
+                                                    fontWeight: "600",
+                                                }}
                                             >
                                                 {t("loyalty.points")}
                                             </Text>
@@ -791,28 +843,10 @@ export default function ProfilScreen() {
                                             marginTop: 10,
                                         }}
                                     >
-                                        Gérez vos points de fidélité et profitez d'avantages exclusifs.
+                                        Gérez vos points de fidélité et profitez d'avantages
+                                        exclusifs.
                                     </Text>
 
-
-                                    {progressRatio < 1 && (
-                                        <TouchableOpacity
-                                            onPress={() => addPoints(100)}
-                                            style={{
-                                                marginTop: 16,
-                                                paddingVertical: 8,
-                                                paddingHorizontal: 16,
-                                                backgroundColor: theme.brandSoft,
-                                                borderRadius: 12,
-                                                borderWidth: 1,
-                                                borderColor: theme.border,
-                                            }}
-                                        >
-                                            <Text style={{ color: theme.brand, fontSize: 11, fontWeight: "800" }}>
-                                                SIMULER +100 POINTS
-                                            </Text>
-                                        </TouchableOpacity>
-                                    )}
                                 </View>
 
                                 {/* Historique */}
@@ -868,71 +902,85 @@ export default function ProfilScreen() {
                                     </View>
 
                                     {pointsHistory.length === 0 ? (
-                                        <View style={{ padding: 24, alignItems: 'center' }}>
-                                            <Text style={{ color: theme.muted }}>Aucun historique disponible</Text>
+                                        <View style={{ padding: 24, alignItems: "center" }}>
+                                            <Text style={{ color: theme.muted }}>
+                                                Aucun historique disponible
+                                            </Text>
                                         </View>
-                                    ) : pointsHistory.map((entree, i) => {
-                                        const amount = Number(entree.amount) || 0;
-                                        const positif = amount > 0;
-                                        return (
-                                            <View
-                                                key={entree.id || i}
-                                                style={{
-                                                    flexDirection: "row",
-                                                    alignItems: "center",
-                                                    paddingHorizontal: 16,
-                                                    paddingVertical: 13,
-                                                    gap: 12,
-                                                    borderBottomWidth: i < pointsHistory.length - 1 ? 1 : 0,
-                                                    borderBottomColor: theme.border,
-                                                }}
-                                            >
+                                    ) : (
+                                        pointsHistory.map((entree, i) => {
+                                            const amount = Number(entree.amount) || 0;
+                                            const positif = amount > 0;
+                                            return (
                                                 <View
+                                                    key={entree.id || i}
                                                     style={{
-                                                        width: 36,
-                                                        height: 36,
-                                                        borderRadius: 10,
-                                                        flexShrink: 0,
+                                                        flexDirection: "row",
                                                         alignItems: "center",
-                                                        justifyContent: "center",
-                                                        backgroundColor: positif ? theme.bg : theme.danger + "1A",
+                                                        paddingHorizontal: 16,
+                                                        paddingVertical: 13,
+                                                        gap: 12,
+                                                        borderBottomWidth:
+                                                            i < pointsHistory.length - 1 ? 1 : 0,
+                                                        borderBottomColor: theme.border,
                                                     }}
                                                 >
-                                                    <Feather
-                                                        name={positif ? "plus-circle" : "minus-circle"}
-                                                        size={14}
-                                                        color={positif ? theme.brand : theme.danger}
-                                                    />
-                                                </View>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text
+                                                    <View
                                                         style={{
-                                                            color: theme.ink,
-                                                            fontSize: 13,
-                                                            fontWeight: "600",
+                                                            width: 36,
+                                                            height: 36,
+                                                            borderRadius: 10,
+                                                            flexShrink: 0,
+                                                            alignItems: "center",
+                                                            justifyContent: "center",
+                                                            backgroundColor: positif
+                                                                ? theme.bg
+                                                                : theme.danger + "1A",
                                                         }}
                                                     >
-                                                        {entree.description || (positif ? "Gain de points" : "Utilisation de points")}
-                                                    </Text>
+                                                        <Feather
+                                                            name={positif ? "plus-circle" : "minus-circle"}
+                                                            size={14}
+                                                            color={positif ? theme.brand : theme.danger}
+                                                        />
+                                                    </View>
+                                                    <View style={{ flex: 1 }}>
+                                                        <Text
+                                                            style={{
+                                                                color: theme.ink,
+                                                                fontSize: 13,
+                                                                fontWeight: "600",
+                                                            }}
+                                                        >
+                                                            {entree.description ||
+                                                                (positif
+                                                                    ? "Gain de points"
+                                                                    : "Utilisation de points")}
+                                                        </Text>
+                                                        <Text
+                                                            style={{
+                                                                color: theme.muted,
+                                                                fontSize: 11,
+                                                                marginTop: 2,
+                                                            }}
+                                                        >
+                                                            {formatDate(new Date(entree.createdAt))}
+                                                        </Text>
+                                                    </View>
                                                     <Text
-                                                        style={{ color: theme.muted, fontSize: 11, marginTop: 2 }}
+                                                        style={{
+                                                            fontSize: 13,
+                                                            fontWeight: "900",
+                                                            color: positif ? theme.brand : theme.danger,
+                                                        }}
                                                     >
-                                                        {formatDate(new Date(entree.createdAt))}
+                                                        {positif ? "+" : ""}
+                                                        {amount.toLocaleString("fr-FR")} pts
                                                     </Text>
                                                 </View>
-                                                <Text
-                                                    style={{
-                                                        fontSize: 13,
-                                                        fontWeight: "900",
-                                                        color: positif ? theme.brand : theme.danger,
-                                                    }}
-                                                >
-                                                    {positif ? "+" : ""}
-                                                    {amount.toLocaleString("fr-FR")} pts
-                                                </Text>
-                                            </View>
-                                        );
-                                    })}
+                                            );
+                                        })
+                                    )}
                                 </View>
                             </View>
                         )}
@@ -945,25 +993,62 @@ export default function ProfilScreen() {
                                         <SkeletonGrid columns={2} rows={3} cardWidth={CARD_WIDTH} />
                                     </View>
                                 ) : favoriteProducts.length === 0 ? (
-                                    <View style={{ alignItems: "center", marginTop: 40, paddingHorizontal: 40, paddingBottom: 40 }}>
-                                        <View style={{ backgroundColor: theme.brandSoft, padding: 24, borderRadius: 100, marginBottom: 16 }}>
+                                    <View
+                                        style={{
+                                            alignItems: "center",
+                                            marginTop: 40,
+                                            paddingHorizontal: 40,
+                                            paddingBottom: 40,
+                                        }}
+                                    >
+                                        <View
+                                            style={{
+                                                backgroundColor: theme.brandSoft,
+                                                padding: 24,
+                                                borderRadius: 100,
+                                                marginBottom: 16,
+                                            }}
+                                        >
                                             <Feather name="heart" size={36} color={theme.muted} />
                                         </View>
-                                        <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900", textAlign: "center" }}>
+                                        <Text
+                                            style={{
+                                                color: theme.ink,
+                                                fontSize: 16,
+                                                fontWeight: "900",
+                                                textAlign: "center",
+                                            }}
+                                        >
                                             Aucun favori
                                         </Text>
-                                        <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center", marginTop: 6, lineHeight: 20 }}>
+                                        <Text
+                                            style={{
+                                                color: theme.muted,
+                                                fontSize: 13,
+                                                textAlign: "center",
+                                                marginTop: 6,
+                                                lineHeight: 20,
+                                            }}
+                                        >
                                             Appuyez sur le coeur d'un produit pour l'ajouter ici.
                                         </Text>
                                     </View>
                                 ) : (
-                                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                                        {favoriteProducts.map(item => (
+                                    <View
+                                        style={{
+                                            flexDirection: "row",
+                                            flexWrap: "wrap",
+                                            justifyContent: "space-between",
+                                        }}
+                                    >
+                                        {favoriteProducts.map((item) => (
                                             <FavoriteProductCard
                                                 key={item.id}
                                                 product={item}
                                                 onToggleFavorite={handleToggleFavorite}
-                                                onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
+                                                onPress={() =>
+                                                    router.push(`/(cart)/product/${item.id}` as any)
+                                                }
                                                 onAddToCart={(p) => {
                                                     addToCart(p);
                                                     showToast("Ajouté au panier", p.name);
@@ -983,7 +1068,9 @@ export default function ProfilScreen() {
                     {tab === "wallet" && (
                         <View style={{ gap: 24 }}>
                             <LinearGradient
-                                colors={isDark ? ["#059669", "#064E3B"] : ["#10B981", "#059669"]}
+                                colors={
+                                    isDark ? ["#059669", "#064E3B"] : ["#10B981", "#059669"]
+                                }
                                 style={{
                                     padding: 30,
                                     borderRadius: 32,
@@ -994,12 +1081,46 @@ export default function ProfilScreen() {
                                     elevation: 10,
                                 }}
                             >
-                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                <View
+                                    style={{
+                                        flexDirection: "row",
+                                        justifyContent: "space-between",
+                                        alignItems: "flex-start",
+                                    }}
+                                >
                                     <View>
-                                        <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '800', letterSpacing: 1 }}>SOLDE DISPONIBLE</Text>
-                                        <Text style={{ color: 'white', fontSize: 42, fontWeight: '900', marginTop: 8 }}>{walletBalance.toLocaleString("fr-FR")} <Text style={{ fontSize: 24 }}>DA</Text></Text>
+                                        <Text
+                                            style={{
+                                                color: "rgba(255,255,255,0.7)",
+                                                fontSize: 13,
+                                                fontWeight: "800",
+                                                letterSpacing: 1,
+                                            }}
+                                        >
+                                            SOLDE DISPONIBLE
+                                        </Text>
+                                        <Text
+                                            style={{
+                                                color: "white",
+                                                fontSize: 42,
+                                                fontWeight: "900",
+                                                marginTop: 8,
+                                            }}
+                                        >
+                                            {walletBalance.toLocaleString("fr-FR")}{" "}
+                                            <Text style={{ fontSize: 24 }}>DA</Text>
+                                        </Text>
                                     </View>
-                                    <View style={{ backgroundColor: 'rgba(255,255,255,0.2)', width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
+                                    <View
+                                        style={{
+                                            backgroundColor: "rgba(255,255,255,0.2)",
+                                            width: 50,
+                                            height: 50,
+                                            borderRadius: 18,
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                        }}
+                                    >
                                         <Feather name="wallet" size={28} color="white" />
                                     </View>
                                 </View>
@@ -1008,40 +1129,115 @@ export default function ProfilScreen() {
                                     activeOpacity={0.9}
                                     onPress={() => setWalletModalVisible(true)}
                                     style={{
-                                        backgroundColor: 'white',
+                                        backgroundColor: "white",
                                         borderRadius: 20,
                                         paddingVertical: 18,
-                                        alignItems: 'center',
+                                        alignItems: "center",
                                         marginTop: 30,
-                                        flexDirection: 'row',
-                                        justifyContent: 'center',
-                                        gap: 10
+                                        flexDirection: "row",
+                                        justifyContent: "center",
+                                        gap: 10,
                                     }}
                                 >
                                     <Feather name="plus-circle" size={20} color="#059669" />
-                                    <Text style={{ color: '#059669', fontSize: 16, fontWeight: '900' }}>RECHARGER LE WALLET</Text>
+                                    <Text
+                                        style={{
+                                            color: "#059669",
+                                            fontSize: 16,
+                                            fontWeight: "900",
+                                        }}
+                                    >
+                                        RECHARGER LE WALLET
+                                    </Text>
                                 </TouchableOpacity>
                             </LinearGradient>
 
-                            <View style={{ backgroundColor: theme.card, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: theme.border }}>
-                                <Text style={{ color: theme.ink, fontSize: 18, fontWeight: '900', marginBottom: 20 }}>Dernières Transactions</Text>
+                            <View
+                                style={{
+                                    backgroundColor: theme.card,
+                                    borderRadius: 24,
+                                    padding: 24,
+                                    borderWidth: 1,
+                                    borderColor: theme.border,
+                                }}
+                            >
+                                <Text
+                                    style={{
+                                        color: theme.ink,
+                                        fontSize: 18,
+                                        fontWeight: "900",
+                                        marginBottom: 20,
+                                    }}
+                                >
+                                    Dernières Transactions
+                                </Text>
                                 <View style={{ gap: 16 }}>
                                     {walletHistory.length === 0 ? (
-                                        <View style={{ padding: 20, alignItems: 'center' }}>
-                                            <Text style={{ color: theme.muted }}>Aucune transaction récente</Text>
+                                        <View style={{ padding: 20, alignItems: "center" }}>
+                                            <Text style={{ color: theme.muted }}>
+                                                Aucune transaction récente
+                                            </Text>
                                         </View>
-                                    ) : walletHistory.map((recu, i) => (
-                                        <View key={recu.id || i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                                            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-                                                <Feather name="shopping-bag" size={20} color={theme.brand} />
+                                    ) : (
+                                        walletHistory.map((recu, i) => (
+                                            <View
+                                                key={recu.id || i}
+                                                style={{
+                                                    flexDirection: "row",
+                                                    alignItems: "center",
+                                                    gap: 16,
+                                                }}
+                                            >
+                                                <View
+                                                    style={{
+                                                        width: 44,
+                                                        height: 44,
+                                                        borderRadius: 14,
+                                                        backgroundColor: theme.brandSoft,
+                                                        alignItems: "center",
+                                                        justifyContent: "center",
+                                                    }}
+                                                >
+                                                    <Feather
+                                                        name="shopping-bag"
+                                                        size={20}
+                                                        color={theme.brand}
+                                                    />
+                                                </View>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text
+                                                        style={{
+                                                            color: theme.ink,
+                                                            fontSize: 15,
+                                                            fontWeight: "800",
+                                                        }}
+                                                    >
+                                                        Achat Caddie
+                                                    </Text>
+                                                    <Text
+                                                        style={{
+                                                            color: theme.muted,
+                                                            fontSize: 12,
+                                                            fontWeight: "600",
+                                                        }}
+                                                    >
+                                                        {formatDate(
+                                                            new Date(recu.dateCreation || recu.createdAt),
+                                                        )}
+                                                    </Text>
+                                                </View>
+                                                <Text
+                                                    style={{
+                                                        color: theme.danger,
+                                                        fontSize: 16,
+                                                        fontWeight: "900",
+                                                    }}
+                                                >
+                                                    -{recu.total?.toLocaleString("fr-FR") ?? "0"} DA
+                                                </Text>
                                             </View>
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '800' }}>Achat Caddie</Text>
-                                                <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600' }}>{formatDate(new Date(recu.dateCreation || recu.createdAt))}</Text>
-                                            </View>
-                                            <Text style={{ color: theme.danger, fontSize: 16, fontWeight: '900' }}>-{recu.total?.toLocaleString("fr-FR") ?? "0"} DA</Text>
-                                        </View>
-                                    ))}
+                                        ))
+                                    )}
                                 </View>
                             </View>
                         </View>
@@ -1159,7 +1355,15 @@ export default function ProfilScreen() {
                                             value={cardNumber}
                                             onChangeText={(t) => setCardNumber(formatCardNumber(t))}
                                         />
-                                        <Text style={{ color: theme.brand, fontWeight: '800', fontSize: 10 }}>{cardNumber.length > 0 ? getCardBrand(cardNumber) : ''}</Text>
+                                        <Text
+                                            style={{
+                                                color: theme.brand,
+                                                fontWeight: "800",
+                                                fontSize: 10,
+                                            }}
+                                        >
+                                            {cardNumber.length > 0 ? getCardBrand(cardNumber) : ""}
+                                        </Text>
                                     </View>
                                 </View>
 
@@ -1250,8 +1454,6 @@ export default function ProfilScreen() {
                     </View>
                 </Modal>
 
-
-
                 <View style={{ height: 20 }}></View>
                 {/* Modal Recharge Wallet */}
                 <Modal
@@ -1282,52 +1484,121 @@ export default function ProfilScreen() {
                                     elevation: 10,
                                 }}
                             >
-                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-                                    <Text style={{ color: theme.ink, fontSize: 20, fontWeight: '900' }}>Recharger mon Wallet</Text>
-                                    <TouchableOpacity onPress={() => setWalletModalVisible(false)}>
+                                <View
+                                    style={{
+                                        flexDirection: "row",
+                                        justifyContent: "space-between",
+                                        alignItems: "center",
+                                        marginBottom: 24,
+                                    }}
+                                >
+                                    <Text
+                                        style={{
+                                            color: theme.ink,
+                                            fontSize: 20,
+                                            fontWeight: "900",
+                                        }}
+                                    >
+                                        Recharger mon Wallet
+                                    </Text>
+                                    <TouchableOpacity
+                                        onPress={() => setWalletModalVisible(false)}
+                                    >
                                         <Feather name="x" size={24} color={theme.muted} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 16 }}>SÉLECTIONNER UN MONTANT</Text>
+                                <Text
+                                    style={{
+                                        color: theme.muted,
+                                        fontSize: 13,
+                                        fontWeight: "700",
+                                        marginBottom: 16,
+                                    }}
+                                >
+                                    SÉLECTIONNER UN MONTANT
+                                </Text>
 
-                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+                                <View
+                                    style={{
+                                        flexDirection: "row",
+                                        flexWrap: "wrap",
+                                        gap: 12,
+                                        marginBottom: 24,
+                                    }}
+                                >
                                     {["1000", "2000", "5000", "10000"].map((amt) => (
                                         <TouchableOpacity
                                             key={amt}
                                             onPress={() => setTopUpAmount(amt)}
                                             style={{
                                                 flex: 1,
-                                                minWidth: '45%',
+                                                minWidth: "45%",
                                                 paddingVertical: 14,
                                                 borderRadius: 16,
                                                 borderWidth: 2,
-                                                borderColor: topUpAmount === amt ? theme.brand : theme.border,
-                                                backgroundColor: topUpAmount === amt ? theme.brandSoft : theme.bg,
-                                                alignItems: 'center'
+                                                borderColor:
+                                                    topUpAmount === amt ? theme.brand : theme.border,
+                                                backgroundColor:
+                                                    topUpAmount === amt ? theme.brandSoft : theme.bg,
+                                                alignItems: "center",
                                             }}
                                         >
-                                            <Text style={{ color: topUpAmount === amt ? theme.brand : theme.ink, fontSize: 16, fontWeight: '900' }}>{amt} DA</Text>
+                                            <Text
+                                                style={{
+                                                    color: topUpAmount === amt ? theme.brand : theme.ink,
+                                                    fontSize: 16,
+                                                    fontWeight: "900",
+                                                }}
+                                            >
+                                                {amt} DA
+                                            </Text>
                                         </TouchableOpacity>
                                     ))}
                                 </View>
 
-                                <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8 }}>MONTANT PERSONNALISÉ</Text>
-                                <View style={{
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    backgroundColor: theme.bg,
-                                    borderRadius: 16,
-                                    borderWidth: 1,
-                                    borderColor: theme.border,
-                                    paddingHorizontal: 16,
-                                    marginBottom: 32
-                                }}>
-                                    <Text style={{ color: theme.muted, fontSize: 18, fontWeight: '800' }}>DA</Text>
+                                <Text
+                                    style={{
+                                        color: theme.muted,
+                                        fontSize: 13,
+                                        fontWeight: "700",
+                                        marginBottom: 8,
+                                    }}
+                                >
+                                    MONTANT PERSONNALISÉ
+                                </Text>
+                                <View
+                                    style={{
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        backgroundColor: theme.bg,
+                                        borderRadius: 16,
+                                        borderWidth: 1,
+                                        borderColor: theme.border,
+                                        paddingHorizontal: 16,
+                                        marginBottom: 32,
+                                    }}
+                                >
+                                    <Text
+                                        style={{
+                                            color: theme.muted,
+                                            fontSize: 18,
+                                            fontWeight: "800",
+                                        }}
+                                    >
+                                        DA
+                                    </Text>
                                     <TextInput
-                                        style={{ flex: 1, height: 60, marginLeft: 12, color: theme.ink, fontSize: 20, fontWeight: '900' }}
+                                        style={{
+                                            flex: 1,
+                                            height: 60,
+                                            marginLeft: 12,
+                                            color: theme.ink,
+                                            fontSize: 20,
+                                            fontWeight: "900",
+                                        }}
                                         placeholder="0.00"
-                                        placeholderTextColor={theme.muted + '80'}
+                                        placeholderTextColor={theme.muted + "80"}
                                         keyboardType="numeric"
                                         value={topUpAmount}
                                         onChangeText={setTopUpAmount}
@@ -1339,32 +1610,41 @@ export default function ProfilScreen() {
                                     onPress={async () => {
                                         const amt = parseFloat(topUpAmount);
                                         if (isNaN(amt) || amt <= 0) {
-                                            Alert.alert("Erreur", "Veuillez entrer un montant valide.");
+                                            Alert.alert(
+                                                "Erreur",
+                                                "Veuillez entrer un montant valide.",
+                                            );
                                             return;
                                         }
-                                        await topUpWallet(amt);
+                                        // Close the modal first, then open the Chargily checkout
+                                        // page. The payment gateway will redirect back on success
+                                        // — no premature "rechargé" alert here.
                                         setWalletModalVisible(false);
                                         setTopUpAmount("");
-                                        Alert.alert("Succès", `Votre wallet a été rechargé de ${amt} DA.`);
+                                        await topUpWallet(amt);
                                     }}
                                     style={{
                                         backgroundColor: theme.brand,
                                         borderRadius: 20,
                                         paddingVertical: 18,
-                                        alignItems: 'center',
+                                        alignItems: "center",
                                         shadowColor: theme.brand,
                                         shadowOpacity: 0.3,
                                         shadowRadius: 10,
-                                        elevation: 5
+                                        elevation: 5,
                                     }}
                                 >
-                                    <Text style={{ color: 'white', fontSize: 16, fontWeight: '900' }}>CONFIRMER LA RECHARGE</Text>
+                                    <Text
+                                        style={{ color: "white", fontSize: 16, fontWeight: "900" }}
+                                    >
+                                        CONFIRMER LA RECHARGE
+                                    </Text>
                                 </TouchableOpacity>
                             </View>
                         </KeyboardAvoidingView>
                     </View>
                 </Modal>
             </ScrollView>
-        </SafeAreaView >
+        </SafeAreaView>
     );
 }
