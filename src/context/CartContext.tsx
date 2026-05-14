@@ -638,7 +638,7 @@ export function CartProvider({
       {children}
       <WeightScaleModal
         product={pendingWeightedProduct}
-        idCaddie={caddieSession?.idCaddie}
+        idCaddie={caddieSession?.idCaddie ?? "cmoa8urxy000434wjtitwr3mj"}
         onConfirm={confirmWeight}
         onClose={() => setPendingWeightedProduct(null)}
       />
