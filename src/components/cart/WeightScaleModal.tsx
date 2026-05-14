@@ -34,7 +34,7 @@ const MAX_POLL_ATTEMPTS = 20;
 
 export default function WeightScaleModal({
   product,
-  idCaddie="cmoa8urxy000434wjtitwr3mj",
+  idCaddie = "cmoa8urxy000434wjtitwr3mj",
   onConfirm,
   onClose,
 }: WeightScaleModalProps) {
@@ -51,8 +51,11 @@ export default function WeightScaleModal({
   // Refs so interval callbacks always see the latest values without re-registering
   const pollAttemptsRef = useRef(0);
   const lastReadingIdRef = useRef<string | null>(null);
+  const lastWeightRef = useRef<number | null>(null);
   const animIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const socketRef = useRef<any>(null);
+
   const stopAnimation = () => {
     if (animIntervalRef.current) {
       clearInterval(animIntervalRef.current);
@@ -87,74 +90,187 @@ export default function WeightScaleModal({
     }, 50);
   };
 
-useEffect(() => {
-  if (!product) return;
+  useEffect(() => {
+    if (!product) return;
 
-  setWeight(0);
-  setIsMeasuring(true);
-  setError(null);
+    console.log(
+      "[WS INIT] Starting weight measurement for product:",
+      product.name,
+    );
 
-  pollAttemptsRef.current = 0;
-  lastReadingIdRef.current = null;
+    setWeight(0);
+    setIsMeasuring(true);
+    setError(null);
 
-  Animated.parallel([
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 300,
-      useNativeDriver: true,
-    }),
-    Animated.timing(slideAnim, {
-      toValue: 0,
-      duration: 400,
-      useNativeDriver: true,
-    }),
-  ]).start();
+    pollAttemptsRef.current = 0;
+    lastReadingIdRef.current = null;
+    lastWeightRef.current = null;
 
-  Animated.loop(
-    Animated.sequence([
-      Animated.timing(pulseAnim, {
-        toValue: 1.1,
-        duration: 800,
-        useNativeDriver: true,
-      }),
-      Animated.timing(pulseAnim, {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 800,
+        duration: 300,
         useNativeDriver: true,
       }),
-    ]),
-  ).start();
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 400,
+        useNativeDriver: true,
+      }),
+    ]).start();
 
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ]),
+    ).start();
 
-  console.log("[WS] listening for weight updates:", idCaddie);
+    if (!idCaddie) {
+      console.log("[WS] No idCaddie provided, cannot connect to scale");
+      return;
+    }
 
-  const socket = io("https://hanouty-api-docs-ahsv.onrender.com/walkout", {
-    transports: ["websocket"],
-  });
+    console.log("[WS] Connecting with idCaddie:", idCaddie);
 
-  socket.on("connect", () => {
-    socket.emit("walkout.subscribe", { idCaddie });
-  });
+    const socket = io("https://hanouty-api-docs-ahsv.onrender.com/walkout", {
+      transports: ["websocket"],
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      reconnectionAttempts: 5,
+    });
 
-  socket.on("weight:update", (data:any) => {
-    console.log("[WS weight]", data);
+    socketRef.current = socket;
 
-    const reading = Array.isArray(data) ? data[0] : data;
+    socket.on("connect", () => {
+      console.log("[WS] Socket connected, subscribing to idCaddie:", idCaddie);
+      socket.emit("walkout.subscribe", { idCaddie });
+    });
 
-    if (!reading?.weightKg) return;
+    socket.on("connect_error", (error) => {
+      console.error("[WS] Connection error:", error);
+      setError(t("cart.scale_connection_failed") || "Scale connection failed");
+    });
 
-    stopAnimation();
-    setIsMeasuring(false);
-    setWeight(reading.weightKg);
+    socket.on("disconnect", (reason) => {
+      console.log("[WS] Socket disconnected:", reason);
+    });
 
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  });
+    socket.on("weight:update", (data) => {
+      console.log(
+        "[WS weight:update] Raw data:",
+        JSON.stringify(data, null, 2),
+      );
 
-  return () => {
-    socket.disconnect();
-    stopAnimation();
-  };
-}, [product, idCaddie]);
+      if (!data) {
+        console.log("[WS weight:update] No data received");
+        return;
+      }
+
+      // Handle both array and object responses
+      const reading = Array.isArray(data) ? data[0] : data;
+
+      if (!reading) {
+        console.log("[WS weight:update] No reading in data");
+        return;
+      }
+
+      console.log(
+        "[WS weight:update] Reading object:",
+        JSON.stringify(reading, null, 2),
+      );
+
+      // Check if stable
+      const stable = reading.isStable === true || reading.stable === true;
+      console.log("[WS weight:update] Stable:", stable);
+
+      if (!stable) {
+        console.log("[WS weight:update] Weight is unstable, skipping");
+        return;
+      }
+
+      // Try multiple weight field names (be flexible with the API response)
+      const rawWeight =
+        reading.weightKg ??
+        reading.weight ??
+        reading.poids ??
+        reading.weightGrams;
+
+      console.log("[WS weight:update] Raw weight value:", rawWeight);
+
+      if (rawWeight == null) {
+        console.log(
+          "[WS weight:update] Missing weight field (tried: weightKg, weight, poids, weightGrams)",
+        );
+        return;
+      }
+
+      let nextWeight = Number(rawWeight);
+
+      // If weightGrams, convert to kg
+      if (
+        reading.weightGrams &&
+        !reading.weightKg &&
+        !reading.weight &&
+        !reading.poids
+      ) {
+        nextWeight = nextWeight / 1000;
+        console.log(
+          "[WS weight:update] Converted from grams to kg:",
+          nextWeight,
+        );
+      }
+
+      console.log("[WS weight:update] Parsed weight:", nextWeight);
+
+      if (isNaN(nextWeight)) {
+        console.log("[WS weight:update] Invalid weight (NaN)");
+        return;
+      }
+
+      if (lastWeightRef.current === nextWeight) {
+        console.log("[WS weight:update] Same weight as last reading, skipping");
+        return;
+      }
+
+      lastWeightRef.current = nextWeight;
+
+      console.log("[WS weight:update] Setting weight to:", nextWeight);
+
+      stopAnimation();
+      stopPolling();
+
+      setWeight(parseFloat(nextWeight.toFixed(3)));
+      setIsMeasuring(false);
+      setError(null);
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    });
+
+    socket.on("error", (error) => {
+      console.error("[WS] Socket error:", error);
+      setError(t("cart.scale_error") || "Scale error occurred");
+    });
+
+    return () => {
+      console.log("[WS CLEANUP] Cleaning up socket and animations");
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      stopAnimation();
+      stopPolling();
+    };
+  }, [product, idCaddie, t]);
 
   if (!product) return null;
 
@@ -367,11 +483,29 @@ useEffect(() => {
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
               >
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.brand, }} />
-                <Text style={{ fontSize: 14, fontWeight: "600", color: theme.muted, }}>{idCaddie ? t("cart.waiting_scale") : t("cart.place_on_scale")}</Text>
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: theme.brand,
+                  }}
+                />
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: "600",
+                    color: theme.muted,
+                  }}
+                >
+                  {idCaddie
+                    ? t("cart.waiting_scale")
+                    : t("cart.place_on_scale")}
+                </Text>
               </View>
             ) : (
-              <TouchableOpacity onPress={() => onConfirm(weight)}
+              <TouchableOpacity
+                onPress={() => onConfirm(weight)}
                 style={{
                   width: "100%",
                   height: 56,
