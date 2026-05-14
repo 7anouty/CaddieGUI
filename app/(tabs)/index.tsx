@@ -334,14 +334,6 @@ export default function HomeScreen() {
                   </View>
                   <View style={{ padding: 12, gap: 4 }}>
                     <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }} numberOfLines={1}>{offre.titreOffre}</Text>
-                    {offre.prixPromo != null && (
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>{offre.prixPromo} DA</Text>
-                        {offre.ancienPrix > 0 && (
-                          <Text style={{ color: theme.muted, fontSize: 11, textDecorationLine: "line-through" }}>{offre.ancienPrix} DA</Text>
-                        )}
-                      </View>
-                    )}
                   </View>
                 </TouchableOpacity>
               ))}
