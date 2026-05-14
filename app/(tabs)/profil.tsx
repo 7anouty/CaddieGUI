@@ -1,5 +1,6 @@
+import { fideliteApi } from "@/src/api/fidelite";
+import { paymentsApi } from "@/src/api/payments";
 import { productsApi } from "@/src/api/products";
-import { recusApi } from "@/src/api/recus";
 import Header from "@/src/components/Header";
 import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
@@ -20,6 +21,7 @@ import {
   Dimensions,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -187,25 +189,25 @@ const MAX_RING_PTS = 5000;
 
 export default function ProfilScreen() {
   const { t } = useTranslation();
-  const { client, signOut, points: authPoints, walletBalance } = useAuth();
+  const { client, signOut, points: authPoints, walletBalance, toggleFavorite } = useAuth();
   const { updateCartePaiement } = useUserContext();
 
   // ── Local stubs for features not yet on the backend ──
-  // addPoints: dev-only debug button — no-op in production
-  const addPoints = (_amount: number) => {
-    console.debug("[Profil] addPoints called — no backend endpoint available");
-  };
-  // topUpWallet: no payment endpoint exists yet — show placeholder
-  const topUpWallet = async (_amount: number) => {
-    Alert.alert(
-      "Bientôt disponible",
-      "Le rechargement du wallet sera disponible prochainement.",
-    );
-  };
-  // toggleFavorite: favorites are read from client.favorites (server-side),
-  // toggling requires a dedicated endpoint not yet in the API.
-  const toggleFavorite = (_product: { id: any }) => {
-    showToast("Favoris", "La gestion des favoris sera bientôt disponible.");
+  const topUpWallet = async (amount: number) => {
+    try {
+      const res = await paymentsApi.walletTopUp(amount);
+      const checkoutUrl: string | undefined = res?.data?.data?.checkoutUrl;
+      if (checkoutUrl) {
+        await Linking.openURL(checkoutUrl);
+      } else {
+        Alert.alert("Erreur", "Aucune URL de paiement reçue. Réessayez.");
+      }
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ??
+        "Impossible de lancer le rechargement. Vérifiez votre connexion.";
+      Alert.alert("Erreur", msg);
+    }
   };
 
   const displayPoints = authPoints ?? 0;
@@ -265,10 +267,11 @@ export default function ProfilScreen() {
 
   const handleToggleFavorite = React.useCallback(
     (product: Product) => {
-      toggleFavorite({ id: Number(product.id) || (product.id as any) });
-      showToast("Retiré des favoris");
+      const isFav = favoriteIds.has(String(product.id));
+      toggleFavorite({ id: product.id });
+      showToast(isFav ? "Retiré des favoris" : "Ajouté aux favoris", product.name);
     },
-    [toggleFavorite],
+    [toggleFavorite, favoriteIds],
   );
   const initiales =
     `${client?.prenom?.[0] ?? ""}${client?.nom?.[0] ?? ""}`.toUpperCase();
@@ -297,19 +300,52 @@ export default function ProfilScreen() {
   const fetchHistory = useCallback(async () => {
     try {
       setLoadingHistory(true);
-      // Both points history and wallet history come from receipts —
-      // /fidelite/* endpoints don't exist on the backend.
-      const recRes = await recusApi.getAll();
-      const recData = Array.isArray(recRes)
-        ? recRes
-        : ((recRes as any)?.data ?? []);
+      const [pointsRes, ordersRes] = await Promise.allSettled([
+        fideliteApi.getHistory(),
+        paymentsApi.getAll(),
+      ]);
 
-      setPointsHistory(recData);
-      setWalletHistory(recData.slice(0, 5));
-    } catch (err) {
-      console.log("[Profil] Failed to fetch history", err);
-      setPointsHistory([]);
-      setWalletHistory([]);
+      // ── Points history ────────────────────────────────────────────────
+      if (pointsRes.status === "fulfilled") {
+        const raw: any[] = Array.isArray(pointsRes.value)
+          ? pointsRes.value
+          : ((pointsRes.value as any)?.data ?? []);
+        setPointsHistory(
+          raw.map((txn: any) => ({
+            id: txn.idTxn,
+            amount: txn.type === "EARN" ? txn.points : -txn.points,
+            description:
+              txn.source === "checkout"
+                ? "Points gagnés à l'achat"
+                : txn.source === "discount"
+                  ? "Réduction appliquée"
+                  : txn.type === "EARN"
+                    ? "Gain de points"
+                    : "Utilisation de points",
+            createdAt: txn.createdAt,
+          }))
+        );
+      } else {
+        setPointsHistory([]);
+      }
+
+      // ── Wallet transaction history (payment orders) ───────────────────
+      if (ordersRes.status === "fulfilled") {
+        const raw: any[] = Array.isArray(ordersRes.value)
+          ? ordersRes.value
+          : ((ordersRes.value as any)?.data ?? []);
+        setWalletHistory(
+          raw
+            .filter((o: any) => o.statut === "PAID")
+            .map((o: any) => ({
+              id: o.idOrder,
+              total: o.montant,
+              createdAt: o.paidAt ?? o.createdAt,
+            }))
+        );
+      } else {
+        setWalletHistory([]);
+      }
     } finally {
       setLoadingHistory(false);
     }
@@ -432,11 +468,11 @@ export default function ProfilScreen() {
     label: string;
     icone: React.ComponentProps<typeof Feather>["name"];
   }[] = [
-    { id: "infos", label: "Infos", icone: "user" },
-    { id: "points", label: "Points", icone: "star" },
-    { id: "wallet", label: "Wallet", icone: "wallet" },
-    { id: "favoris", label: "Favoris", icone: "heart" },
-  ];
+      { id: "infos", label: "Infos", icone: "user" },
+      { id: "points", label: "Points", icone: "star" },
+      { id: "wallet", label: "Wallet", icone: "wallet" },
+      { id: "favoris", label: "Favoris", icone: "heart" },
+    ];
 
   const createdAt = client?.createdAt ? new Date(client.createdAt) : null;
   const infoRows: {
@@ -445,55 +481,55 @@ export default function ProfilScreen() {
     valeur: string | undefined;
     isEditable?: boolean;
   }[] = [
-    {
-      icone: "user",
-      label: t("profile.fullName"),
-      valeur: `${client?.prenom ?? ""} ${client?.nom ?? ""}`.trim() || "—",
-      isEditable: true,
-    },
-    {
-      icone: "at-sign",
-      label: t("profile.username"),
-      valeur: client?.username,
-      isEditable: true,
-    },
-    {
-      icone: "phone",
-      label: t("profile.phone"),
-      valeur: client?.numTelephone,
-      isEditable: true,
-    },
-    {
-      icone: "mail",
-      label: t("profile.email"),
-      valeur: client?.email,
-      isEditable: false,
-    },
-    {
-      icone: "alert-triangle",
-      label: "Allergies",
-      valeur:
-        client?.allergies && client.allergies.length > 0
-          ? client.allergies.join(", ")
-          : "Aucune",
-      isEditable: true,
-    },
-    {
-      icone: "settings",
-      label: "Préférences",
-      valeur:
-        client?.preferences && client.preferences.length > 0
-          ? client.preferences.join(", ")
-          : "Aucune",
-      isEditable: true,
-    },
-    {
-      icone: "calendar",
-      label: t("profile.memberSince"),
-      valeur: createdAt ? formatDate(createdAt) : "—",
-      isEditable: false,
-    },
-  ];
+      {
+        icone: "user",
+        label: t("profile.fullName"),
+        valeur: `${client?.prenom ?? ""} ${client?.nom ?? ""}`.trim() || "—",
+        isEditable: true,
+      },
+      {
+        icone: "at-sign",
+        label: t("profile.username"),
+        valeur: client?.username,
+        isEditable: true,
+      },
+      {
+        icone: "phone",
+        label: t("profile.phone"),
+        valeur: client?.numTelephone,
+        isEditable: true,
+      },
+      {
+        icone: "mail",
+        label: t("profile.email"),
+        valeur: client?.email,
+        isEditable: false,
+      },
+      {
+        icone: "alert-triangle",
+        label: "Allergies",
+        valeur:
+          client?.allergies && client.allergies.length > 0
+            ? client.allergies.join(", ")
+            : "Aucune",
+        isEditable: true,
+      },
+      {
+        icone: "settings",
+        label: "Préférences",
+        valeur:
+          client?.preferences && client.preferences.length > 0
+            ? client.preferences.join(", ")
+            : "Aucune",
+        isEditable: true,
+      },
+      {
+        icone: "calendar",
+        label: t("profile.memberSince"),
+        valeur: createdAt ? formatDate(createdAt) : "—",
+        isEditable: false,
+      },
+    ];
 
   return (
     <SafeAreaView
@@ -844,30 +880,6 @@ export default function ProfilScreen() {
                     exclusifs.
                   </Text>
 
-                  {progressRatio < 1 && (
-                    <TouchableOpacity
-                      onPress={() => addPoints(100)}
-                      style={{
-                        marginTop: 16,
-                        paddingVertical: 8,
-                        paddingHorizontal: 16,
-                        backgroundColor: theme.brandSoft,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: theme.border,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: theme.brand,
-                          fontSize: 11,
-                          fontWeight: "800",
-                        }}
-                      >
-                        SIMULER +100 POINTS
-                      </Text>
-                    </TouchableOpacity>
-                  )}
                 </View>
 
                 {/* Historique */}
@@ -1637,13 +1649,12 @@ export default function ProfilScreen() {
                       );
                       return;
                     }
-                    await topUpWallet(amt);
+                    // Close the modal first, then open the Chargily checkout
+                    // page. The payment gateway will redirect back on success
+                    // — no premature "rechargé" alert here.
                     setWalletModalVisible(false);
                     setTopUpAmount("");
-                    Alert.alert(
-                      "Succès",
-                      `Votre wallet a été rechargé de ${amt} DA.`,
-                    );
+                    await topUpWallet(amt);
                   }}
                   style={{
                     backgroundColor: theme.brand,

@@ -1,6 +1,5 @@
 import { offresApi } from "@/src/api/offres";
 import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
-import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import HeroCard from "@/src/components/HeroCard";
 import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
@@ -15,12 +14,11 @@ import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
   Image,
-  Keyboard,
   Modal,
   Platform,
   ScrollView,
@@ -193,8 +191,7 @@ export default function HomeScreen() {
   const displayUser = client;
   const iconBg = theme.brandSoft;
 
-  // ── Search ──────────────────────────────────────────────────────────────
-  const [search, setSearch] = useState("");
+  // Search moved to dedicated search tab
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [showScanner, setShowScanner] = useState(false);
 
@@ -204,13 +201,6 @@ export default function HomeScreen() {
       setAllProducts(mapped);
     }).catch(() => { });
   }, []);
-
-  const searchResults = useMemo(() => {
-    if (!search.trim()) return [];
-    return allProducts.filter((p) =>
-      p.name.toLowerCase().includes(search.toLowerCase())
-    ).slice(0, 8);
-  }, [search, allProducts]);
 
   // ── Offres ──────────────────────────────────────────────────────────────
   const [offres, setOffres] = useState<any[]>([]);
@@ -240,50 +230,41 @@ export default function HomeScreen() {
     setQrTimestamp(Date.now());
   }, []);
 
-  // Frequently bought together
+  // Recommendation strip — random slice of real products from the backend
   const [recProducts, setRecProducts] = useState<Product[]>([]);
   const [recLoading, setRecLoading] = useState(true);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setRecLoading(false);
-      return;
-    }
-
     let cancelled = false;
     (async () => {
       try {
-        const recs = await recommandationsApi.getMine();
-        const recsArray = Array.isArray(recs) ? recs : [];
-        if (recsArray.length === 0) {
-          setRecLoading(false);
-          return;
-        }
-
-        // Fetch products for the first recommendation
-        const products = await recommandationsApi.listProducts(
-          recsArray[0].idRecommandation ?? recsArray[0].id,
+        const all = await productsApi.getAll();
+        if (cancelled) return;
+        const mapped = (Array.isArray(all) ? all : []).map((p: any) =>
+          mapBackendProduct(p),
         );
-        if (!cancelled) {
-          const mapped = (Array.isArray(products) ? products : []).map(
-            (p: any) => mapBackendProduct(p.produit ?? p),
-          );
-          setRecProducts(mapped);
-
-          // Mark as consulted
-          const recId = recsArray[0].idRecommandation ?? recsArray[0].id;
-          if (recId) recommandationsApi.markConsulted(recId).catch(() => { });
+        // Seeded shuffle so the strip looks different each session
+        const seed = Date.now() & 0xffff;
+        const shuffled = mapped.slice().sort(() => {
+          // simple deterministic-ish sort using the seed
+          return Math.sin(seed + mapped.indexOf(mapped[0])) - 0.5;
+        });
+        // Actually use a proper seeded shuffle
+        let s = seed;
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          s = (s * 1664525 + 1013904223) & 0xffffffff;
+          const j = Math.abs(s) % (i + 1);
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
         }
+        setRecProducts(shuffled.slice(0, 10));
       } catch {
-        // Recommendations are optional -- graceful degradation
+        // Recommendations are optional — graceful degradation
       } finally {
         if (!cancelled) setRecLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Recent purchases from real API ──────────────────────────────────────
   const recentPurchases = purchases.slice(0, 3);
@@ -317,52 +298,6 @@ export default function HomeScreen() {
         <Header title="ACCUEIL" />
         <HeroCard points={displayPoints} />
 
-        {/* ── Search Bar ── */}
-        <View style={{ marginHorizontal: 16, marginTop: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: theme.card, borderRadius: 20, paddingHorizontal: 16, paddingVertical: Platform.OS === "ios" ? 14 : 8, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
-            <Feather name="search" size={18} color={theme.muted} />
-            <TextInput
-              placeholder="Chercher un produit..."
-              placeholderTextColor={theme.muted}
-              value={search}
-              onChangeText={setSearch}
-              style={{ flex: 1, color: theme.ink, fontSize: 15, fontWeight: "600" }}
-              returnKeyType="search"
-              onSubmitEditing={Keyboard.dismiss}
-            />
-            {search.length > 0 ? (
-              <TouchableOpacity onPress={() => setSearch("")}>
-                <Feather name="x-circle" size={18} color={theme.muted} />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity onPress={() => setShowScanner(true)} style={{ backgroundColor: theme.brandSoft, padding: 6, borderRadius: 10 }}>
-                <Feather name="maximize" size={16} color={theme.brand} />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Search results dropdown */}
-          {searchResults.length > 0 && (
-            <View style={{ backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.border, marginTop: 4, overflow: "hidden" }}>
-              {searchResults.map((p, idx) => (
-                <TouchableOpacity
-                  key={p.id}
-                  onPress={() => { setSearch(""); router.push(`/(cart)/product/${p.id}` as any); }}
-                  style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: idx < searchResults.length - 1 ? 1 : 0, borderBottomColor: theme.border, gap: 12 }}
-                >
-                  <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.brandSoft, alignItems: "center", justifyContent: "center" }}>
-                    <Feather name="package" size={16} color={theme.brand} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "700" }} numberOfLines={1}>{p.name}</Text>
-                    <Text style={{ color: theme.muted, fontSize: 12 }}>{p.unit}</Text>
-                  </View>
-                  <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>{p.price} DA</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
 
         {/* ── Offres du moment ── */}
         {offres.length > 0 && (
@@ -382,18 +317,32 @@ export default function HomeScreen() {
                   key={offre.idOffre ?? offre.id}
                   onPress={() => router.push("/(tabs)/offre" as any)}
                   activeOpacity={0.85}
-                  style={{ backgroundColor: theme.card, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: theme.border, width: 200, gap: 8 }}
+                  style={{ backgroundColor: theme.card, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: theme.border, width: 200, gap: 0 }}
                 >
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <View style={{ backgroundColor: theme.brandSoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                      <Text style={{ color: theme.brand, fontSize: 12, fontWeight: "900" }}>-{offre.pourcentageReduction}%</Text>
-                    </View>
-                    <Feather name="tag" size={14} color={theme.muted} />
+                  {/* Offre banner image */}
+                  <View style={{ height: 100, backgroundColor: theme.brandSoft, alignItems: "center", justifyContent: "center" }}>
+                    {offre.offreImg ? (
+                      <Image source={{ uri: offre.offreImg }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                    ) : (
+                      <Feather name="tag" size={36} color={theme.brand} />
+                    )}
+                    {offre.tauxReduction > 0 && (
+                      <View style={{ position: "absolute", top: 8, left: 8, backgroundColor: theme.danger, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                        <Text style={{ color: "#FFF", fontSize: 11, fontWeight: "900" }}>-{offre.tauxReduction}%</Text>
+                      </View>
+                    )}
                   </View>
-                  <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }} numberOfLines={1}>{offre.titre}</Text>
-                  {offre.description && (
-                    <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>{offre.description}</Text>
-                  )}
+                  <View style={{ padding: 12, gap: 4 }}>
+                    <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }} numberOfLines={1}>{offre.titreOffre}</Text>
+                    {offre.prixPromo != null && (
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>{offre.prixPromo} DA</Text>
+                        {offre.ancienPrix > 0 && (
+                          <Text style={{ color: theme.muted, fontSize: 11, textDecorationLine: "line-through" }}>{offre.ancienPrix} DA</Text>
+                        )}
+                      </View>
+                    )}
+                  </View>
                 </TouchableOpacity>
               ))}
             </ScrollView>

@@ -28,8 +28,9 @@ import { CATEGORIES, Product, mapBackendProduct } from "../../src/data/products"
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_COUNT = 2;
-const CARD_MARGIN = 8;
-const CARD_WIDTH = SCREEN_WIDTH / 2 - 24;
+const CARD_GAP = 12;
+const CARD_PADDING = 16;
+const CARD_WIDTH = (SCREEN_WIDTH - CARD_PADDING * 2 - CARD_GAP) / COLUMN_COUNT;
 
 const RatingStars = ({ rating, max = 5, onRate, size = 12, theme }: any) => {
   return (
@@ -371,8 +372,8 @@ export default function SearchScreen() {
         ListHeaderComponent={renderHeader}
         numColumns={COLUMN_COUNT}
         columnWrapperStyle={{
-          justifyContent: "space-between",
-          paddingHorizontal: 16,
+          gap: CARD_GAP,
+          paddingHorizontal: CARD_PADDING,
         }}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}

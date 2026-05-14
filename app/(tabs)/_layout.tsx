@@ -74,11 +74,11 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="index" options={{ title: "Accueil", tabBarIcon: ({ focused }) => <TabIcon name="home" focused={focused} theme={theme} /> }} />
         <Tabs.Screen name="panier" options={{ title: "Panier", tabBarIcon: ({ focused }) => <CartIcon focused={focused} badge={totalItems} theme={theme} /> }} />
+        <Tabs.Screen name="search" options={{ title: "Recherche", tabBarIcon: ({ focused }) => <TabIcon name="search" focused={focused} theme={theme} /> }} />
         <Tabs.Screen name="chat" options={{ title: "Chat", tabBarIcon: ({ focused }) => <TabIcon name="message-circle" focused={focused} theme={theme} /> }} />
         <Tabs.Screen name="profil" options={{ title: "Profil", tabBarIcon: ({ focused }) => <TabIcon name="user" focused={focused} theme={theme} /> }} />
 
         {/* Hidden but still routable */}
-        <Tabs.Screen name="search" options={{ href: null }} />
         <Tabs.Screen name="favoris" options={{ href: null }} />
         <Tabs.Screen name="recommandations" options={{ href: null }} />
         <Tabs.Screen name="offre" options={{ href: null }} />

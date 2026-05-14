@@ -67,27 +67,40 @@ function OffreSection({ offre, theme, onProductPress, onAddToCart }: OffreSectio
         }}
       >
         <View style={{ flex: 1 }}>
+          {/* Banner image */}
+          {offre.offreImg && (
+            <Image
+              source={{ uri: offre.offreImg }}
+              style={{ width: "100%", height: 140, borderRadius: 20, marginBottom: 10 }}
+              resizeMode="cover"
+            />
+          )}
           <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900" }}>
-            {offre.titre}
+            {offre.titreOffre}
           </Text>
-          {offre.description && (
-            <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>
-              {offre.description}
-            </Text>
+          {offre.prixPromo != null && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
+              <Text style={{ color: theme.brand, fontSize: 15, fontWeight: "900" }}>{offre.prixPromo} DA</Text>
+              {offre.ancienPrix > 0 && (
+                <Text style={{ color: theme.muted, fontSize: 13, textDecorationLine: "line-through" }}>{offre.ancienPrix} DA</Text>
+              )}
+            </View>
           )}
         </View>
-        <View
-          style={{
-            backgroundColor: theme.brandSoft,
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            borderRadius: 12,
-          }}
-        >
-          <Text style={{ color: theme.brand, fontSize: 12, fontWeight: "800" }}>
-            -{offre.pourcentageReduction}%
-          </Text>
-        </View>
+        {offre.tauxReduction > 0 && (
+          <View
+            style={{
+              backgroundColor: theme.danger,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 12,
+            }}
+          >
+            <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "800" }}>
+              -{offre.tauxReduction}%
+            </Text>
+          </View>
+        )}
       </View>
 
       {loading ? (
@@ -137,7 +150,7 @@ function OffreSection({ offre, theme, onProductPress, onAddToCart }: OffreSectio
                       color={theme.brand}
                     />
                   )}
-                  {offre.pourcentageReduction && (
+                  {offre.tauxReduction > 0 && (
                     <View
                       style={{
                         position: "absolute",
