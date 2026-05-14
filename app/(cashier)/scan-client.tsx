@@ -1,16 +1,24 @@
-import { Utilisateur } from "@/interfaces/interfaces";
-// Backend APIs removed
+import { paniersApi } from "@/src/api/paniers";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Dimensions, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, Vibration, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Dimensions,
+  Platform,
+  ScrollView,
+  StatusBar,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Vibration,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-const USER_KEY = "caddie_user";
 
 export default function ScanClientScreen() {
   const { t } = useTranslation();
@@ -22,68 +30,32 @@ export default function ScanClientScreen() {
 
   const [manualId, setManualId] = useState("");
   const [loading, setLoading] = useState(false);
-  const [foundUser, setFoundUser] = useState<Utilisateur | null>(null);
 
   const screenBg = theme.screen;
 
   const lookupManual = async () => {
     if (!manualId.trim()) return;
+
     setLoading(true);
 
-    // Dev bypass
-    if (manualId.trim() === "admin" || manualId.trim() === "u_1234567890") {
-      setFoundUser({
-        idUtilisateur: manualId.trim(),
-        prenom: manualId.trim() === "admin" ? "Dev" : "Test",
-        nom: manualId.trim() === "admin" ? "Admin" : "User",
-        username: manualId.trim(),
-        numTelephone: "0600000000",
-        points: 9999,
-        couponsUtilises: [],
-        methodePaiement: "Espèces",
-      } as unknown as Utilisateur);
+    try {
+      const res = await paniersApi.claim(manualId.trim());
+
+      const panier = res.data ?? res;
+
+      router.navigate({
+        pathname: "/(cashier)" as any,
+        params: {
+          panier: JSON.stringify(panier),
+        },
+      });
+    } catch (err: any) {
+      Alert.alert(t("cashier.clientNotFound"), "QR panier invalide ou expiré");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    await new Promise((r) => setTimeout(r, 600));
-    const raw = await SecureStore.getItemAsync(USER_KEY);
-    let found = false;
-
-    if (raw) {
-      try {
-        const u: Utilisateur = JSON.parse(raw);
-        if (
-          u.idUtilisateur === manualId.trim() ||
-          u.username.toLowerCase() === manualId.trim().toLowerCase() ||
-          (u.numTelephone && u.numTelephone.includes(manualId.trim()))
-        ) {
-          setFoundUser(u);
-          found = true;
-        }
-      } catch {
-        // Not JSON -- fall through to plain ID lookup
-      }
-    }
-
-    // API lookup removed
-
-    if (!found) {
-      Alert.alert(
-        t("cashier.clientNotFound"),
-        t("cashier.clientNotFoundDesc", { id: manualId.trim() }),
-      );
-    }
-    setLoading(false);
   };
 
-  const confirm = () => {
-    if (!foundUser) return;
-    router.navigate({
-      pathname: "/(cashier)" as any,
-      params: { selectedClient: JSON.stringify(foundUser) },
-    });
-  };
 
   const handleSignOut = () => {
     Alert.alert(t("cashier.signOutTitle"), t("cashier.signOutDesc"), [
@@ -99,12 +71,6 @@ export default function ScanClientScreen() {
       },
     ]);
   };
-
-  const initials = foundUser
-    ? `${foundUser.prenom?.[0] ?? ""}${foundUser.nom?.[0] ?? ""}`.toUpperCase() ||
-    "??"
-    : "??";
-
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: screenBg }}
@@ -274,176 +240,6 @@ export default function ScanClientScreen() {
               </TouchableOpacity>
             </View>
           </View>
-
-          {foundUser && (
-            <View
-              style={{
-                backgroundColor: theme.card,
-                borderRadius: 36,
-                borderWidth: 1,
-                borderColor: theme.brand + "40",
-                padding: 32,
-                gap: 28,
-                shadowColor: "#000",
-                shadowOpacity: 0.08,
-                shadowRadius: 24,
-                elevation: 6,
-              }}
-            >
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 20 }}
-              >
-                <LinearGradient
-                  colors={[theme.brand, theme.brandDeep]}
-                  style={{
-                    width: 76,
-                    height: 76,
-                    borderRadius: 38,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: "#FFFFFF",
-                      fontSize: 28,
-                      fontWeight: "900",
-                    }}
-                  >
-                    {initials}
-                  </Text>
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      color: theme.ink,
-                      fontSize: 22,
-                      fontWeight: "900",
-                    }}
-                  >
-                    {foundUser.prenom} {foundUser.nom}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.brand,
-                      fontSize: 14,
-                      fontWeight: "800",
-                      marginTop: 4,
-                    }}
-                  >
-                    @{foundUser.username}
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    backgroundColor: theme.brandSoft,
-                    borderRadius: 18,
-                    padding: 12,
-                  }}
-                >
-                  <Feather name="check-circle" size={28} color={theme.brand} />
-                </View>
-              </View>
-
-              <View style={{ flexDirection: "row", gap: 14 }}>
-                {[
-                  {
-                    label: "Points",
-                    value: (foundUser.points ?? 0).toLocaleString(),
-                    icon: "star" as const,
-                  },
-                  {
-                    label: "Coupons",
-                    value: String(
-                      foundUser.couponsUtilises?.filter(
-                        (c) => c.status === "active",
-                      ).length ?? 0,
-                    ),
-                    icon: "tag" as const,
-                  },
-                  {
-                    label: "Paiement",
-                    value: foundUser.methodePaiement
-                      ? foundUser.methodePaiement.split(" ")[0]
-                      : "Espèces",
-                    icon: "credit-card" as const,
-                  },
-                ].map((stat) => (
-                  <View
-                    key={stat.label}
-                    style={{
-                      flex: 1,
-                      backgroundColor: theme.brandSoft,
-                      borderRadius: 20,
-                      paddingVertical: 18,
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <Feather name={stat.icon} size={18} color={theme.brand} />
-                    <Text
-                      style={{
-                        color: theme.ink,
-                        fontSize: 17,
-                        fontWeight: "900",
-                      }}
-                    >
-                      {stat.value}
-                    </Text>
-                    <Text
-                      style={{
-                        color: theme.muted,
-                        fontSize: 10,
-                        fontWeight: "800",
-                        textTransform: "uppercase",
-                        letterSpacing: 0.5,
-                      }}
-                    >
-                      {stat.label}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-
-              <TouchableOpacity
-                onPress={confirm}
-                activeOpacity={0.85}
-                style={{
-                  borderRadius: 22,
-                  overflow: "hidden",
-                  elevation: 8,
-                  shadowColor: theme.brand,
-                  shadowOpacity: 0.3,
-                  shadowRadius: 16,
-                }}
-              >
-                <LinearGradient
-                  colors={[theme.brand, theme.brandDeep]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={{
-                    paddingVertical: 20,
-                    alignItems: "center",
-                    flexDirection: "row",
-                    justifyContent: "center",
-                    gap: 12,
-                  }}
-                >
-                  <Feather name="user-check" size={20} color="#FFFFFF" />
-                  <Text
-                    style={{
-                      color: "#FFFFFF",
-                      fontWeight: "900",
-                      fontSize: 18,
-                      letterSpacing: 0.5,
-                    }}
-                  >
-                    {t("cashier.confirmClient")}
-                  </Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
-          )}
 
           <TouchableOpacity
             onPress={() =>

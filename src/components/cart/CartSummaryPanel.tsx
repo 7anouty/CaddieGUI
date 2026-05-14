@@ -7,6 +7,9 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import QRCode from "react-native-qrcode-svg";
+import { ActivityIndicator, Modal } from "react-native";
+import { paniersApi } from "@/src/api/paniers";
 import {
   Animated,
   Image,
@@ -45,6 +48,9 @@ export default function CartSummaryPanel({
   const [discountOpen, setDiscountOpen] = useState(false);
   const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
   const [loadingDiscount, setLoadingDiscount] = useState<number | null>(null);
+  const [qrModal, setQrModal] = useState(false);
+  const [qrToken, setQrToken] = useState<string | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
   const discountMap: Record<number, number> = {
     5: 10000,
     10: 20000,
@@ -71,6 +77,27 @@ export default function CartSummaryPanel({
     }).start();
 
     setCartOpen(!cartOpen);
+  };
+
+  const handleCheckout = async () => {
+    if (!panierId) {
+      showToast("Panier introuvable", "error");
+      return;
+    }
+
+    setQrLoading(true);
+    setQrModal(true);
+
+    try {
+      const res = await paniersApi.getQrToken(panierId as string);
+
+      setQrToken(res?.data?.token ?? panierId);
+    } catch (err) {
+      console.log(err);
+      setQrToken(null);
+    } finally {
+      setQrLoading(false);
+    }
   };
   const applyDiscount = async (percent: number) => {
     try {
@@ -646,11 +673,7 @@ export default function CartSummaryPanel({
 
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={() => {
-            if (items.length > 0) {
-              router.push("/(cart)/checkout" as any);
-            }
-          }}
+          onPress={handleCheckout}
           disabled={items.length === 0}
         >
           <View
@@ -680,10 +703,18 @@ export default function CartSummaryPanel({
               >
                 {t("cart.total").toUpperCase()}
               </Text>
-              <Text style={{ color: C.white, fontSize: 24, fontWeight: "900" }}>
+
+              <Text
+                style={{
+                  color: C.white,
+                  fontSize: 24,
+                  fontWeight: "900",
+                }}
+              >
                 {formatDA(subtotal - savings)}
               </Text>
             </View>
+
             <View
               style={{
                 width: 44,
@@ -698,6 +729,127 @@ export default function CartSummaryPanel({
             </View>
           </View>
         </TouchableOpacity>
+        <Modal
+          visible={qrModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setQrModal(false)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.6)",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 32,
+            }}
+          >
+            <View
+              style={{
+                backgroundColor: theme.card,
+                borderRadius: 28,
+                padding: 32,
+                alignItems: "center",
+                width: "100%",
+                maxWidth: 380,
+                gap: 20,
+              }}
+            >
+              <Text
+                style={{
+                  color: theme.ink,
+                  fontSize: 20,
+                  fontWeight: "900",
+                  textAlign: "center",
+                }}
+              >
+                Montrez ce QR au caissier
+              </Text>
+
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: 14,
+                  textAlign: "center",
+                  lineHeight: 20,
+                }}
+              >
+                Le caissier va scanner ce code pour récupérer votre panier
+                automatiquement.
+              </Text>
+
+              <View
+                style={{
+                  padding: 16,
+                  backgroundColor: "#fff",
+                  borderRadius: 16,
+                }}
+              >
+                {qrLoading ? (
+                  <ActivityIndicator
+                    size="large"
+                    color={theme.brand}
+                    style={{ width: 200, height: 200 }}
+                  />
+                ) : qrToken ? (
+                  <QRCode value={qrToken} size={200} />
+                ) : (
+                  <View
+                    style={{
+                      width: 200,
+                      height: 200,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: theme.danger,
+                        textAlign: "center",
+                        fontWeight: "700",
+                      }}
+                    >
+                      Erreur de génération. Réessayez.
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: 12,
+                  textAlign: "center",
+                }}
+              >
+                Ce code expire dans 15 minutes
+              </Text>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setQrModal(false);
+                  setQrToken(null);
+                }}
+                style={{
+                  backgroundColor: theme.brandSoft,
+                  borderRadius: 16,
+                  paddingVertical: 14,
+                  paddingHorizontal: 32,
+                }}
+              >
+                <Text
+                  style={{
+                    color: theme.brand,
+                    fontWeight: "800",
+                    fontSize: 16,
+                  }}
+                >
+                  Fermer
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </Animated.View>
     </View>
   );

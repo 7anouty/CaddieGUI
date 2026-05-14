@@ -25,11 +25,9 @@ export const paniersApi = {
   // ITEMS
   // ─────────────────────────────────────────────
 
-  listItems: (panierId: string) =>
-    api.get(`/paniers/${panierId}/items`),
+  listItems: (panierId: string) => api.get(`/paniers/${panierId}/items`),
 
-  getItems: (panierId: string) =>
-    api.get(`/paniers/${panierId}/items`),
+  getItems: (panierId: string) => api.get(`/paniers/${panierId}/items`),
 
   addItem: (
     panierId: string,
@@ -86,30 +84,30 @@ export const paniersApi = {
   // CHECKOUT
   // ─────────────────────────────────────────────
 
-  checkout: (
+  checkoutPanier: async (
     panierId: string,
     data?: {
       idTransaction?: string;
-      methodeDePaiement?: string;
     },
-  ) => api.post(`/paniers/${panierId}/checkout`, data),
+  ) => {
+    const response = await api.post(`/paniers/${panierId}/checkout`, data);
+
+    return response.data.data;
+  },
 
   // ─────────────────────────────────────────────
   // RECEIPTS
   // ─────────────────────────────────────────────
 
-  getRecu: (panierId: string) =>
-    api.get(`/paniers/${panierId}/recu`),
+  getRecu: (panierId: string) => api.get(`/paniers/${panierId}/recu`),
 
   // ─────────────────────────────────────────────
   // QR / CLAIM
   // ─────────────────────────────────────────────
 
-  getQrToken: (panierId: string) =>
-    api.get(`/paniers/${panierId}/qr-token`),
+  getQrToken: (panierId: string) => api.get(`/paniers/${panierId}/qr-token`),
 
-  claim: (token: string) =>
-    api.post("/paniers/claim", { token }),
+  claim: (token: string) => api.post("/paniers/claim", { token }),
 };
 
 // ─────────────────────────────────────────────
