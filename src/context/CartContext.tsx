@@ -154,9 +154,7 @@ export function CartProvider({
       const existing = prev.find((i) => i.product?.id === mappedProduct.id);
       if (existing) {
         return prev.map((i) =>
-          i.product?.id === mappedProduct.id
-            ? { ...i, qty: i.qty + 1 }
-            : i,
+          i.product?.id === mappedProduct.id ? { ...i, qty: i.qty + 1 } : i,
         );
       }
       return [...prev, { product: mappedProduct, qty: 1 }];
@@ -189,7 +187,7 @@ export function CartProvider({
 
   useEffect(() => {
     if (!panierId) return;
-
+    console.log("[WS] Initializing socket with panierId:", panierId);
     // Avoid duplicate connections
     if (socketRef.current?.connected) {
       socketRef.current.disconnect();
@@ -401,9 +399,7 @@ export function CartProvider({
         }
 
         setPanierId(id);
-        setCaddieSession((prev) =>
-          prev ? { ...prev, idPanier: id } : null,
-        );
+        setCaddieSession((prev) => (prev ? { ...prev, idPanier: id } : null));
         await hydrateCart(id);
         setIsInitializing(false);
       } catch (err) {
@@ -481,7 +477,9 @@ export function CartProvider({
           if (newQty <= 0) {
             await paniersApi.removeOffer(panierId, idOffre);
           } else {
-            await paniersApi.updateOffer(panierId, idOffre, { qteOffre: newQty });
+            await paniersApi.updateOffer(panierId, idOffre, {
+              qteOffre: newQty,
+            });
           }
         } catch (err) {
           console.error("[Cart] Failed to update/remove offer:", err);
@@ -519,8 +517,7 @@ export function CartProvider({
     async (productId: string) => {
       setCart((prev) =>
         prev.filter(
-          (i) =>
-            i.product?.id !== productId && i.offre?.idOffre !== productId,
+          (i) => i.product?.id !== productId && i.offre?.idOffre !== productId,
         ),
       );
       if (!panierId) return;
