@@ -3,7 +3,6 @@ import { SkeletonCarousel } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -416,7 +415,7 @@ export default function OffresScreen() {
                   onProductPress={(id) => router.push(`/(cart)/product/${id}` as any)}
                   onAddToCart={(p) => {
                     addToCart(p);
-                    console.log("Ajouté au panier", p.name);
+                    showToast("Ajouté au panier", p.name);
                   }}
                 />
               ))}

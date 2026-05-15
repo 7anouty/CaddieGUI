@@ -202,7 +202,7 @@ export default function ProductDetailScreen() {
       .then((data) => {
         setProduct(mapBackendProduct(data as Record<string, any>));
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setIsLoadingProduct(false));
   }, [id]);
 
@@ -263,32 +263,22 @@ export default function ProductDetailScreen() {
     };
   }, [id]);
 
-<<<<<<< HEAD
-  const isFavorite = client?.favoris?.some(
-    (f: { idProduit: string }) => f.idProduit === product?.id
-=======
   function calculateUpdatedRating(
     currentAverage: number,
     currentCount: number,
     newRating: number,
     previousUserRating?: number,
   ) {
-    // User already rated before
     if (previousUserRating) {
       const total =
         currentAverage * currentCount - previousUserRating + newRating;
-
       return {
         average: Number((total / currentCount).toFixed(1)),
         count: currentCount,
       };
     }
-
-    // First rating
     const total = currentAverage * currentCount + newRating;
-
     const newCount = currentCount + 1;
-
     return {
       average: Number((total / newCount).toFixed(1)),
       count: newCount,
@@ -297,8 +287,8 @@ export default function ProductDetailScreen() {
 
   const isFavorite = client?.favoris?.some(
     (f: any) => String(f.idProduit ?? f.id) === String(product?.id),
->>>>>>> 82fe604a03aacc3da544fac91bb3bb45c033cf3e
   );
+
   const quantity = product ? getQuantity(product.id) : 0;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -315,7 +305,7 @@ export default function ProductDetailScreen() {
 
       setProduct((prev) => {
         if (!prev) return prev;
-        if(!product) return prev;
+        if (!product) return prev;
         const previousUserRating = client?.avis?.[product.id];
 
         const updated = calculateUpdatedRating(
@@ -472,12 +462,12 @@ export default function ProductDetailScreen() {
   const renderTabletLayout = () => {
     const lightShadow = !isDark
       ? {
-          shadowColor: "#000",
-          shadowOpacity: 0.05,
-          shadowRadius: 15,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 4,
-        }
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 15,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+      }
       : {};
 
     return (
@@ -1012,12 +1002,12 @@ export default function ProductDetailScreen() {
   const renderMobileLayout = () => {
     const lightShadow = !isDark
       ? {
-          shadowColor: "#000",
-          shadowOpacity: 0.05,
-          shadowRadius: 15,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 4,
-        }
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 15,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+      }
       : {};
 
     return (
@@ -1412,14 +1402,9 @@ export default function ProductDetailScreen() {
           {renderTabletLayout()}
         </View>
       </View>
-<<<<<<< HEAD
+
     );
   }
 
   return renderMobileLayout();
 }
-=======
-    </View>
-  );
-}
->>>>>>> 82fe604a03aacc3da544fac91bb3bb45c033cf3e
