@@ -1,5 +1,4 @@
-import { productsApi } from "../api/products";
-import { Product, mapBackendProduct } from "@/src/data/products";
+import { mapBackendProduct, Product } from "@/src/data/products";
 import React, {
   createContext,
   ReactNode,
@@ -13,6 +12,7 @@ import React, {
 import { io, Socket } from "socket.io-client";
 import { CaddieSession } from "../api/client";
 import { paniersApi } from "../api/paniers";
+import { productsApi } from "../api/products";
 
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ interface CartContextType {
 
   // Cart items
   cart: CartItem[];
-  addToCart: (product: Product, weight?: number) => void;
+  addToCart: (product: Product, weight?: number, qty?: number) => void;
   incrementItem: (productId: string) => void;
   decrementItem: (productId: string) => void;
   removeItem: (productId: string) => void;
@@ -321,29 +321,29 @@ export function CartProvider({
   // ─── Add to cart ─────────────────────────────────────────────────────────────
 
   const addToCart = useCallback(
-    async (product: Product, weight?: number) => {
+    async (product: Product, weight?: number, qty: number = 1) => {
       if (product.category === "FRUITS_LEGUMES" && weight === undefined) {
         setPendingWeightedProduct(product);
         return;
       }
 
-      let addedQty = 1;
+      let addedQty = qty;
 
       setCart((prev) => {
         const existing = prev.find((i) => i.product?.id === product.id);
         if (existing) {
-          addedQty = weight ? 0 : 1;
+          addedQty = weight ? 0 : qty;
           return prev.map((i) =>
             i.product?.id === product.id
               ? {
                 ...i,
-                qty: weight ? i.qty : i.qty + 1,
+                qty: weight ? i.qty : i.qty + qty,
                 weight: weight ? (i.weight ?? 0) + weight : i.weight,
               }
               : i,
           );
         }
-        return [...prev, { product, qty: 1, weight }];
+        return [...prev, { product, qty, weight }];
       });
 
       if (!panierId) {

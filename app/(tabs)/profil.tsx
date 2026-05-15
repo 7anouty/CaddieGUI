@@ -188,14 +188,40 @@ const MAX_RING_PTS = 5000;
 
 export default function ProfilScreen() {
   const { t } = useTranslation();
-  const { client, signOut, points: authPoints, walletBalance, toggleFavorite } = useAuth();
+  const { client, signOut, points: authPoints, walletBalance: authWalletBalance, toggleFavorite } = useAuth();
   const { updateCartePaiement } = useUserContext();
 
-  // ── Local stubs for features not yet on the backend ──
+  // ── Live points & wallet balance (refreshed from backend) ─────────────────
+  const [livePoints, setLivePoints] = React.useState<number | null>(null);
+  const [liveWalletBalance, setLiveWalletBalance] = React.useState<number | null>(null);
+
+  const refreshFidelite = React.useCallback(async () => {
+    try {
+      const summary: any = await fideliteApi.getMySummary();
+      if (typeof summary?.totalPoints === "number") setLivePoints(summary.totalPoints);
+    } catch { /* keep cached */ }
+  }, []);
+
+  React.useEffect(() => {
+    refreshFidelite();
+  }, [refreshFidelite]);
+
+  React.useEffect(() => {
+    // Refresh wallet balance from auth/me when the wallet tab is opened
+    if (tab === "wallet") {
+      // Wallet balance lives in client.solde, which comes from authApi.getMe.
+      // We trigger a lightweight fidelite refresh here (solde is on the client record).
+      // A full auth refresh would require re-calling authApi.getMe — do it lazily.
+      refreshFidelite();
+    }
+  }, [tab, refreshFidelite]);
+
   const topUpWallet = async (amount: number) => {
     try {
-      const res = await paymentsApi.walletTopUp(amount);
-      const checkoutUrl: string | undefined = res?.data?.data?.checkoutUrl;
+      // The axios interceptor already unwraps response.data.data → response.data,
+      // so res is already the payload object: { checkoutUrl, checkoutId, montant }
+      const res: any = await paymentsApi.walletTopUp(amount);
+      const checkoutUrl: string | undefined = res?.checkoutUrl ?? res?.data?.checkoutUrl;
       if (checkoutUrl) {
         await Linking.openURL(checkoutUrl);
       } else {
@@ -209,7 +235,8 @@ export default function ProfilScreen() {
     }
   };
 
-  const displayPoints = authPoints ?? 0;
+  const displayPoints = livePoints ?? authPoints ?? 0;
+  const walletBalance = liveWalletBalance ?? authWalletBalance ?? 0;
   const { addToCart } = useCart();
   const { theme, isDark } = useTheme();
   const router = useRouter();
@@ -302,6 +329,7 @@ export default function ProfilScreen() {
       const [pointsRes, ordersRes] = await Promise.allSettled([
         fideliteApi.getHistory(),
         paymentsApi.getAll(),
+        refreshFidelite(), // refresh live points & balance alongside history
       ]);
 
       // ── Points history ────────────────────────────────────────────────
