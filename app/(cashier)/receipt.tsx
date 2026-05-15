@@ -1,11 +1,11 @@
 import { ReleveAchat } from "@/interfaces/interfaces";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { useTranslation } from "react-i18next";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Dimensions,
@@ -25,18 +25,37 @@ export default function ReceiptScreen() {
   const params = useLocalSearchParams<{
     record?: string;
     clientName?: string;
+    // New flat params from cashierCheckout path
+    idRecu?: string;
+    pointsEarned?: string;
+    total?: string;
+    source?: string;
   }>();
   const { width } = Dimensions.get("window");
   const isTablet = width >= 768;
 
+  // Support both the old serialised record and the new flat params
   const record: ReleveAchat | null = params.record
     ? JSON.parse(params.record)
     : null;
   const clientName = params.clientName ?? "Client anonyme";
 
+  // Flat-param values (cashierCheckout path)
+  const flatTotal = params.total ? Number(params.total) : null;
+  const flatPointsEarned = params.pointsEarned ? Number(params.pointsEarned) : 0;
+  const flatSource = params.source ?? null;
+  const flatIdRecu = params.idRecu ?? null;
+
+  // Use flat params when no serialised record is present
+  const displayTotal = record ? record.total : flatTotal;
+  const displayPoints = record ? (record.pointsGagnes ?? 0) : flatPointsEarned;
+  const displaySource = record ? record.source : flatSource;
+  const displayId = record ? record.id : flatIdRecu;
+
   const screenBg = theme.screen;
 
-  if (!record) {
+  // Show error only if there's truly nothing to display
+  if (!record && flatTotal === null) {
     return (
       <SafeAreaView
         style={{
@@ -98,11 +117,12 @@ export default function ReceiptScreen() {
     );
   }
 
-  const transactionTime = new Date(record.date).toLocaleTimeString("fr-FR", {
+  const now = new Date();
+  const transactionTime = (record ? new Date(record.date) : now).toLocaleTimeString("fr-FR", {
     hour: "2-digit",
     minute: "2-digit",
   });
-  const transactionDate = new Date(record.date).toLocaleDateString("fr-FR", {
+  const transactionDate = (record ? new Date(record.date) : now).toLocaleDateString("fr-FR", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -230,7 +250,7 @@ export default function ReceiptScreen() {
                   fontWeight: "700",
                 }}
               >
-                {record.id.toUpperCase().slice(0, 12)}
+                {(displayId ?? "—").toUpperCase().slice(0, 12)}
               </Text>
             </View>
           </LinearGradient>
@@ -255,7 +275,9 @@ export default function ReceiptScreen() {
               {
                 icon: "layers" as const,
                 label: t("cashier.receiptSource"),
-                value: record.source ? t("cashier.smartCaddie") : t("cashier.directCaisse"),
+                value: displaySource === "Caddie Intelligent"
+                  ? t("cashier.smartCaddie")
+                  : t("cashier.directCaisse"),
               },
             ].map((row, i, arr) => (
               <View
@@ -300,93 +322,95 @@ export default function ReceiptScreen() {
             ))}
           </View>
 
-          <View
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 32,
-              borderWidth: 1,
-              borderColor: theme.border,
-              overflow: "hidden",
-            }}
-          >
+          {record && (
             <View
               style={{
-                paddingHorizontal: 24,
-                paddingVertical: 18,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-                backgroundColor: theme.muted + "08",
+                backgroundColor: theme.card,
+                borderRadius: 32,
+                borderWidth: 1,
+                borderColor: theme.border,
+                overflow: "hidden",
               }}
             >
-              <Text
+              <View
                 style={{
-                  color: theme.muted,
-                  fontSize: 12,
-                  fontWeight: "800",
-                  letterSpacing: 1.5,
-                  textTransform: "uppercase",
+                  paddingHorizontal: 24,
+                  paddingVertical: 18,
+                  borderBottomWidth: 1,
+                  borderBottomColor: theme.border,
+                  backgroundColor: theme.muted + "08",
                 }}
               >
-                {t("cashier.purchasedArticlesCount", { count: record.items.length })}
-              </Text>
-            </View>
-            <ScrollView style={{ maxHeight: isTablet ? 360 : 280 }}>
-              {record.items.map((item, i) => (
-                <View
-                  key={i}
+                <Text
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    paddingHorizontal: 24,
-                    paddingVertical: 18,
-                    borderBottomWidth: i < record.items.length - 1 ? 1 : 0,
-                    borderBottomColor: theme.border,
-                    gap: 16,
+                    color: theme.muted,
+                    fontSize: 12,
+                    fontWeight: "800",
+                    letterSpacing: 1.5,
+                    textTransform: "uppercase",
                   }}
                 >
+                  {t("cashier.purchasedArticlesCount", { count: record.items.length })} • {record.qty} {t("cashier.units")}
+                </Text>
+              </View>
+              <ScrollView style={{ maxHeight: isTablet ? 360 : 280 }}>
+                {record.items.map((item, i) => (
                   <View
+                    key={i}
                     style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 12,
-                      backgroundColor: theme.brandSoft,
+                      flexDirection: "row",
                       alignItems: "center",
-                      justifyContent: "center",
+                      paddingHorizontal: 24,
+                      paddingVertical: 18,
+                      borderBottomWidth: i < record.items.length - 1 ? 1 : 0,
+                      borderBottomColor: theme.border,
+                      gap: 16,
                     }}
                   >
-                    <Text
+                    <View
                       style={{
-                        color: theme.brand,
-                        fontSize: 14,
-                        fontWeight: "900",
+                        width: 40,
+                        height: 40,
+                        borderRadius: 12,
+                        backgroundColor: theme.brandSoft,
+                        alignItems: "center",
+                        justifyContent: "center",
                       }}
                     >
-                      {item.quantite}
+                      <Text
+                        style={{
+                          color: theme.brand,
+                          fontSize: 14,
+                          fontWeight: "900",
+                        }}
+                      >
+                        {item.quantite}
+                      </Text>
+                    </View>
+                    <Text
+                      style={{
+                        flex: 1,
+                        color: theme.ink,
+                        fontSize: 16,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {item.nom}
+                    </Text>
+                    <Text
+                      style={{
+                        color: theme.ink,
+                        fontSize: 16,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {item.prixTotal.toLocaleString("fr-FR")} DA
                     </Text>
                   </View>
-                  <Text
-                    style={{
-                      flex: 1,
-                      color: theme.ink,
-                      fontSize: 16,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {item.nom}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.ink,
-                      fontSize: 16,
-                      fontWeight: "800",
-                    }}
-                  >
-                    {item.prixTotal.toLocaleString("fr-FR")} DA
-                  </Text>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
+                ))}
+              </ScrollView>
+            </View>
+          )}
 
           <View
             style={{
@@ -399,19 +423,19 @@ export default function ReceiptScreen() {
             }}
           >
             {[
-              {
+              ...(record ? [{
                 label: t("cashier.receiptSubtotal"),
                 value: `${record.sousTotal.toLocaleString("fr-FR")} DA`,
                 muted: true,
-              },
-              ...(record.tip > 0
+              }] : []),
+              ...(displayPourboire > 0
                 ? [
-                    {
-                      label: t("cashier.receiptTip"),
-                      value: `+${record.tip.toLocaleString("fr-FR")} DA`,
-                      brand: true,
-                    },
-                  ]
+                  {
+                    label: t("cashier.receiptTip"),
+                    value: `+${displayPourboire.toLocaleString("fr-FR")} DA`,
+                    brand: true,
+                  },
+                ]
                 : []),
             ].map((row: any) => (
               <View
@@ -471,12 +495,12 @@ export default function ReceiptScreen() {
                   fontWeight: "900",
                 }}
               >
-                {record.total.toLocaleString("fr-FR")} DA
+                {(displayTotal ?? 0).toLocaleString("fr-FR")} DA
               </Text>
             </View>
           </View>
 
-          {record.pointsGagnes > 0 && (
+          {displayPoints > 0 && (
             <LinearGradient
               colors={
                 isDark
@@ -511,7 +535,7 @@ export default function ReceiptScreen() {
                 <Text
                   style={{ color: theme.ink, fontSize: 17, fontWeight: "800" }}
                 >
-                  {t("cashier.loyaltyPointsEarned", { points: record.pointsGagnes.toLocaleString("fr-FR") })}
+                  {t("cashier.loyaltyPointsEarned", { points: displayPoints.toLocaleString("fr-FR") })}
                 </Text>
                 <Text
                   style={{

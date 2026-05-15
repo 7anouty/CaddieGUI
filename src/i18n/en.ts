@@ -170,6 +170,7 @@ export default {
   "cashier.availableCoupons": "Available coupons ({{count}})",
   "cashier.noCouponsClient": "No coupon available for this client",
   "common.backToHome": "Back to Home",
+  "cashier.units": "unit(s)",
 
   // New Cart
   "cart.myCart": "My Cart",
@@ -305,7 +306,7 @@ export default {
   "ingredients.GLUTEN": "Gluten",
   "ingredients.NOIX": "Nuts",
   "ingredients.POISSON": "Fish",
-  "checkout.email":"Send receipt in email",
+  "checkout.email": "Send receipt in email",
 
   "offer.save_percent": "Save {{percent}}% on these items",
   "offer.ends_on": "until",

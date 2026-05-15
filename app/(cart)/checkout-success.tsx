@@ -2,7 +2,6 @@ import { recusApi } from "@/src/api/recus";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { C } from "@/src/theme";
-import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -59,12 +58,12 @@ export default function CheckoutSuccessScreen() {
   const pointsEarned = Math.floor(total / 100);
   const dateStr = params.date
     ? new Date(params.date).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
     : "";
 
   return (
@@ -362,7 +361,7 @@ export default function CheckoutSuccessScreen() {
 
               router.dismissAll();
 
-              router.replace("/(auth)/login"); 
+              router.replace("/(auth)/login");
             } catch (error) {
               await signOut();
               router.dismissAll();

@@ -95,6 +95,25 @@ export const paniersApi = {
     return response.data.data;
   },
 
+  cashierCheckout: async (
+    panierId: string,
+    data: {
+      idClient: string;
+      items: { idProduit: string; qte: number; prixUnitaire: number }[];
+      tip?: number;
+      idTransaction?: string;
+    },
+  ): Promise<{
+    idRecu: string;
+    pointsEarned: number;
+    finalPrice: number;
+    subtotal: number;
+    discountApplied: number;
+  }> => {
+    const response = await api.post(`/paniers/${panierId}/cashier-checkout`, data);
+    return response.data ?? response;
+  },
+
   // ─────────────────────────────────────────────
   // RECEIPTS
   // ─────────────────────────────────────────────
@@ -131,19 +150,19 @@ export type OffrePanier = {
 
 export type PanierItem =
   | {
-      type: "PRODUIT";
-      data: {
-        idProduit: string;
-        nomProduit: string;
-        imageP?: string | null;
-        qte: number;
-        prixUnitaire: number;
-      };
-    }
-  | {
-      type: "OFFRE";
-      data: OffrePanier;
+    type: "PRODUIT";
+    data: {
+      idProduit: string;
+      nomProduit: string;
+      imageP?: string | null;
+      qte: number;
+      prixUnitaire: number;
     };
+  }
+  | {
+    type: "OFFRE";
+    data: OffrePanier;
+  };
 
 export type Panier = {
   idPanier: string;

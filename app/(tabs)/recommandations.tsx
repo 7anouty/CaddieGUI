@@ -1,16 +1,14 @@
-import { recommandationsApi } from "@/src/api/recommandations";
+import { productsApi } from "@/src/api/products";
 import Header from "@/src/components/Header";
 import { SkeletonRow } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
-import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dimensions,
@@ -22,9 +20,55 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Product, mapBackendProduct } from "../../src/data/products";
+import { Product, StockStatus, mapBackendProduct } from "../../src/data/products";
 
 const { width } = Dimensions.get("window");
+
+// ── Mock recommendation buckets ───────────────────────────────────────────────
+// These are stable category-based "personas" used to slice the product catalog
+// into named recommendation sets. Products are fetched live from the backend;
+// the grouping is simulated on the client.
+
+const MOCK_BUCKETS: { id: string; titre: string; icon: string; categories: string[] }[] = [
+  {
+    id: "coup_de_coeur",
+    titre: "Coups de cœur",
+    icon: "heart",
+    categories: ["EPICERIE", "BOISSON", "PRODUIT_LAITIER"],
+  },
+  {
+    id: "fraicheur",
+    titre: "Fraîcheur du jour",
+    icon: "sun",
+    categories: ["VIANDE", "POISSON", "LEGUME", "FRUIT"],
+  },
+  {
+    id: "bien_etre",
+    titre: "Bien-être",
+    icon: "activity",
+    categories: ["BIO", "SANTE", "DIETETIQUE"],
+  },
+  {
+    id: "bons_plans",
+    titre: "Bons plans",
+    icon: "tag",
+    categories: [], // fallback: everything with a discount
+  },
+];
+
+/** Seeded shuffle — same order per session, different across users */
+function seededShuffle<T>(arr: T[], seed: number): T[] {
+  const a = [...arr];
+  let s = seed;
+  for (let i = a.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    const j = Math.abs(s) % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ── Product card ──────────────────────────────────────────────────────────────
 
 function RecProductCard({
   product,
@@ -37,6 +81,9 @@ function RecProductCard({
   onAddToCart: () => void;
   theme: any;
 }) {
+  const outOfStock = product.inStock === StockStatus.RUPTURE;
+  const lowStock = product.inStock === StockStatus.STOCK_FAIBLE;
+
   return (
     <TextureOverlay
       style={{
@@ -53,8 +100,10 @@ function RecProductCard({
         flexDirection: "row",
         alignItems: "center",
         gap: 16,
+        opacity: outOfStock ? 0.55 : 1,
       }}
     >
+      {/* Product image */}
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={onPress}
@@ -89,9 +138,33 @@ function RecProductCard({
         >
           {product.name}
         </Text>
-        <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>
-          {product.category || "Épicerie"}
-        </Text>
+
+        {/* Category + stock badge */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3 }}>
+          <Text style={{ color: theme.muted, fontSize: 13 }}>
+            {product.category || "Épicerie"}
+          </Text>
+          {(outOfStock || lowStock) && (
+            <View
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+                borderRadius: 8,
+                backgroundColor: outOfStock ? theme.danger + "22" : "#F59E0B22",
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: "800",
+                  color: outOfStock ? theme.danger : "#D97706",
+                }}
+              >
+                {outOfStock ? "Rupture" : "Stock faible"}
+              </Text>
+            </View>
+          )}
+        </View>
 
         <View
           style={{
@@ -106,8 +179,9 @@ function RecProductCard({
           </Text>
           <TouchableOpacity
             onPress={onAddToCart}
+            disabled={outOfStock}
             style={{
-              backgroundColor: theme.brand,
+              backgroundColor: outOfStock ? theme.muted : theme.brand,
               paddingHorizontal: 16,
               paddingVertical: 8,
               borderRadius: 12,
@@ -118,7 +192,7 @@ function RecProductCard({
           >
             <Feather name="shopping-cart" size={14} color="#FFF" />
             <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "800" }}>
-              Ajouter
+              {outOfStock ? "Indispo" : "Ajouter"}
             </Text>
           </TouchableOpacity>
         </View>
@@ -127,78 +201,73 @@ function RecProductCard({
   );
 }
 
+// ── Screen ────────────────────────────────────────────────────────────────────
+
 export default function RecommendationsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
   const { addToCart } = useCart();
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
 
-  const [recommendations, setRecommendations] = useState<any[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedRecId, setSelectedRecId] = useState<string | null>(null);
+  const [selectedBucketId, setSelectedBucketId] = useState(MOCK_BUCKETS[0].id);
+
+  // Stable seed per session (changes on each app open, stays fixed while browsing)
+  const [seed] = useState(() => Date.now() & 0xffff);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setLoading(false);
-      return;
-    }
+    productsApi
+      .getAll()
+      .then((raw) => {
+        const mapped = (Array.isArray(raw) ? raw : []).map((p: any) =>
+          mapBackendProduct(p)
+        );
+        setAllProducts(mapped);
+      })
+      .catch(() => { })
+      .finally(() => setLoading(false));
+  }, []);
 
-    const loadRecs = async () => {
-      try {
-        const recs = await recommandationsApi.getMine();
-        const recsArray = Array.isArray(recs) ? recs : [];
-        setRecommendations(recsArray);
+  // Build bucket → product map. Memoised so shuffle is stable across re-renders.
+  const bucketProducts = useMemo<Record<string, Product[]>>(() => {
+    const shuffled = seededShuffle(allProducts, seed);
+    const result: Record<string, Product[]> = {};
 
-        if (recsArray.length > 0) {
-          const firstId = recsArray[0].idRecommandation ?? recsArray[0].id;
-          setSelectedRecId(firstId);
-          await loadProducts(firstId);
-        }
-      } catch (err) {
-        console.error("Failed to load recommendations", err);
-      } finally {
-        setLoading(false);
+    for (const bucket of MOCK_BUCKETS) {
+      if (bucket.categories.length === 0) {
+        // "Bons plans": products with a discount, or last-resort random slice
+        const discounted = shuffled.filter((p) => (p.discount ?? 0) > 0);
+        result[bucket.id] = discounted.length >= 4
+          ? discounted.slice(0, 12)
+          : shuffled.slice(0, 12);
+        continue;
       }
-    };
 
-    loadRecs();
-  }, [isAuthenticated]);
-
-  const loadProducts = async (recId: string) => {
-    setLoading(true);
-    try {
-      const prods = await recommandationsApi.listProducts(recId);
-      const mapped = (Array.isArray(prods) ? prods : []).map(
-        (p: any) => mapBackendProduct(p.produit ?? p)
-      );
-      setProducts(mapped);
-
-      // Mark as consulted
-      recommandationsApi.markConsulted(recId).catch(() => { });
-    } catch (err) {
-      console.error("Failed to load products for rec", recId, err);
-    } finally {
-      setLoading(false);
+      const catSet = new Set(bucket.categories);
+      const matching = shuffled.filter((p) => catSet.has(p.category));
+      // If the category has fewer than 4 products, pad with random others
+      result[bucket.id] = matching.length >= 4
+        ? matching.slice(0, 12)
+        : [...matching, ...shuffled.filter((p) => !catSet.has(p.category))].slice(0, 12);
     }
-  };
 
-  const handleRecSelect = (id: string) => {
-    setSelectedRecId(id);
-    loadProducts(id);
-  };
+    return result;
+  }, [allProducts, seed]);
+
+  const products = bucketProducts[selectedBucketId] ?? [];
+  const selectedBucket = MOCK_BUCKETS.find((b) => b.id === selectedBucketId)!;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
       <StatusBar />
-      <Header title={t("home.recommended").toUpperCase()} />
+      <Header title={t("home.recommended").toUpperCase()} showBack={true} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
       >
-        {/* Banner Section */}
+        {/* Banner */}
         <LinearGradient
           colors={[theme.brand, theme.brandDeep]}
           start={{ x: 0, y: 0 }}
@@ -219,7 +288,7 @@ export default function RecommendationsScreen() {
               Rien que pour vous
             </Text>
             <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, lineHeight: 18 }}>
-              Nos algorithmes ont sélectionné ces produits basés sur vos habitudes.
+              Une sélection de produits choisie pour vous aujourd'hui.
             </Text>
           </View>
           <View
@@ -232,50 +301,56 @@ export default function RecommendationsScreen() {
               justifyContent: "center",
             }}
           >
-            <Feather name="radio" size={32} color="#FFF" />
+            <Feather name={selectedBucket.icon as any} size={32} color="#FFF" />
           </View>
         </LinearGradient>
 
-        {/* Categories / Rec types */}
-        {recommendations.length > 1 && (
-          <View style={{ marginTop: 24 }}>
-            <FlatList
-              data={recommendations}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
-              renderItem={({ item }) => {
-                const id = item.idRecommandation ?? item.id;
-                const active = selectedRecId === id;
-                return (
-                  <TouchableOpacity
-                    onPress={() => handleRecSelect(id)}
+        {/* Bucket tabs */}
+        <View style={{ marginTop: 24 }}>
+          <FlatList
+            data={MOCK_BUCKETS}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => {
+              const active = selectedBucketId === item.id;
+              return (
+                <TouchableOpacity
+                  onPress={() => setSelectedBucketId(item.id)}
+                  style={{
+                    paddingHorizontal: 20,
+                    paddingVertical: 12,
+                    borderRadius: 16,
+                    backgroundColor: active ? theme.brand : theme.card,
+                    borderWidth: 1,
+                    borderColor: active ? theme.brand : theme.border,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Feather
+                    name={item.icon as any}
+                    size={14}
+                    color={active ? "#FFF" : theme.muted}
+                  />
+                  <Text
                     style={{
-                      paddingHorizontal: 20,
-                      paddingVertical: 12,
-                      borderRadius: 16,
-                      backgroundColor: active ? theme.brand : theme.card,
-                      borderWidth: 1,
-                      borderColor: active ? theme.brand : theme.border,
+                      color: active ? "#FFF" : theme.ink,
+                      fontWeight: "700",
+                      fontSize: 14,
                     }}
                   >
-                    <Text
-                      style={{
-                        color: active ? "#FFF" : theme.ink,
-                        fontWeight: "700",
-                        fontSize: 14,
-                      }}
-                    >
-                      {item.titre || "Offre Spéciale"}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              }}
-            />
-          </View>
-        )}
+                    {item.titre}
+                  </Text>
+                </TouchableOpacity>
+              );
+            }}
+          />
+        </View>
 
-        {/* Products List */}
+        {/* Products */}
         <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
           {loading ? (
             <View style={{ gap: 16 }}>
@@ -298,7 +373,7 @@ export default function RecommendationsScreen() {
                 <Feather name="search" size={32} color={theme.brand} />
               </View>
               <Text style={{ color: theme.muted, fontSize: 16, fontWeight: "700" }}>
-                Aucune recommandation pour le moment
+                Aucun produit disponible
               </Text>
             </View>
           ) : (
@@ -310,7 +385,7 @@ export default function RecommendationsScreen() {
                 onPress={() => router.push(`/(cart)/product/${p.id}` as any)}
                 onAddToCart={() => {
                   addToCart(p);
-                  showToast("Ajouté au panier", p.name);
+
                 }}
               />
             ))

@@ -9,12 +9,11 @@ export type CashierCartItem = {
 
 export function buildPurchaseRecord(params: {
   items: CashierCartItem[];
-  tip: number;
   paymentMethod: MethodeDePaiement;
   fromSmartCart: boolean;
 }): Recu {
   const subtotal = params.items.reduce((s, i) => s + i.unitPrice * i.qty, 0);
-  const total = Math.round(subtotal + params.tip);
+  const total = Math.round(subtotal);
   const pointsEarned = Math.floor(total / 10);
 
   const purchaseItems: ProduitRecu[] = params.items.map(i => ({
@@ -32,7 +31,7 @@ export function buildPurchaseRecord(params: {
     sousTotal: subtotal,
     qty: params.items.reduce((s, it) => s + it.qty, 0),
     reduction: 0,
-    pourboire: params.tip,
+    pourboire: 0,
     total,
     pointsGagnes: pointsEarned,
     methodePaiement: params.paymentMethod,

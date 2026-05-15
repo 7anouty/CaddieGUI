@@ -1,10 +1,10 @@
 import { Client, MethodeDePaiement, Utilisateur } from "@/interfaces/interfaces";
+import { paniersApi } from "@/src/api/paniers";
+import { productsApi } from "@/src/api/products";
+import { usersApi } from "@/src/api/users";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { buildPurchaseRecord } from "@/src/utils/cashier";
-import { productsApi } from "@/src/api/products";
-import { usersApi } from "@/src/api/users";
-import { showError } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
@@ -74,7 +74,8 @@ export default function CashierScreen() {
   const [paymentMethod, setPaymentMethod] =
     useState<MethodeDePaiement>("Espèces");
   const [tip, setTip] = useState(0);
-  const [fromSmartCart] = useState(false);
+  const [fromSmartCart, setFromSmartCart] = useState(false);
+  const [panierId, setPanierId] = useState<string | null>(null);
   const [multiplier, setMultiplier] = useState(1);
   const [tipModalVisible, setTipModalVisible] = useState(false);
   const [validationModalVisible, setValidationModalVisible] = useState(false);
@@ -92,20 +93,52 @@ export default function CashierScreen() {
   const [barcodeInput, setBarcodeInput] = useState("");
 
   const barcodeRef = useRef<TextInput>(null);
-  const params = useLocalSearchParams<{ selectedClient?: string }>();
+  const params = useLocalSearchParams<{ selectedClient?: string; panier?: string }>();
 
   useEffect(() => {
-    if (params.selectedClient) {
-      try {
-        const u = JSON.parse(params.selectedClient) as Client;
-        setClient(u);
-        setTipModalVisible(true);
-      } catch (e) {
-        showError("Erreur", "Donnees client invalides.");
+    const run = async () => {
+      if (params.selectedClient) {
+        try {
+          const u = JSON.parse(params.selectedClient) as Client;
+          setClient(u);
+          setTipModalVisible(true);
+        } catch (e) {
+          console.log("Erreur", "Donnees client invalides.");
+        }
+        router.setParams({ selectedClient: undefined });
       }
-      router.setParams({ selectedClient: undefined });
-    }
-  }, [params.selectedClient]);
+
+      if (params.panier) {
+        try {
+          const panier = JSON.parse(params.panier) as { panierId: string; items: { idProduit: string; nomProduit: string; prixUnitaire: number; qte: number }[] };
+          setPanierId(panier.panierId);
+          setFromSmartCart(true);
+          const mappedItems = panier.items.map((i) => ({
+            productId: String(i.idProduit),
+            name: i.nomProduit,
+            unitPrice: i.prixUnitaire,
+            qty: i.qte,
+          }));
+          setItems(mappedItems);
+
+          try {
+            const panierDetails = (await paniersApi.getById(panier.panierId)) as any;
+            const details = panierDetails.data ?? panierDetails;
+            if (details.discountAppliedPercent > 0) {
+              const rawSubtotal = mappedItems.reduce((s, i) => s + i.unitPrice * i.qty, 0);
+              setDiscountApplied(Math.round(rawSubtotal * (details.discountAppliedPercent / 100)));
+            }
+          } catch {
+            // non-fatal — discount just won't show
+          }
+        } catch (e) {
+          console.log("Erreur", "Données panier invalides.");
+        }
+        router.setParams({ panier: undefined });
+      }
+    };
+    run();
+  }, [params.selectedClient, params.panier]);
 
   const [permission, requestPermission] = useCameraPermissions();
   const isCameraAvailable = !!permission?.granted;
@@ -165,7 +198,7 @@ export default function CashierScreen() {
       try {
         const res = await productsApi.getByBarcode(code);
         const productData = res.data ?? res;
-        
+
         const product = {
           id: productData.idProduit,
           name: productData.nomProduit,
@@ -258,6 +291,9 @@ export default function CashierScreen() {
             setManualIdInput("");
             setBarcodeInput("");
             setTorchEnabled(false);
+            setPanierId(null);
+            setFromSmartCart(false);
+            setDiscountApplied(0);
           },
         },
       ],
@@ -289,7 +325,7 @@ export default function CashierScreen() {
     try {
       const res = await productsApi.getByBarcode(code);
       const productData = res.data ?? res;
-      
+
       const product = {
         id: productData.idProduit,
         name: productData.nomProduit,
@@ -338,8 +374,10 @@ export default function CashierScreen() {
   const removeItem = (id: string) =>
     setItems((prev) => prev.filter((i) => i.productId !== id));
 
+  const [discountApplied, setDiscountApplied] = useState(0);
+
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0);
-  const total = Math.max(0, Math.round(subtotal + tip));
+  const total = Math.max(0, Math.round(subtotal - discountApplied + tip));
 
   const clientName = client
     ? `${client.prenom} ${client.nom}`.trim() || client.username
@@ -356,21 +394,43 @@ export default function CashierScreen() {
   };
 
   const confirmFinalize = async () => {
-    const record = buildPurchaseRecord({
-      items,
-      tip,
-      paymentMethod,
-      fromSmartCart,
-    });
-    // if (client) await addPurchaseRecord(record);
     setValidationModalVisible(false);
-    router.replace({
-      pathname: "/(cashier)/receipt" as any,
-      params: {
-        record: JSON.stringify(record),
-        clientName: clientName ?? "Client anonyme",
-      },
-    });
+
+    try {
+      let idRecu: string | undefined;
+      let checkoutResult: any = null;
+
+      if (panierId) {
+        // Smart cart path — panier exists in DB, use real checkout
+        checkoutResult = await paniersApi.checkoutPanier(panierId);
+        idRecu = checkoutResult?.idRecu;
+      }
+
+      const record = buildPurchaseRecord({
+        items,
+        tip,
+        paymentMethod,
+        fromSmartCart,
+      });
+
+      // Attach the real receipt ID from the backend if we got one
+      if (idRecu) {
+        (record as any).id = idRecu;
+      }
+
+      router.replace({
+        pathname: "/(cashier)/receipt" as any,
+        params: {
+          record: JSON.stringify(record),
+          clientName: clientName ?? "Client anonyme",
+        },
+      });
+    } catch (err: any) {
+      console.log(
+        t("common.error"),
+        err?.response?.data?.message ?? "Échec du checkout"
+      );
+    }
   };
 
   const renderWaitMode = () => (
@@ -1319,6 +1379,33 @@ export default function CashierScreen() {
                     {subtotal.toLocaleString()} DA
                   </Text>
                 </View>
+                {discountApplied > 0 && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: POS.brand,
+                        fontWeight: "700",
+                        fontSize: 15,
+                      }}
+                    >
+                      {t("cashier.loyaltyDiscount")}
+                    </Text>
+                    <Text
+                      style={{
+                        color: POS.brand,
+                        fontWeight: "800",
+                        fontSize: 15,
+                      }}
+                    >
+                      -{discountApplied.toLocaleString()} DA
+                    </Text>
+                  </View>
+                )}
                 {tip > 0 && (
                   <View
                     style={{
@@ -1576,6 +1663,12 @@ export default function CashierScreen() {
                 <Text style={{ color: POS.textMuted, fontWeight: "700" }}>Client</Text>
                 <Text style={{ color: POS.textMain, fontWeight: "800" }}>{clientName}</Text>
               </View>
+              {discountApplied > 0 && (
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ color: POS.brand, fontWeight: "700" }}>{t("cashier.loyaltyDiscount")}</Text>
+                  <Text style={{ color: POS.brand, fontWeight: "800" }}>-{discountApplied.toLocaleString()} DA</Text>
+                </View>
+              )}
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ color: POS.textMuted, fontWeight: "700" }}>{t("cart.total")}</Text>
                 <Text style={{ color: POS.brand, fontWeight: "900", fontSize: 24 }}>{total.toLocaleString()} DA</Text>

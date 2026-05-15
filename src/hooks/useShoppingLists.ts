@@ -126,6 +126,13 @@ export function useShoppingLists() {
       productIds?: string[],
       customItems?: CustomItem[],
     ) => {
+      const exists = lists.some(
+        (l) => l.name.toLowerCase() === name.trim().toLowerCase()
+      );
+      if (exists) {
+        throw new Error("Une liste avec ce nom existe déjà.");
+      }
+
       const data = (await listAchatsApi.create({
         productIds: productIds?.length ? productIds : undefined,
       })) as unknown as BackendList;
@@ -146,7 +153,7 @@ export function useShoppingLists() {
       await refresh();
       return data.idList;
     },
-    [refresh],
+    [refresh, lists],
   );
 
   // ── Delete ─────────────────────────────────────────────────────────────────
@@ -219,6 +226,14 @@ export function useShoppingLists() {
 
   const renameList = useCallback(
     async (idList: string, newName: string) => {
+      const exists = lists.some(
+        (l) =>
+          l.idList !== idList && l.name.toLowerCase() === newName.trim().toLowerCase()
+      );
+      if (exists) {
+        throw new Error("Une liste avec ce nom existe déjà.");
+      }
+
       // Name is stored locally only — backend doesn't have a name field
       const meta: ListMeta = {
         idList,
@@ -230,7 +245,7 @@ export function useShoppingLists() {
         prev.map((l) => (l.idList === idList ? { ...l, name: newName } : l)),
       );
     },
-    [],
+    [lists],
   );
 
   // ── Replace all products in list ──────────────────────────────────────────

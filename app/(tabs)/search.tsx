@@ -5,7 +5,7 @@ import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { showToast } from "@/src/utils/toast";
+
 import { Feather, FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
@@ -28,8 +28,9 @@ import { CATEGORIES, Product, mapBackendProduct } from "../../src/data/products"
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_COUNT = 2;
-const CARD_MARGIN = 8;
-const CARD_WIDTH = SCREEN_WIDTH / 2 - 24;
+const CARD_GAP = 12;
+const CARD_PADDING = 16;
+const CARD_WIDTH = (SCREEN_WIDTH - CARD_PADDING * 2 - CARD_GAP) / COLUMN_COUNT;
 
 const RatingStars = ({ rating, max = 5, onRate, size = 12, theme }: any) => {
   return (
@@ -371,8 +372,8 @@ export default function SearchScreen() {
         ListHeaderComponent={renderHeader}
         numColumns={COLUMN_COUNT}
         columnWrapperStyle={{
-          justifyContent: "space-between",
-          paddingHorizontal: 16,
+          gap: CARD_GAP,
+          paddingHorizontal: CARD_PADDING,
         }}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
@@ -386,13 +387,13 @@ export default function SearchScreen() {
             userRating={client?.avis?.[item.id]}
             onRate={(id: number, r: number) => {
               rateProduct(id, r);
-              showToast("Merci pour votre note !");
+              console.log("Merci pour votre note !");
             }}
             onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
             onAddToCart={() => {
               addToCart(item);
               if (item.category !== "fruits") {
-                showToast("Ajoute au panier", item.name);
+                console.log("Ajoute au panier", item.name);
               }
             }}
           />
@@ -457,10 +458,10 @@ export default function SearchScreen() {
                   const p = mapBackendProduct(res);
                   router.push(`/(cart)/product/${p.id}` as any);
                 } else {
-                  showToast("Produit non trouvé", barcode);
+                  console.log("Produit non trouvé", barcode);
                 }
               } catch {
-                showToast("Erreur", "Impossible de trouver ce produit");
+                console.log("Erreur", "Impossible de trouver ce produit");
               }
             }}
           />

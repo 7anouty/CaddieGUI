@@ -6,7 +6,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
-import { showToast } from "@/src/utils/toast";
+
 import { Feather, FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -28,7 +28,7 @@ const CARD_MARGIN = 8;
 const CARD_WIDTH =
   (SCREEN_WIDTH - 32 - CARD_MARGIN * (COLUMN_COUNT - 1)) / COLUMN_COUNT;
 
-// Replaced Platform-specific toast with cross-platform burnt toast (showToast)
+// Replaced Platform-specific toast with cross-platform burnt toast (console.log)
 
 function RatingStars({
   rating,
@@ -251,7 +251,7 @@ export default function FavorisScreen() {
   const handleToggleFavorite = useCallback(
     (product: Product) => {
       toggleFavorite({ id: Number(product.id) || (product.id as any) });
-      showToast("Retire des favoris");
+      console.log("Retire des favoris");
     },
     [toggleFavorite],
   );
@@ -265,7 +265,7 @@ export default function FavorisScreen() {
 
       {initialLoading ? (
         <View style={{ flex: 1 }}>
-          <Header title="FAVORIS" />
+          <Header title="FAVORIS" showBack={true} />
           <View style={{ paddingTop: 16 }}>
             <SkeletonGrid columns={2} rows={3} cardWidth={CARD_WIDTH} />
           </View>
@@ -296,7 +296,7 @@ export default function FavorisScreen() {
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
               onAddToCart={(p) => {
                 addToCart(p);
-                showToast("Ajoute au panier", p.name);
+                console.log("Ajoute au panier", p.name);
               }}
               theme={theme}
               isDark={isDark}
@@ -304,7 +304,7 @@ export default function FavorisScreen() {
           )}
           ListHeaderComponent={
             <View>
-              <Header title="FAVORIS" />
+              <Header title="FAVORIS" showBack={true} />
               {favoriteProducts.length > 0 && (
                 <View
                   style={{

@@ -39,6 +39,7 @@ export default {
   "tab.notifications": "Notifications",
   "tab.favorites": "Favoris",
 
+
   // Profile
   "profile.title": "MON PROFIL",
   "profile.memberSince": "Membre depuis",
@@ -150,6 +151,8 @@ export default {
   "cashier.searchPlaceholder":
     "Saisissez un identifiant, nom d'utilisateur ou numéro de téléphone",
   "cashier.clientIdLabel": "Identifiant Client",
+  "cashier.purchasedArticlesCount": "Articles achetés ({{count}})",
+  "cashier.units": "unité(s)",
   "cashier.inputPlaceholder": "Nom, ID ou Téléphone...",
   "cashier.confirmClient": "CONFIRMER CE CLIENT",
   "cashier.backToCaisse": "Retour à la caisse",
@@ -193,7 +196,6 @@ export default {
   "cashier.receiptSource": "Source",
   "cashier.smartCaddie": "Caddie Intelligent",
   "cashier.directCaisse": "Caisse Direct",
-  "cashier.purchasedArticlesCount": "Articles achetés ({{count}})",
   "cashier.receiptSubtotal": "Sous-total",
   "cashier.receiptTip": "Pourboire",
   "cashier.totalPaid": "TOTAL PAYÉ",
@@ -248,7 +250,7 @@ export default {
   "checkout.date": "Date",
   "checkout.receiptNumber": "Numéro de reçu",
   "checkout.receipt": "Voir le reçu",
-  
+
 
   // New Profile
   "profile.pointsHistory": "Historique des points",
@@ -366,7 +368,7 @@ export default {
   "cart.scale_timeout": "Impossible de lire le poids. Veuillez réessayer.",
   "cart.price_per_kg": "Prix / kg",
   "cart.total_price": "Prix total",
-   "cart.total": "Total",
+  "cart.total": "Total",
   "cart.confirm_and_add": "Confirmer et ajouter",
   "wallet.balanceLabel": "Solde portefeuille",
 
@@ -413,7 +415,7 @@ export default {
   "ingredients.GLUTEN": "Gluten",
   "ingredients.NOIX": "Noix",
   "ingredients.POISSON": "Poisson",
-  "checkout.email":"Envoyer le reçu par email",
+  "checkout.email": "Envoyer le reçu par email",
   "offer.save_percent": "Économisez {{percent}}% sur ces articles",
   "offer.ends_on": "jusqu'au",
 };

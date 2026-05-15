@@ -1,6 +1,5 @@
 import { offresApi } from "@/src/api/offres";
 import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
-import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import HeroCard from "@/src/components/HeroCard";
 import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
@@ -11,16 +10,14 @@ import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
 import { useShoppingLists } from "@/src/hooks/useShoppingLists";
-import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
   Image,
-  Keyboard,
   Modal,
   Platform,
   ScrollView,
@@ -193,8 +190,7 @@ export default function HomeScreen() {
   const displayUser = client;
   const iconBg = theme.brandSoft;
 
-  // ── Search ──────────────────────────────────────────────────────────────
-  const [search, setSearch] = useState("");
+  // Search moved to dedicated search tab
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [showScanner, setShowScanner] = useState(false);
 
@@ -204,13 +200,6 @@ export default function HomeScreen() {
       setAllProducts(mapped);
     }).catch(() => { });
   }, []);
-
-  const searchResults = useMemo(() => {
-    if (!search.trim()) return [];
-    return allProducts.filter((p) =>
-      p.name.toLowerCase().includes(search.toLowerCase())
-    ).slice(0, 8);
-  }, [search, allProducts]);
 
   // ── Offres ──────────────────────────────────────────────────────────────
   const [offres, setOffres] = useState<any[]>([]);
@@ -240,50 +229,135 @@ export default function HomeScreen() {
     setQrTimestamp(Date.now());
   }, []);
 
-  // Frequently bought together
+  // ── Smart mock recommendation strip ─────────────────────────────────────
+  //
+  // Algorithm:
+  //   1. Fetch all products from DB.
+  //   2. Build a category-affinity map from the user's real purchase history
+  //      (how many units bought per category across all past orders).
+  //   3. Score every product:
+  //        +40  → top purchased category match
+  //        +20  → second purchased category match
+  //        +rating × 8  → quality signal (highly-rated floats up)
+  //        -999 → items bought in the user's *last* order (avoid repeats)
+  //        -999 → out-of-stock products (RUPTURE)
+  //        +tiny jitter → rotates strip slightly each session
+  //   4. Sort descending, take exactly 5.
+  //   5. Pick a contextual subtitle that names the dominant category.
+  //
+  // For new users with no purchase history the engine falls back to the
+  // top-rated in-stock products from the full catalogue.
+
   const [recProducts, setRecProducts] = useState<Product[]>([]);
+  const [recReason, setRecReason] = useState<string>("Populaire cette semaine");
   const [recLoading, setRecLoading] = useState(true);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setRecLoading(false);
-      return;
-    }
+    // Wait until purchase history has finished loading before running,
+    // so category-affinity scores are built from complete data.
+    if (historyLoading) return;
 
     let cancelled = false;
     (async () => {
       try {
-        const recs = await recommandationsApi.getMine();
-        const recsArray = Array.isArray(recs) ? recs : [];
-        if (recsArray.length === 0) {
-          setRecLoading(false);
-          return;
+        const all = await productsApi.getAll();
+        if (cancelled) return;
+
+        const mapped = (Array.isArray(all) ? all : []).map((p: any) =>
+          mapBackendProduct(p),
+        );
+
+        // ── Step 1: Build category affinity from real purchase history ─────
+        const categoryScore: Record<string, number> = {};
+
+        for (const purchase of purchases) {
+          for (const item of purchase.items) {
+            const cat = item.categorie ?? "EPICERIE";
+            categoryScore[cat] = (categoryScore[cat] ?? 0) + item.qte;
+          }
         }
 
-        // Fetch products for the first recommendation
-        const products = await recommandationsApi.listProducts(
-          recsArray[0].idRecommandation ?? recsArray[0].id,
-        );
-        if (!cancelled) {
-          const mapped = (Array.isArray(products) ? products : []).map(
-            (p: any) => mapBackendProduct(p.produit ?? p),
-          );
-          setRecProducts(mapped);
+        const sortedCategories = Object.entries(categoryScore)
+          .sort((a, b) => b[1] - a[1])
+          .map(([cat]) => cat);
 
-          // Mark as consulted
-          const recId = recsArray[0].idRecommandation ?? recsArray[0].id;
-          if (recId) recommandationsApi.markConsulted(recId).catch(() => { });
+        const topCat = sortedCategories[0] ?? null;
+        const secondCat = sortedCategories[1] ?? null;
+
+        // IDs bought in the most recent purchase — avoid showing those again
+        const lastPurchaseIds = new Set(
+          purchases[0]?.items.map((i) => i.idProduit) ?? [],
+        );
+
+        // ── Step 2: Score every product ────────────────────────────────────
+        // Tiny deterministic jitter so the strip rotates each session
+        const jitterSeed = Date.now() & 0xffff;
+        let jitterState = jitterSeed;
+        const nextJitter = () => {
+          jitterState = (jitterState * 1664525 + 1013904223) & 0xffffffff;
+          return (Math.abs(jitterState) % 100) / 1000; // 0.000–0.099
+        };
+
+        const scored = mapped.map((p) => {
+          let score = 0;
+
+          // Category affinity boost
+          if (topCat && p.category === topCat) score += 40;
+          else if (secondCat && p.category === secondCat) score += 20;
+
+          // Rating quality signal
+          score += (p.rating ?? 0) * 8;
+
+          // Penalise items from the last order (promote variety)
+          if (lastPurchaseIds.has(p.id)) score -= 999;
+
+          // Penalise out-of-stock
+          if (p.inStock === "RUPTURE") score -= 999;
+
+          // Session jitter — strip feels fresh every time
+          score += nextJitter();
+
+          return { product: p, score };
+        });
+
+        scored.sort((a, b) => b.score - a.score);
+
+        // Always exactly 5 products
+        const picked = scored.slice(0, 5).map((s) => s.product);
+
+        // ── Step 3: Dynamic contextual subtitle ───────────────────────────
+        const categoryLabels: Record<string, string> = {
+          FRUITS_LEGUMES: "Basé sur vos achats frais",
+          LAITIER: "Vos produits laitiers favoris",
+          EPICERIE: "Épicerie recommandée pour vous",
+          BOISSON: "Boissons que vous aimez",
+          BOULANGERIE: "Sélection boulangerie du moment",
+          VIANDE: "Viandes et charcuterie",
+          SURGELE: "Surgelés recommandés",
+          SNACK: "Snacks populaires près de chez vous",
+        };
+
+        let reason: string;
+        if (topCat && purchases.length > 0) {
+          reason = categoryLabels[topCat] ?? "Sélection personnalisée";
+        } else {
+          reason = "Découvrez nos meilleures ventes";
+        }
+
+        if (!cancelled) {
+          setRecProducts(picked);
+          setRecReason(reason);
         }
       } catch {
-        // Recommendations are optional -- graceful degradation
+        // Recommendations are non-critical — fail silently
       } finally {
         if (!cancelled) setRecLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
+    return () => { cancelled = true; };
+    // Re-run only when purchase history finishes loading
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyLoading]);
 
   // ── Recent purchases from real API ──────────────────────────────────────
   const recentPurchases = purchases.slice(0, 3);
@@ -296,10 +370,10 @@ export default function HomeScreen() {
         const p = mapBackendProduct(res);
         router.push(`/(cart)/product/${p.id}` as any);
       } else {
-        showToast("Produit non trouvé", barcode);
+        console.log("Produit non trouvé", barcode);
       }
     } catch {
-      showToast("Erreur", "Impossible de trouver ce produit");
+      console.log("Erreur", "Impossible de trouver ce produit");
     }
   };
 
@@ -317,52 +391,6 @@ export default function HomeScreen() {
         <Header title="ACCUEIL" />
         <HeroCard points={displayPoints} />
 
-        {/* ── Search Bar ── */}
-        <View style={{ marginHorizontal: 16, marginTop: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: theme.card, borderRadius: 20, paddingHorizontal: 16, paddingVertical: Platform.OS === "ios" ? 14 : 8, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
-            <Feather name="search" size={18} color={theme.muted} />
-            <TextInput
-              placeholder="Chercher un produit..."
-              placeholderTextColor={theme.muted}
-              value={search}
-              onChangeText={setSearch}
-              style={{ flex: 1, color: theme.ink, fontSize: 15, fontWeight: "600" }}
-              returnKeyType="search"
-              onSubmitEditing={Keyboard.dismiss}
-            />
-            {search.length > 0 ? (
-              <TouchableOpacity onPress={() => setSearch("")}>
-                <Feather name="x-circle" size={18} color={theme.muted} />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity onPress={() => setShowScanner(true)} style={{ backgroundColor: theme.brandSoft, padding: 6, borderRadius: 10 }}>
-                <Feather name="maximize" size={16} color={theme.brand} />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Search results dropdown */}
-          {searchResults.length > 0 && (
-            <View style={{ backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.border, marginTop: 4, overflow: "hidden" }}>
-              {searchResults.map((p, idx) => (
-                <TouchableOpacity
-                  key={p.id}
-                  onPress={() => { setSearch(""); router.push(`/(cart)/product/${p.id}` as any); }}
-                  style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: idx < searchResults.length - 1 ? 1 : 0, borderBottomColor: theme.border, gap: 12 }}
-                >
-                  <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.brandSoft, alignItems: "center", justifyContent: "center" }}>
-                    <Feather name="package" size={16} color={theme.brand} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "700" }} numberOfLines={1}>{p.name}</Text>
-                    <Text style={{ color: theme.muted, fontSize: 12 }}>{p.unit}</Text>
-                  </View>
-                  <Text style={{ color: theme.brand, fontSize: 13, fontWeight: "900" }}>{p.price} DA</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
 
         {/* ── Offres du moment ── */}
         {offres.length > 0 && (
@@ -382,18 +410,24 @@ export default function HomeScreen() {
                   key={offre.idOffre ?? offre.id}
                   onPress={() => router.push("/(tabs)/offre" as any)}
                   activeOpacity={0.85}
-                  style={{ backgroundColor: theme.card, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: theme.border, width: 200, gap: 8 }}
+                  style={{ backgroundColor: theme.card, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: theme.border, width: 200, gap: 0 }}
                 >
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <View style={{ backgroundColor: theme.brandSoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                      <Text style={{ color: theme.brand, fontSize: 12, fontWeight: "900" }}>-{offre.pourcentageReduction}%</Text>
-                    </View>
-                    <Feather name="tag" size={14} color={theme.muted} />
+                  {/* Offre banner image */}
+                  <View style={{ height: 100, backgroundColor: theme.brandSoft, alignItems: "center", justifyContent: "center" }}>
+                    {offre.offreImg ? (
+                      <Image source={{ uri: offre.offreImg }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                    ) : (
+                      <Feather name="tag" size={36} color={theme.brand} />
+                    )}
+                    {offre.tauxReduction > 0 && (
+                      <View style={{ position: "absolute", top: 8, left: 8, backgroundColor: theme.danger, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                        <Text style={{ color: "#FFF", fontSize: 11, fontWeight: "900" }}>-{offre.tauxReduction}%</Text>
+                      </View>
+                    )}
                   </View>
-                  <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }} numberOfLines={1}>{offre.titre}</Text>
-                  {offre.description && (
-                    <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>{offre.description}</Text>
-                  )}
+                  <View style={{ padding: 12, gap: 4 }}>
+                    <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }} numberOfLines={1}>{offre.titreOffre}</Text>
+                  </View>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -474,10 +508,12 @@ export default function HomeScreen() {
                     if (!newListName.trim()) return;
                     try {
                       await createList(newListName.trim());
-                      showToast("Liste créée", newListName.trim());
-                    } catch { Alert.alert("Erreur", "Impossible de créer la liste."); }
-                    setShowNewList(false);
-                    setNewListName("");
+                      console.log("Liste créée", newListName.trim());
+                      setShowNewList(false);
+                      setNewListName("");
+                    } catch (err: any) {
+                      Alert.alert("Erreur", err.message || "Impossible de créer la liste.");
+                    }
                   }}
                   disabled={!newListName.trim()}
                   style={{ flex: 1, borderRadius: 14, backgroundColor: newListName.trim() ? theme.brand : theme.border, paddingVertical: 14, alignItems: "center" }}
@@ -488,6 +524,8 @@ export default function HomeScreen() {
             </View>
           </View>
         </Modal>
+
+        {/* ── Recommandé pour vous ── */}
         {(recLoading || recProducts.length > 0) && (
           <View style={{ marginTop: 20 }}>
             <View
@@ -499,17 +537,24 @@ export default function HomeScreen() {
                 justifyContent: "space-between",
               }}
             >
-              <Text
-                style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
-              >
-                Recommande pour vous
-              </Text>
+              {/* Left: title + AI badge + subtitle */}
+              <View style={{ gap: 2 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Feather name="zap" size={13} color={theme.brand} />
+                  <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>
+                    Recommandé pour vous
+                  </Text>
+                  {/* AI badge */}
+
+                </View>
+                {/* Dynamic contextual subtitle */}
+
+              </View>
+
               <TouchableOpacity
                 onPress={() => router.push("/(tabs)/recommandations" as any)}
               >
-                <Text
-                  style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
-                >
+                <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}>
                   Voir tout
                 </Text>
               </TouchableOpacity>
@@ -533,7 +578,7 @@ export default function HomeScreen() {
                     }
                     onAddToCart={() => {
                       addToCart(item);
-                      showToast("Ajoute au panier", item.name);
+                      console.log("Ajouté au panier", item.name);
                     }}
                   />
                 )}
@@ -626,7 +671,7 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* client ID badge + refresh button */}
+          {/* client ID badge */}
           <View
             style={{
               flexDirection: "row",
@@ -662,7 +707,7 @@ export default function HomeScreen() {
           </View>
         </TextureOverlay>
 
-        {/* ── Dernieres courses ── */}
+        {/* ── Dernières courses ── */}
         <View
           style={{
             marginHorizontal: 16,
@@ -674,7 +719,7 @@ export default function HomeScreen() {
           }}
         >
           <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>
-            Dernieres courses
+            Dernières courses
           </Text>
           <TouchableOpacity
             onPress={() => router.push("/(tabs)/historique" as any)}
@@ -714,7 +759,7 @@ export default function HomeScreen() {
                 textAlign: "center",
               }}
             >
-              Aucun achat recent.{"\n"}Scannez des produits pour commencer !
+              Aucun achat récent.{"\n"}Scannez des produits pour commencer !
             </Text>
           </View>
         ) : (
