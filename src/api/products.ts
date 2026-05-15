@@ -214,6 +214,6 @@ export const productsApi = {
     }
   },
 
-  rate: (productId: string, rating: number): Promise<void> =>
-    api.post(`/products/${productId}/rate`, { rating }),
+rate: (productId: string, note: number): Promise<void> =>
+  api.post(`/products/${productId}/rate`, { note }),
 };

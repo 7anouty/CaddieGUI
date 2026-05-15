@@ -184,7 +184,6 @@ export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { theme, isDark } = useTheme();
-  const { client } = useAuth();
   const { addToCart, incrementItem, decrementItem, getQuantity } = useCart();
   const { isTablet } = useDeviceType();
   const [product, setProduct] = useState<Product | null>(null);
@@ -193,7 +192,8 @@ export default function ProductDetailScreen() {
   // Frequently bought together
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
-
+  const [userRating, setUserRating] = useState<number>(0);
+  const { client, toggleFavorite } = useAuth();
   useEffect(() => {
     if (!id) return;
     setIsLoadingProduct(true);
@@ -203,9 +203,19 @@ export default function ProductDetailScreen() {
       .then((data) => {
         setProduct(mapBackendProduct(data as Record<string, any>));
       })
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => setIsLoadingProduct(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!product) return;
+
+    const existingRating = client?.avis?.[product.id];
+
+    if (existingRating) {
+      setUserRating(existingRating);
+    }
+  }, [client, product]);
 
   // Fetch related products from recommendations
   useEffect(() => {
@@ -254,7 +264,37 @@ export default function ProductDetailScreen() {
     };
   }, [id]);
 
-  const isFavorite = client?.favoris?.some((f: { idProduit: string }) => f.idProduit === product?.id);
+  function calculateUpdatedRating(
+    currentAverage: number,
+    currentCount: number,
+    newRating: number,
+    previousUserRating?: number,
+  ) {
+    // User already rated before
+    if (previousUserRating) {
+      const total =
+        currentAverage * currentCount - previousUserRating + newRating;
+
+      return {
+        average: Number((total / currentCount).toFixed(1)),
+        count: currentCount,
+      };
+    }
+
+    // First rating
+    const total = currentAverage * currentCount + newRating;
+
+    const newCount = currentCount + 1;
+
+    return {
+      average: Number((total / newCount).toFixed(1)),
+      count: newCount,
+    };
+  }
+
+  const isFavorite = client?.favoris?.some(
+    (f: any) => String(f.idProduit ?? f.id) === String(product?.id),
+  );
   const quantity = product ? getQuantity(product.id) : 0;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -263,12 +303,34 @@ export default function ProductDetailScreen() {
   const scrollY = useRef(new Animated.Value(0)).current;
   const screenWidth = Dimensions.get("window").width;
 
-  const toggleFavorite = (_product: Product) => {
-    // Favorites not yet implemented on the backend
-  };
+  const rateProduct = async (productId: string, rating: number) => {
+    try {
+      await productsApi.rate(productId, rating);
 
-  const rateProduct = (productId: string, rating: number) => {
-    productsApi.rate(productId, rating).catch(() => { });
+      setUserRating(rating);
+
+      setProduct((prev) => {
+        if (!prev) return prev;
+        if(!product) return prev;
+        const previousUserRating = client?.avis?.[product.id];
+
+        const updated = calculateUpdatedRating(
+          prev.rating || 0,
+          prev.nombreAvis || 0,
+          rating,
+          previousUserRating,
+        );
+
+        return {
+          ...prev,
+          rating: updated.average,
+          nombreAvis: updated.count,
+          ratingCount: updated.count,
+        };
+      });
+    } catch (e) {
+      showToast("Erreur lors de la note");
+    }
   };
 
   useEffect(() => {
@@ -406,12 +468,12 @@ export default function ProductDetailScreen() {
   const renderTabletLayout = () => {
     const lightShadow = !isDark
       ? {
-        shadowColor: "#000",
-        shadowOpacity: 0.05,
-        shadowRadius: 15,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 4,
-      }
+          shadowColor: "#000",
+          shadowOpacity: 0.05,
+          shadowRadius: 15,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 4,
+        }
       : {};
 
     return (
@@ -475,7 +537,19 @@ export default function ProductDetailScreen() {
                   }}
                 >
                   <TouchableOpacity
-                    onPress={() => toggleFavorite(product)}
+                    onPress={() =>
+                      toggleFavorite({
+                        id: product.id,
+                        icon: product.icon,
+                        name: product.name,
+                        price: product.price,
+                        cat: product.category,
+                        catColor: theme.brand,
+                        catBg: theme.brandSoft,
+                        rating: product.rating,
+                        ratingCount: product.ratingCount,
+                      })
+                    }
                     style={{
                       width: 48,
                       height: 48,
@@ -926,7 +1000,7 @@ export default function ProductDetailScreen() {
                     {t("product.reviews_rate")}
                   </Text>
                   <RatingStars
-                    rating={client?.avis?.[product.id] || 0}
+                    rating={userRating}
                     size={36}
                     theme={theme}
                     onRate={(r: number) => {
@@ -960,12 +1034,12 @@ export default function ProductDetailScreen() {
   const renderMobileLayout = () => {
     const lightShadow = !isDark
       ? {
-        shadowColor: "#000",
-        shadowOpacity: 0.05,
-        shadowRadius: 15,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 4,
-      }
+          shadowColor: "#000",
+          shadowOpacity: 0.05,
+          shadowRadius: 15,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 4,
+        }
       : {};
 
     return (
@@ -1106,7 +1180,7 @@ export default function ProductDetailScreen() {
 
             <View style={{ marginTop: 12 }}>
               <RatingStars
-                rating={client?.avis?.[product.id] || product.rating || 0}
+                rating={userRating || product.rating || 0}
                 size={20}
                 theme={theme}
                 label={
@@ -1237,7 +1311,19 @@ export default function ProductDetailScreen() {
               style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
             >
               <TouchableOpacity
-                onPress={() => toggleFavorite(product)}
+                onPress={() =>
+                  toggleFavorite({
+                    id: product.id,
+                    icon: product.icon,
+                    name: product.name,
+                    price: product.price,
+                    cat: product.category,
+                    catColor: theme.brand,
+                    catBg: theme.brandSoft,
+                    rating: product.rating,
+                    ratingCount: product.ratingCount,
+                  })
+                }
                 style={{
                   width: 44,
                   height: 44,
