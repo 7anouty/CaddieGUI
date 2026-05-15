@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import {
   Dimensions,
   FlatList,
+  Image,
   RefreshControl,
   StatusBar,
   Text,
@@ -69,7 +70,6 @@ function FavoriteProductCard({
   product: Product;
   onToggleFavorite: (p: Product) => void;
   onPress: () => void;
-  onAddToCart: (p: Product) => void;
   theme: any;
   isDark: boolean;
 }) {
@@ -79,10 +79,7 @@ function FavoriteProductCard({
       style={{
         width: CARD_WIDTH,
         backgroundColor: theme.card,
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 8,
-        borderBottomLeftRadius: 8,
-        borderBottomRightRadius: 32,
+        borderRadius: 24,
         padding: 8,
         borderWidth: 1,
         borderColor: theme.border,
@@ -99,23 +96,28 @@ function FavoriteProductCard({
           style={{
             height: 120,
             backgroundColor: theme.brandSoft,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 4,
-            borderBottomLeftRadius: 4,
-            borderBottomRightRadius: 28,
+            borderRadius: 20,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Feather
-            name={
-              typeof product.icon === "string"
-                ? (product.icon as any)
-                : "package"
-            }
-            size={48}
-            color={theme.brand}
-          />
+          {product.image ? (
+            <Image
+              source={{ uri: product.image }}
+              style={{ width: "100%", height: "100%" }}
+              resizeMode="cover"
+            />
+          ) : (
+            <Feather
+              name={
+                typeof product.icon === "string"
+                  ? (product.icon as any)
+                  : "package"
+              }
+              size={48}
+              color={theme.brand}
+            />
+          )}
           <TouchableOpacity
             onPress={(e) => {
               e.stopPropagation();
@@ -164,31 +166,15 @@ function FavoriteProductCard({
             style={{
               flexDirection: "row",
               alignItems: "center",
-              justifyContent: "space-between",
-              marginTop: 10,
+              justifyContent: "center",
+              marginTop: 14,
             }}
           >
             <Text
-              style={{ color: theme.accent, fontSize: 16, fontWeight: "900" }}
+              style={{ color: theme.accent, fontSize: 18, fontWeight: "900" }}
             >
               {product.price} DA
             </Text>
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation();
-                onAddToCart(product);
-              }}
-              style={{
-                backgroundColor: theme.brand,
-                width: 32,
-                height: 32,
-                borderRadius: 12,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Feather name="plus" size={18} color="#FFF" />
-            </TouchableOpacity>
           </View>
         </View>
       </TouchableOpacity>
@@ -294,10 +280,6 @@ export default function FavorisScreen() {
               product={item}
               onToggleFavorite={handleToggleFavorite}
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
-              onAddToCart={(p) => {
-                addToCart(p);
-                console.log("Ajoute au panier", p.name);
-              }}
               theme={theme}
               isDark={isDark}
             />

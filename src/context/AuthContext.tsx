@@ -526,33 +526,34 @@ export function AuthProvider({
     if (!client) return;
 
     const productId = String(product.id);
-
     const currentFavoris: any[] = client.favoris ?? [];
-
     const isFav = currentFavoris.some(
       (f: any) => String(f.idProduit ?? f.id) === productId,
     );
 
+    // ── Optimistic Update ──
+    const nextFavoris = isFav
+      ? currentFavoris.filter((f: any) => String(f.idProduit ?? f.id) !== productId)
+      : [...currentFavoris, { idProduit: productId }];
+
+    setClient((prev: any) => ({
+      ...prev,
+      favoris: nextFavoris,
+    }));
+
     try {
       if (isFav) {
         await usersApi.removeFavori(productId);
-
-        setClient((prev: any) => ({
-          ...prev,
-          favoris: currentFavoris.filter(
-            (f: any) => String(f.idProduit ?? f.id) !== productId,
-          ),
-        }));
       } else {
         await usersApi.addFavori(productId);
-
-        setClient((prev: any) => ({
-          ...prev,
-          favoris: [...currentFavoris, { idProduit: productId }],
-        }));
       }
     } catch (err) {
       console.error("[Auth] toggleFavorite error", err);
+      // ── Revert on Failure ──
+      setClient((prev: any) => ({
+        ...prev,
+        favoris: currentFavoris,
+      }));
     }
   };
 

@@ -5,6 +5,7 @@ import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 
 import { Feather, FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -75,10 +76,7 @@ const ProductCard = ({
       style={{
         width: CARD_WIDTH,
         backgroundColor: theme.card,
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 8,
-        borderBottomLeftRadius: 8,
-        borderBottomRightRadius: 32,
+        borderRadius: 24,
         padding: 8,
         borderWidth: 1,
         borderColor: theme.border,
@@ -95,10 +93,7 @@ const ProductCard = ({
           style={{
             height: 120,
             backgroundColor: theme.brandSoft,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 4,
-            borderBottomLeftRadius: 4,
-            borderBottomRightRadius: 28,
+            borderRadius: 20,
             alignItems: "center",
             justifyContent: "center",
           }}
@@ -218,6 +213,7 @@ export default function SearchScreen() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [showScanner, setShowScanner] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     productsApi
@@ -228,7 +224,8 @@ export default function SearchScreen() {
         );
         setAllProducts(mapped);
       })
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => setLoading(false));
   }, []);
 
   const filteredProducts = useMemo(() => {
@@ -399,46 +396,52 @@ export default function SearchScreen() {
           />
         )}
         ListEmptyComponent={
-          <View
-            style={{
-              alignItems: "center",
-              marginTop: 80,
-              paddingHorizontal: 40,
-            }}
-          >
+          loading ? (
+            <View style={{ marginTop: 20 }}>
+              <SkeletonGrid columns={COLUMN_COUNT} rows={3} cardWidth={CARD_WIDTH} />
+            </View>
+          ) : (
             <View
               style={{
-                backgroundColor: theme.brandSoft,
-                padding: 30,
-                borderRadius: 100,
-                marginBottom: 20,
+                alignItems: "center",
+                marginTop: 80,
+                paddingHorizontal: 40,
               }}
             >
-              <Feather name="search" size={64} color={theme.muted} />
+              <View
+                style={{
+                  backgroundColor: theme.brandSoft,
+                  padding: 30,
+                  borderRadius: 100,
+                  marginBottom: 20,
+                }}
+              >
+                <Feather name="search" size={64} color={theme.muted} />
+              </View>
+              <Text
+                style={{
+                  color: theme.ink,
+                  fontSize: 18,
+                  fontWeight: "900",
+                  textAlign: "center",
+                }}
+              >
+                Aucun résultat trouvé
+              </Text>
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: 14,
+                  textAlign: "center",
+                  marginTop: 8,
+                  lineHeight: 22,
+                }}
+              >
+                Nous n'avons trouvé aucun produit correspondant à "{search}".
+                Veuillez vérifier l'orthographe ou essayer une autre catégorie.
+              </Text>
             </View>
-            <Text
-              style={{
-                color: theme.ink,
-                fontSize: 18,
-                fontWeight: "900",
-                textAlign: "center",
-              }}
-            >
-              Aucun résultat trouvé
-            </Text>
-            <Text
-              style={{
-                color: theme.muted,
-                fontSize: 14,
-                textAlign: "center",
-                marginTop: 8,
-                lineHeight: 22,
-              }}
-            >
-              Nous n'avons trouvé aucun produit correspondant à "{search}".
-              Veuillez vérifier l'orthographe ou essayer une autre catégorie.
-            </Text>
-          </View>
+          )
         }
       />
 

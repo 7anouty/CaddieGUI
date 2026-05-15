@@ -1,4 +1,5 @@
-import { Product } from "@/src/data/products";
+import { productsApi } from "../api/products";
+import { Product, mapBackendProduct } from "@/src/data/products";
 import React, {
   createContext,
   ReactNode,
@@ -126,7 +127,7 @@ export function CartProvider({
   // added to the panier on the backend side — we just update local cart state
   // and notify the user.
 
-  const addScannedProduct = useCallback((scannedData: CvScanResult) => {
+  const addScannedProduct = useCallback(async (scannedData: CvScanResult) => {
     if (!scannedData.success || !scannedData.data?.product) {
       const reason = scannedData.message ?? scannedData.status ?? "Scan failed";
       console.log(`⚠️ ${reason}`, "error");
@@ -135,21 +136,22 @@ export function CartProvider({
 
     const { product, allergenAlert, cvConfidence } = scannedData.data;
 
-    // Map backend product shape to local Product shape
-    const mappedProduct: Product = {
-      id: product.idProduit,
-      name: product.nomProduit,
-      price: product.prixP,
-      image: product.imageP,
-      category: "UNKNOWN",
-      // keep other fields as defaults — full details not needed for cart display
-      icon: "package",
-      unit: "",
-      rating: 0,
-      ratingCount: 0,
-    } as unknown as Product;
+    let mappedProduct: Product;
+    try {
+      // Fetch full product details from backend to ensure image and metadata are complete
+      const raw = await productsApi.getById(product.idProduit);
+      mappedProduct = mapBackendProduct(raw);
+    } catch (e) {
+      console.warn(`[Cart] Could not fetch full details for scanned product ${product.idProduit}`, e);
+      // Fallback to data provided in the socket event
+      mappedProduct = mapBackendProduct({
+        ...product,
+        categorie: "UNKNOWN",
+        instock: "EN_STOCK",
+      });
+    }
 
-    // Update local cart state — backend already persisted this
+    // Update local cart state
     setCart((prev) => {
       const existing = prev.find((i) => i.product?.id === mappedProduct.id);
       if (existing) {
@@ -160,13 +162,9 @@ export function CartProvider({
       return [...prev, { product: mappedProduct, qty: 1 }];
     });
 
-    // Open cart panel so customer sees the scanned product immediately
     setCartOpen(true);
+    console.log(`✅ ${mappedProduct.name} added`, "success");
 
-    // Notify customer
-    console.log(`✅ ${product.nomProduit} added`, "success");
-
-    // Allergen warning — show as separate toast
     if (allergenAlert?.hasAllergen && allergenAlert.allergens?.length) {
       const allergenList = allergenAlert.allergens.join(", ");
       setTimeout(() => {
@@ -175,7 +173,7 @@ export function CartProvider({
     }
 
     console.log(
-      `[CV] Product scanned: ${product.nomProduit} (confidence: ${cvConfidence})`,
+      `[CV] Product scanned: ${mappedProduct.name} (confidence: ${cvConfidence})`,
     );
   }, []);
 
@@ -254,20 +252,33 @@ export function CartProvider({
     try {
       console.debug("[Cart] Hydrating cart from panier:", id);
       const items = await paniersApi.getItems(id);
-      const mapped: CartItem[] = items
-        .map((item: any) => {
+
+      const mapped: (CartItem | null)[] = await Promise.all(
+        items.map(async (item: any) => {
           if (item.type === "PRODUIT") {
-            return {
-              product: {
-                id: item.data.idProduit,
-                name: item.data.nomProduit,
-                price: item.data.prixUnitaire,
-                image: item.data.imageP,
-                category: "UNKNOWN",
-              },
-              qty: item.data.qte,
-              weight: undefined,
-            };
+            try {
+              // Fetch full product details to ensure image and category are correct
+              const rawProduct = await productsApi.getById(item.data.idProduit);
+              return {
+                product: mapBackendProduct(rawProduct),
+                qty: item.data.qte,
+                weight: item.data.poids ?? undefined,
+              };
+            } catch (e) {
+              console.warn(`[Cart] Could not fetch details for product ${item.data.idProduit}`, e);
+              return {
+                product: {
+                  id: item.data.idProduit,
+                  name: item.data.nomProduit,
+                  price: item.data.prixUnitaire,
+                  image: item.data.imageP,
+                  category: "UNKNOWN",
+                  icon: "package",
+                } as any,
+                qty: item.data.qte,
+                weight: item.data.poids ?? undefined,
+              };
+            }
           }
           if (item.type === "OFFRE") {
             return {
@@ -281,9 +292,10 @@ export function CartProvider({
             };
           }
           return null;
-        })
-        .filter(Boolean);
-      setCart(mapped);
+        }),
+      );
+
+      setCart(mapped.filter((i): i is CartItem => i !== null));
       console.debug("[Cart] Hydrated", mapped.length, "items");
     } catch (err) {
       console.error("[Cart] Failed to hydrate cart:", err);

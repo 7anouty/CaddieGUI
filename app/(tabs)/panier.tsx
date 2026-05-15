@@ -53,11 +53,16 @@ export default function PanierScreen() {
     };
 
     const renderItem = ({ item }: { item: CartItem }) => {
-        const { product, qty, weight } = item;
-        if(!product) return null;
+        const { product, qty, weight, offre } = item;
+        if (!product && !offre) return null;
+
+        const name = product?.name ?? offre?.titre ?? "Article";
+        const image = product?.image ?? offre?.image;
+        const price = product?.price ?? offre?.prixTotal ?? 0;
+
         const linePrice = weight
-            ? product.price * weight
-            : product.price * qty;
+            ? price * weight
+            : price * qty;
 
         return (
             <View
@@ -66,18 +71,24 @@ export default function PanierScreen() {
                     { backgroundColor: theme.card, borderColor: theme.border },
                 ]}
             >
-                <Image source={{ uri: product.image as string }} style={styles.itemImage} />
+                {image ? (
+                    <Image source={{ uri: image }} style={styles.itemImage} />
+                ) : (
+                    <View style={[styles.itemImage, { alignItems: "center", justifyContent: "center", backgroundColor: theme.brandSoft }]}>
+                        <Feather name={offre ? "gift" : "package"} size={24} color={theme.brand} />
+                    </View>
+                )}
                 <View style={styles.itemInfo}>
                     <Text style={[styles.itemName, { color: theme.ink }]} numberOfLines={2}>
-                        {product.name}
+                        {name}
                     </Text>
                     {weight ? (
                         <Text style={[styles.itemWeight, { color: theme.muted }]}>
-                            {weight.toFixed(3)} kg × {formatDA(product.price)}/kg
+                            {weight.toFixed(3)} kg × {formatDA(price)}/kg
                         </Text>
                     ) : (
                         <Text style={[styles.itemPrice, { color: theme.brand }]}>
-                            {formatDA(product.price)}
+                            {formatDA(price)}
                         </Text>
                     )}
                     <Text style={[styles.linePrice, { color: theme.brand }]}>
@@ -86,7 +97,7 @@ export default function PanierScreen() {
                 </View>
                 <View style={styles.quantityContainer}>
                     <TouchableOpacity
-                        onPress={() => decrementItem(product.id)}
+                        onPress={() => decrementItem(product?.id ?? `offer-${offre?.idOffre}`)}
                         style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
                     >
                         <Feather name="minus" size={16} color={theme.brand} />
@@ -95,7 +106,7 @@ export default function PanierScreen() {
                         {weight ? `${weight.toFixed(2)}kg` : qty}
                     </Text>
                     <TouchableOpacity
-                        onPress={() => incrementItem(product.id)}
+                        onPress={() => incrementItem(product?.id ?? `offer-${offre?.idOffre}`)}
                         style={[styles.qtyBtn, { backgroundColor: theme.brandSoft }]}
                         disabled={!!weight}
                         accessibilityLabel="Augmenter la quantité"
@@ -108,7 +119,7 @@ export default function PanierScreen() {
                     </TouchableOpacity>
                 </View>
                 <TouchableOpacity
-                    onPress={() => removeItem(product.id)}
+                    onPress={() => removeItem(product?.id ?? (offre?.idOffre as string))}
                     style={styles.removeBtn}
                     accessibilityLabel="Supprimer l'article"
                 >
@@ -153,7 +164,7 @@ export default function PanierScreen() {
                     <FlatList
                         data={cart}
                         renderItem={renderItem}
-                        keyExtractor={(item, index) => item.product?.id ?? `item-${index}`}
+                        keyExtractor={(item, index) => item.product?.id ?? item.offre?.idOffre ?? `item-${index}`}
                         contentContainerStyle={styles.listContent}
                     />
 

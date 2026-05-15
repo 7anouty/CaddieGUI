@@ -25,6 +25,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
 // ── Frequently bought together card ──────────────────────────────────────────
 
 function RelatedProductCard({
@@ -169,7 +170,6 @@ function FrequentlyBoughtTogether({
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
               onAddToCart={() => {
                 addToCart(item);
-
               }}
             />
           )}
@@ -253,7 +253,9 @@ export default function ProductDetailScreen() {
     };
   }, [id]);
 
-  const isFavorite = client?.favoris?.some((f: { idProduit: string }) => f.idProduit === product?.id);
+  const isFavorite = client?.favoris?.some(
+    (f: { idProduit: string }) => f.idProduit === product?.id
+  );
   const quantity = product ? getQuantity(product.id) : 0;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -580,7 +582,6 @@ export default function ProductDetailScreen() {
                 <TouchableOpacity
                   onPress={() => {
                     addToCart(product);
-
                   }}
                   style={{
                     backgroundColor: theme.brand,
@@ -728,8 +729,6 @@ export default function ProductDetailScreen() {
                 </Text>
               </View>
             </View>
-
-
 
             <Text
               style={{
@@ -908,7 +907,6 @@ export default function ProductDetailScreen() {
                     theme={theme}
                     onRate={(r: number) => {
                       rateProduct(product.id, r);
-
                     }}
                     label={
                       client?.avis?.[product.id]
@@ -1095,12 +1093,9 @@ export default function ProductDetailScreen() {
                 }
                 onRate={(r: number) => {
                   rateProduct(product.id, r);
-
                 }}
               />
             </View>
-
-
 
             <Text
               style={{
@@ -1228,7 +1223,6 @@ export default function ProductDetailScreen() {
               <TouchableOpacity
                 onPress={() => {
                   addToCart(product);
-
                 }}
                 style={{
                   backgroundColor: theme.brand,
@@ -1307,26 +1301,30 @@ export default function ProductDetailScreen() {
     );
   };
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.5)",
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
+  if (isTablet) {
+    return (
       <View
         style={{
-          width: "75%",
-          height: "90%",
-          borderRadius: 24,
-          overflow: "hidden",
-          backgroundColor: theme.screen,
+          flex: 1,
+          backgroundColor: "rgba(0,0,0,0.5)",
+          justifyContent: "center",
+          alignItems: "center",
         }}
       >
-        {isTablet ? renderTabletLayout() : renderMobileLayout()}
+        <View
+          style={{
+            width: "75%",
+            height: "90%",
+            borderRadius: 24,
+            overflow: "hidden",
+            backgroundColor: theme.screen,
+          }}
+        >
+          {renderTabletLayout()}
+        </View>
       </View>
-    </View>
-  );
+    );
+  }
+
+  return renderMobileLayout();
 }
