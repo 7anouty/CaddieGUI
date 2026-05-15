@@ -10,7 +10,7 @@ import React, {
   useState,
 } from "react";
 import { io, Socket } from "socket.io-client";
-import { CaddieSession } from "../api/client";
+import { CaddieSession, clearPanierId, loadPanierId, savePanierId } from "../api/client";
 import { paniersApi } from "../api/paniers";
 import { productsApi } from "../api/products";
 
@@ -370,59 +370,89 @@ export function CartProvider({
     [pendingWeightedProduct, addToCart],
   );
 
-  // ─── Init panier ─────────────────────────────────────────────────────────────
+  // ─── Ensure we have a panier ID and hydrate local cart ──────────────────────
+  //
+  // Resolution order:
+  //   1. QR caddie session passed as prop (kiosk / scan-to-connect flow)
+  //   2. Previously persisted panier ID in SecureStore — skip the round-trip
+  //      to GET /paniers if we already know which one is ours
+  //   3. GET /paniers — pick the first ACTIVE one (backend orders desc)
+  //   4. POST /paniers — create a fresh one when none exists
+  //
+  // The resolved ID is always written to SecureStore so the next cold-start
+  // skips steps 3–4 and goes straight to hydration.
+
+  // ── Helper: resolve or create panier, return the ID ─────────────────────
+  const resolveOrCreatePanier = useCallback(async (): Promise<string | null> => {
+    // Fast path: an ACTIVE panier is known from SecureStore
+    const persisted = await loadPanierId();
+    if (persisted) {
+      // Verify it still exists and is ACTIVE on the backend
+      try {
+        const p: any = await paniersApi.getById(persisted);
+        if (p?.status === "ACTIVE" || p?.isPanier === true) {
+          return persisted;
+        }
+        // Stale — fall through to discover/create
+        await clearPanierId();
+      } catch {
+        await clearPanierId();
+      }
+    }
+
+    // Discover from backend
+    const mine: any = await paniersApi.getMine();
+    const paniers: any[] = Array.isArray(mine) ? mine : (mine?.data ?? []);
+    const active = paniers.find((p: any) => p.status === "ACTIVE");
+    if (active?.idPanier) {
+      await savePanierId(active.idPanier);
+      return active.idPanier;
+    }
+
+    // Create a new one
+    const created: any = await paniersApi.create(
+      idCaddie ? { idCaddie } : {}
+    );
+    const newId = created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
+    if (!newId) {
+      console.error("[Cart] POST /paniers returned no ID:", created);
+      return null;
+    }
+    await savePanierId(newId);
+    return newId;
+  }, [idCaddie]);
 
   useEffect(() => {
     const initialize = async () => {
       try {
+        // ── Case 1: QR caddie session provided as prop ───────────────────
         if (initialSession?.idPanier) {
-          setPanierId(initialSession.idPanier);
+          const id = initialSession.idPanier;
+          setPanierId(id);
           setCaddieSession(initialSession);
-          await hydrateCart(initialSession.idPanier);
-          setIsInitializing(false);
+          await savePanierId(id);
+          await hydrateCart(id);
           return;
         }
 
-        const mine = await paniersApi.getMine();
-        const paniers = Array.isArray(mine) ? mine : (mine?.data ?? mine ?? []);
-        const existing = paniers.find((p: any) => p.status === "ACTIVE");
-
-        if (existing?.idPanier) {
-          setPanierId(existing.idPanier);
-          setCaddieSession({
-            idCaddie: idCaddie ?? null,
-            idPanier: existing.idPanier,
-          } as CaddieSession);
-          await hydrateCart(existing.idPanier);
-          setIsInitializing(false);
-          return;
-        }
-
-        const created: any = await paniersApi.create({
-          ...(idCaddie ? { idCaddie } : {}),
-        });
-
-        const id =
-          created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
-
-        if (!id) {
-          console.error("[Cart] Missing panier ID:", created);
-          setIsInitializing(false);
-          return;
-        }
+        // ── Cases 2–4: resolve via SecureStore / backend ─────────────────
+        const id = await resolveOrCreatePanier();
+        if (!id) return;
 
         setPanierId(id);
-        setCaddieSession((prev) => (prev ? { ...prev, idPanier: id } : null));
+        setCaddieSession((prev) =>
+          prev ? { ...prev, idPanier: id } : null
+        );
         await hydrateCart(id);
-        setIsInitializing(false);
       } catch (err) {
         console.error("[Cart] Init error:", err);
+      } finally {
         setIsInitializing(false);
       }
     };
 
     initialize();
-  }, [initialSession, idCaddie, hydrateCart]);
+  }, [initialSession, resolveOrCreatePanier, hydrateCart]);
 
   // ─── Increment ───────────────────────────────────────────────────────────────
 
@@ -553,19 +583,44 @@ export function CartProvider({
   );
 
   // ─── Clear cart ──────────────────────────────────────────────────────────────
+  //
+  // Called after a successful checkout. We:
+  //   1. Clear local state immediately (optimistic)
+  //   2. Delete the old panier on the backend (it's now CHECKED_OUT anyway)
+  //   3. Create a fresh ACTIVE panier so the user can shop again right away
+  //   4. Persist the new panier ID
 
   const clearCart = useCallback(async () => {
-    const currentPanierId = panierId;
+    const checkedOutId = panierId;
     setCart([]);
+    await clearPanierId();
     setPanierId(null);
-    if (currentPanierId) {
-      try {
-        await paniersApi.deletePanier(currentPanierId);
-      } catch (err) {
-        console.warn("[Cart] Could not delete panier:", err);
-      }
+
+    // Best-effort delete — backend marks it CHECKED_OUT on checkout so this
+    // is only a cleanup; failure is non-fatal.
+    if (checkedOutId) {
+      paniersApi.deletePanier(checkedOutId).catch((err) =>
+        console.warn("[Cart] Could not delete old panier:", err)
+      );
     }
-  }, [panierId]);
+
+    // Immediately provision a fresh panier so the user can shop again.
+    try {
+      const created: any = await paniersApi.create(
+        caddieSession?.idCaddie ? { idCaddie: caddieSession.idCaddie } : {}
+      );
+      const newId = created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
+      if (newId) {
+        await savePanierId(newId);
+        setPanierId(newId);
+        setCaddieSession((prev) =>
+          prev ? { ...prev, idPanier: newId } : null
+        );
+      }
+    } catch (err) {
+      console.error("[Cart] Could not create fresh panier after checkout:", err);
+    }
+  }, [panierId, caddieSession?.idCaddie]);
 
   // ─── Totals ──────────────────────────────────────────────────────────────────
 

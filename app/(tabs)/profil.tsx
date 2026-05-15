@@ -188,19 +188,25 @@ const MAX_RING_PTS = 5000;
 
 export default function ProfilScreen() {
   const { t } = useTranslation();
-  const { client, signOut, points: authPoints, walletBalance: authWalletBalance, toggleFavorite } = useAuth();
+  const { client, signOut, points: authPoints, walletBalance: authWalletBalance, toggleFavorite, refreshClient } = useAuth();
   const { updateCartePaiement } = useUserContext();
 
   // ── Live points & wallet balance (refreshed from backend) ─────────────────
   const [livePoints, setLivePoints] = React.useState<number | null>(null);
-  const [liveWalletBalance, setLiveWalletBalance] = React.useState<number | null>(null);
-
   const refreshFidelite = React.useCallback(async () => {
-    try {
-      const summary: any = await fideliteApi.getMySummary();
-      if (typeof summary?.totalPoints === "number") setLivePoints(summary.totalPoints);
-    } catch { /* keep cached */ }
-  }, []);
+    // Run both calls in parallel — fidelite/me for points, users/me for solde.
+    await Promise.allSettled([
+      (async () => {
+        try {
+          const summary: any = await fideliteApi.getMySummary();
+          if (typeof summary?.totalPoints === "number") setLivePoints(summary.totalPoints);
+        } catch { /* keep cached */ }
+      })(),
+      // Refresh client in AuthContext — this updates client.solde which
+      // authWalletBalance reads from, so walletBalance shows the real value.
+      refreshClient(),
+    ]);
+  }, [refreshClient]);
 
   const [tab, setTab] = useState<Tab>("infos");
 
@@ -238,7 +244,10 @@ export default function ProfilScreen() {
   };
 
   const displayPoints = livePoints ?? authPoints ?? 0;
-  const walletBalance = liveWalletBalance ?? authWalletBalance ?? 0;
+  // authWalletBalance reads client?.solde from AuthContext.
+  // refreshFidelite now calls refreshClient() which re-fetches GET /users/me,
+  // so this value is always fresh when the wallet tab is opened.
+  const walletBalance = authWalletBalance ?? 0;
   const { addToCart } = useCart();
   const { theme, isDark } = useTheme();
   const router = useRouter();

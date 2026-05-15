@@ -1,4 +1,5 @@
 import { productsApi } from "@/src/api/products";
+import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import { SkeletonRow } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
@@ -202,60 +203,124 @@ function RecProductCard({
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
+// ── Shape of a backend recommendation record ─────────────────────────────────
+interface BackendRec {
+  idRec: string;
+  titre?: string;
+  estConsulte?: boolean;
+}
+
 export default function RecommendationsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { addToCart } = useCart();
   const { theme } = useTheme();
 
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedBucketId, setSelectedBucketId] = useState(MOCK_BUCKETS[0].id);
+  // ── Backend recommendations ───────────────────────────────────────────────
+  // We fetch the authenticated client's personalised recommendations from
+  // GET /recommandations/me, then load the products for each one.
+  // If the backend returns nothing we fall back to the mock-bucket logic so
+  // the screen is never empty for new users.
 
-  // Stable seed per session (changes on each app open, stays fixed while browsing)
+  const [backendRecs, setBackendRecs] = useState<BackendRec[]>([]);
+  const [recProducts, setRecProducts] = useState<Record<string, Product[]>>({});
+  const [selectedBucketId, setSelectedBucketId] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  const [usingFallback, setUsingFallback] = useState(false);
+
+  // Stable seed for the client-side fallback shuffle
   const [seed] = useState(() => Date.now() & 0xffff);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
 
   useEffect(() => {
-    productsApi
-      .getAll()
-      .then((raw) => {
-        const mapped = (Array.isArray(raw) ? raw : []).map((p: any) =>
-          mapBackendProduct(p)
-        );
-        setAllProducts(mapped);
-      })
-      .catch(() => { })
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    (async () => {
+      try {
+        setLoading(true);
+        // ── Try real backend recs ──────────────────────────────────────────
+        const res: any = await recommandationsApi.getMine();
+        const recs: BackendRec[] = Array.isArray(res) ? res : (res?.data ?? []);
+
+        if (!cancelled && recs.length > 0) {
+          setBackendRecs(recs);
+          setSelectedBucketId(recs[0].idRec);
+          setUsingFallback(false);
+
+          // Mark first rec consulted (fire-and-forget)
+          recommandationsApi.markConsulted(recs[0].idRec).catch(() => { });
+
+          // Load products for all recs in parallel
+          const results = await Promise.allSettled(
+            recs.map(async (r) => {
+              const p: any = await recommandationsApi.listProducts(r.idRec);
+              const arr = Array.isArray(p) ? p : (p?.data ?? []);
+              return {
+                id: r.idRec,
+                products: arr.map((raw: any) => mapBackendProduct(raw.produit ?? raw)),
+              };
+            })
+          );
+          const map: Record<string, Product[]> = {};
+          results.forEach((r) => {
+            if (r.status === "fulfilled") map[r.value.id] = r.value.products;
+          });
+          if (!cancelled) setRecProducts(map);
+        } else {
+          // ── Fallback: mock buckets from full catalog ───────────────────
+          if (!cancelled) setUsingFallback(true);
+          const raw = await productsApi.getAll();
+          if (!cancelled) {
+            const mapped = (Array.isArray(raw) ? raw : []).map((p: any) => mapBackendProduct(p));
+            setAllProducts(mapped);
+            setSelectedBucketId(MOCK_BUCKETS[0].id);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setUsingFallback(true);
+          setSelectedBucketId(MOCK_BUCKETS[0].id);
+          // Best-effort catalog load for fallback
+          productsApi.getAll().then((raw) => {
+            if (!cancelled) {
+              setAllProducts((Array.isArray(raw) ? raw : []).map((p: any) => mapBackendProduct(p)));
+            }
+          }).catch(() => { });
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
-  // Build bucket → product map. Memoised so shuffle is stable across re-renders.
-  const bucketProducts = useMemo<Record<string, Product[]>>(() => {
+  // Fallback bucket products (same mock logic as before)
+  const fallbackBucketProducts = useMemo<Record<string, Product[]>>(() => {
+    if (!usingFallback) return {};
     const shuffled = seededShuffle(allProducts, seed);
     const result: Record<string, Product[]> = {};
-
     for (const bucket of MOCK_BUCKETS) {
       if (bucket.categories.length === 0) {
-        // "Bons plans": products with a discount, or last-resort random slice
         const discounted = shuffled.filter((p) => (p.discount ?? 0) > 0);
-        result[bucket.id] = discounted.length >= 4
-          ? discounted.slice(0, 12)
-          : shuffled.slice(0, 12);
+        result[bucket.id] = discounted.length >= 4 ? discounted.slice(0, 12) : shuffled.slice(0, 12);
         continue;
       }
-
       const catSet = new Set(bucket.categories);
       const matching = shuffled.filter((p) => catSet.has(p.category));
-      // If the category has fewer than 4 products, pad with random others
       result[bucket.id] = matching.length >= 4
         ? matching.slice(0, 12)
         : [...matching, ...shuffled.filter((p) => !catSet.has(p.category))].slice(0, 12);
     }
-
     return result;
-  }, [allProducts, seed]);
+  }, [usingFallback, allProducts, seed]);
 
-  const products = bucketProducts[selectedBucketId] ?? [];
-  const selectedBucket = MOCK_BUCKETS.find((b) => b.id === selectedBucketId)!;
+  // Active bucket tabs and products
+  const tabs = usingFallback
+    ? MOCK_BUCKETS.map((b) => ({ id: b.id, titre: b.titre, icon: b.icon }))
+    : backendRecs.map((r) => ({ id: r.idRec, titre: r.titre ?? "Recommandé", icon: "zap" as const }));
+
+  const products = usingFallback
+    ? (fallbackBucketProducts[selectedBucketId] ?? [])
+    : (recProducts[selectedBucketId] ?? []);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
@@ -272,7 +337,7 @@ export default function RecommendationsScreen() {
         {/* Bucket tabs */}
         <View style={{ marginTop: 24 }}>
           <FlatList
-            data={MOCK_BUCKETS}
+            data={tabs}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
@@ -281,7 +346,13 @@ export default function RecommendationsScreen() {
               const active = selectedBucketId === item.id;
               return (
                 <TouchableOpacity
-                  onPress={() => setSelectedBucketId(item.id)}
+                  onPress={() => {
+                    setSelectedBucketId(item.id);
+                    // Mark backend rec consulted when user switches to it
+                    if (!usingFallback) {
+                      recommandationsApi.markConsulted(item.id).catch(() => { });
+                    }
+                  }}
                   style={{
                     paddingHorizontal: 20,
                     paddingVertical: 12,

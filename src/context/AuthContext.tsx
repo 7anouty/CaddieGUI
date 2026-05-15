@@ -74,6 +74,8 @@ type AuthContextType = {
   walletBalance: number;
   walletPoints: number;
   points: number;
+  /** Re-fetches GET /users/me and refreshes client (solde, points, favoris…) in context. */
+  refreshClient: () => Promise<void>;
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -395,6 +397,43 @@ export function AuthProvider({
   };
 
   // ─────────────────────────────────────────────
+  // REFRESH CLIENT (wallet balance, points, favourites)
+  // ─────────────────────────────────────────────
+  // Calls GET /users/me and re-hydrates the client slice so that fields like
+  // solde (wallet balance) and points are always fresh after navigating to
+  // the profil screen or returning from a Chargily top-up redirect.
+
+  const refreshClient = React.useCallback(async () => {
+    try {
+      const refreshed = await usersApi.getMe();
+      const user = (refreshed as any)?.data ?? refreshed;
+      if (!user) return;
+
+      const reverseMapping: Record<string, string> = {
+        GLUTEN: "Gluten", LAIT: "Lactose", SUCRE: "Sucre", NOIX: "Noix",
+        SOJA: "Soja", POISSON: "Poisson", BIO: "Bio",
+        VEGETARIEN: "Végétarien", VEGAN: "Vegan",
+        SANS_COLORANT: "Sans colorant", SANS_AROME: "Sans arôme",
+      };
+      const mapBack = (arr: string[]) =>
+        (arr || []).map((val) => reverseMapping[val] || val);
+
+      const mergedClient = {
+        ...user,
+        ...(user.client ?? {}),
+        preferences: mapBack(
+          user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []
+        ),
+        allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
+      };
+      setClient(mergedClient);
+      setUtilisateur(user);
+    } catch (err) {
+      console.warn("[Auth] refreshClient failed:", err);
+    }
+  }, []);
+
+  // ─────────────────────────────────────────────
   // UPDATE USER (IMPORTANT FIX FOR YOUR ISSUE)
   // ─────────────────────────────────────────────
 
@@ -602,6 +641,7 @@ export function AuthProvider({
         walletBalance: client?.solde ?? 0,
         walletPoints: client?.points ?? 0,
         points: client?.points ?? 0,
+        refreshClient,
       }}
     >
       {children}

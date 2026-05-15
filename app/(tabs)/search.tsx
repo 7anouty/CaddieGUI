@@ -241,30 +241,38 @@ export default function SearchScreen() {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showScanner, setShowScanner] = useState(false);
 
+  // Re-fetch from backend whenever the category changes — server filters by
+  // `categorie` so we only download the relevant slice, not the entire catalog.
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
     productsApi
-      .getAll()
+      .getAll(activeCategory !== "all" ? { categorie: activeCategory } : undefined)
       .then((data) => {
+        if (cancelled) return;
         const mapped = (Array.isArray(data) ? data : []).map((p: any) =>
           mapBackendProduct(p)
         );
         setAllProducts(mapped);
       })
-      .catch(() => { });
-  }, []);
+      .catch(() => { })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeCategory]);
 
+  // Text search is still client-side (backend has no free-text param).
   const filteredProducts = useMemo(() => {
-    return allProducts.filter((p) => {
-      const matchSearch =
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.tags?.some((t) => t.toLowerCase().includes(search.toLowerCase()));
-      const matchCat =
-        activeCategory === "all" || p.category === activeCategory;
-      return matchSearch && matchCat;
-    });
-  }, [search, activeCategory, allProducts]);
+    if (!search.trim()) return allProducts;
+    const q = search.toLowerCase();
+    return allProducts.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.tags?.some((t) => t.toLowerCase().includes(q))
+    );
+  }, [search, allProducts]);
 
   const favoritesMap = useMemo(() => {
     const map = new Set();

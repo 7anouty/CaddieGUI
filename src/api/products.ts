@@ -191,8 +191,20 @@ export function mapBackendProduct(raw: any): Product {
 
 // ========== ADDED productsApi ==========
 export const productsApi = {
-  getAll: async (): Promise<RawProduct[]> => {
-    const response = await api.get("/products");
+  /**
+   * Fetch products from the backend.
+   * Optionally pass `categorie` to filter server-side (matches backend ListProductsDto).
+   * Note: the backend does NOT support a free-text search param — text filtering is
+   * done client-side after the category-filtered fetch.
+   */
+  getAll: async (filters?: { categorie?: string }): Promise<RawProduct[]> => {
+    const params: Record<string, string> = {};
+    if (filters?.categorie && filters.categorie !== "all") {
+      params.categorie = filters.categorie;
+    }
+    const response = await api.get("/products", {
+      params: Object.keys(params).length ? params : undefined,
+    });
     return unwrapProductsPayload(response);
   },
 

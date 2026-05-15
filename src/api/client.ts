@@ -101,6 +101,21 @@ export const clearCaddieSession = async () => {
 export const getCaddieSession = (): CaddieSession | null => currentSession;
 
 // ─────────────────────────────────────────────
+// PANIER ID PERSISTENCE
+// ─────────────────────────────────────────────
+// Persists the active panier ID across restarts so CartContext can resume
+// the existing ACTIVE panier without re-fetching or re-creating one.
+
+export const savePanierId = (id: string) =>
+  SecureStore.setItemAsync(PANIER_ID_KEY, id);
+
+export const loadPanierId = () =>
+  SecureStore.getItemAsync(PANIER_ID_KEY);
+
+export const clearPanierId = () =>
+  SecureStore.deleteItemAsync(PANIER_ID_KEY);
+
+// ─────────────────────────────────────────────
 // TOKEN MANAGEMENT
 // ─────────────────────────────────────────────
 
