@@ -261,7 +261,7 @@ export default function RecommendationsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
       <StatusBar />
-      <Header title={t("home.recommended").toUpperCase()} />
+      <Header title={t("home.recommended").toUpperCase()} showBack={true} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

@@ -256,7 +256,7 @@ export default function HistoriqueScreen() {
                 style={{ flex: 1, backgroundColor: screenBg }}
                 edges={["top"]}
             >
-                <Header title={t("history.title").toUpperCase()} />
+                <Header title={t("history.title").toUpperCase()} showBack={true} />
                 <HistoriqueSkeleton theme={theme} />
             </SafeAreaView>
         );

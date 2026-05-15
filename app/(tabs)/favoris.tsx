@@ -265,7 +265,7 @@ export default function FavorisScreen() {
 
       {initialLoading ? (
         <View style={{ flex: 1 }}>
-          <Header title="FAVORIS" />
+          <Header title="FAVORIS" showBack={true} />
           <View style={{ paddingTop: 16 }}>
             <SkeletonGrid columns={2} rows={3} cardWidth={CARD_WIDTH} />
           </View>
@@ -304,7 +304,7 @@ export default function FavorisScreen() {
           )}
           ListHeaderComponent={
             <View>
-              <Header title="FAVORIS" />
+              <Header title="FAVORIS" showBack={true} />
               {favoriteProducts.length > 0 && (
                 <View
                   style={{

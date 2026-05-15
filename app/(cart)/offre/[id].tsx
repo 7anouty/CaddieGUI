@@ -2,19 +2,19 @@ import { offresApi } from "@/src/api/offres";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
-import { showToast } from "@/src/utils/toast";
+
+import ProductCard from "@/src/components/cart/ProductCard";
+import { SkeletonRow } from "@/src/components/SkeletonLoader";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
+import { formatDA } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { t } from "i18next";
 import React, { useEffect, useState } from "react";
 import { FlatList, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import ProductCard from "@/src/components/cart/ProductCard";
-import { useDeviceType } from "@/src/hooks/useDeviceType";
-import { SkeletonRow } from "@/src/components/SkeletonLoader";
-import { formatDA } from "@/src/utils/format";
 import { formatDate } from "../../../src/utils/format";
-import { t } from "i18next";
 
 export default function SingleOfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,11 +29,11 @@ export default function SingleOfferScreen() {
   const totalOriginalPrice = products.reduce((sum, p) => sum + p.price, 0);
   const offerPricing = offer
     ? {
-        hasPromo: offer.prixPromo != null,
-        originalPrice: offer.ancienPrix,
-        promoPrice: offer.prixPromo,
-        discount: offer.tauxReduction,
-      }
+      hasPromo: offer.prixPromo != null,
+      originalPrice: offer.ancienPrix,
+      promoPrice: offer.prixPromo,
+      discount: offer.tauxReduction,
+    }
     : null;
   useEffect(() => {
     if (!id) return;
@@ -128,9 +128,9 @@ export default function SingleOfferScreen() {
                   product={item}
                   quantity={0}
                   readonly
-                  onAdd={() => {}}
-                  onIncrement={() => {}}
-                  onDecrement={() => {}}
+                  onAdd={() => { }}
+                  onIncrement={() => { }}
+                  onDecrement={() => { }}
                 />
               </View>
             )}

@@ -4,15 +4,15 @@ import React, {
   ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
-  useEffect,
 } from "react";
-import { paniersApi } from "../api/paniers";
-import { getCaddieSession, CaddieSession } from "../api/client";
 import { io, Socket } from "socket.io-client";
-import from "";
+import { CaddieSession } from "../api/client";
+import { paniersApi } from "../api/paniers";
+
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 

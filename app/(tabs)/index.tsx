@@ -10,7 +10,6 @@ import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
 import { useShoppingLists } from "@/src/hooks/useShoppingLists";
-
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -230,41 +229,135 @@ export default function HomeScreen() {
     setQrTimestamp(Date.now());
   }, []);
 
-  // Recommendation strip — random slice of real products from the backend
+  // ── Smart mock recommendation strip ─────────────────────────────────────
+  //
+  // Algorithm:
+  //   1. Fetch all products from DB.
+  //   2. Build a category-affinity map from the user's real purchase history
+  //      (how many units bought per category across all past orders).
+  //   3. Score every product:
+  //        +40  → top purchased category match
+  //        +20  → second purchased category match
+  //        +rating × 8  → quality signal (highly-rated floats up)
+  //        -999 → items bought in the user's *last* order (avoid repeats)
+  //        -999 → out-of-stock products (RUPTURE)
+  //        +tiny jitter → rotates strip slightly each session
+  //   4. Sort descending, take exactly 5.
+  //   5. Pick a contextual subtitle that names the dominant category.
+  //
+  // For new users with no purchase history the engine falls back to the
+  // top-rated in-stock products from the full catalogue.
+
   const [recProducts, setRecProducts] = useState<Product[]>([]);
+  const [recReason, setRecReason] = useState<string>("Populaire cette semaine");
   const [recLoading, setRecLoading] = useState(true);
 
   useEffect(() => {
+    // Wait until purchase history has finished loading before running,
+    // so category-affinity scores are built from complete data.
+    if (historyLoading) return;
+
     let cancelled = false;
     (async () => {
       try {
         const all = await productsApi.getAll();
         if (cancelled) return;
+
         const mapped = (Array.isArray(all) ? all : []).map((p: any) =>
           mapBackendProduct(p),
         );
-        // Seeded shuffle so the strip looks different each session
-        const seed = Date.now() & 0xffff;
-        const shuffled = mapped.slice().sort(() => {
-          // simple deterministic-ish sort using the seed
-          return Math.sin(seed + mapped.indexOf(mapped[0])) - 0.5;
-        });
-        // Actually use a proper seeded shuffle
-        let s = seed;
-        for (let i = shuffled.length - 1; i > 0; i--) {
-          s = (s * 1664525 + 1013904223) & 0xffffffff;
-          const j = Math.abs(s) % (i + 1);
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+
+        // ── Step 1: Build category affinity from real purchase history ─────
+        const categoryScore: Record<string, number> = {};
+
+        for (const purchase of purchases) {
+          for (const item of purchase.items) {
+            const cat = item.categorie ?? "EPICERIE";
+            categoryScore[cat] = (categoryScore[cat] ?? 0) + item.qte;
+          }
         }
-        setRecProducts(shuffled.slice(0, 10));
+
+        const sortedCategories = Object.entries(categoryScore)
+          .sort((a, b) => b[1] - a[1])
+          .map(([cat]) => cat);
+
+        const topCat = sortedCategories[0] ?? null;
+        const secondCat = sortedCategories[1] ?? null;
+
+        // IDs bought in the most recent purchase — avoid showing those again
+        const lastPurchaseIds = new Set(
+          purchases[0]?.items.map((i) => i.idProduit) ?? [],
+        );
+
+        // ── Step 2: Score every product ────────────────────────────────────
+        // Tiny deterministic jitter so the strip rotates each session
+        const jitterSeed = Date.now() & 0xffff;
+        let jitterState = jitterSeed;
+        const nextJitter = () => {
+          jitterState = (jitterState * 1664525 + 1013904223) & 0xffffffff;
+          return (Math.abs(jitterState) % 100) / 1000; // 0.000–0.099
+        };
+
+        const scored = mapped.map((p) => {
+          let score = 0;
+
+          // Category affinity boost
+          if (topCat && p.category === topCat) score += 40;
+          else if (secondCat && p.category === secondCat) score += 20;
+
+          // Rating quality signal
+          score += (p.rating ?? 0) * 8;
+
+          // Penalise items from the last order (promote variety)
+          if (lastPurchaseIds.has(p.id)) score -= 999;
+
+          // Penalise out-of-stock
+          if (p.inStock === "RUPTURE") score -= 999;
+
+          // Session jitter — strip feels fresh every time
+          score += nextJitter();
+
+          return { product: p, score };
+        });
+
+        scored.sort((a, b) => b.score - a.score);
+
+        // Always exactly 5 products
+        const picked = scored.slice(0, 5).map((s) => s.product);
+
+        // ── Step 3: Dynamic contextual subtitle ───────────────────────────
+        const categoryLabels: Record<string, string> = {
+          FRUITS_LEGUMES: "Basé sur vos achats frais",
+          LAITIER: "Vos produits laitiers favoris",
+          EPICERIE: "Épicerie recommandée pour vous",
+          BOISSON: "Boissons que vous aimez",
+          BOULANGERIE: "Sélection boulangerie du moment",
+          VIANDE: "Viandes et charcuterie",
+          SURGELE: "Surgelés recommandés",
+          SNACK: "Snacks populaires près de chez vous",
+        };
+
+        let reason: string;
+        if (topCat && purchases.length > 0) {
+          reason = categoryLabels[topCat] ?? "Sélection personnalisée";
+        } else {
+          reason = "Découvrez nos meilleures ventes";
+        }
+
+        if (!cancelled) {
+          setRecProducts(picked);
+          setRecReason(reason);
+        }
       } catch {
-        // Recommendations are optional — graceful degradation
+        // Recommendations are non-critical — fail silently
       } finally {
         if (!cancelled) setRecLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+    // Re-run only when purchase history finishes loading
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyLoading]);
 
   // ── Recent purchases from real API ──────────────────────────────────────
   const recentPurchases = purchases.slice(0, 3);
@@ -429,6 +522,8 @@ export default function HomeScreen() {
             </View>
           </View>
         </Modal>
+
+        {/* ── Recommandé pour vous ── */}
         {(recLoading || recProducts.length > 0) && (
           <View style={{ marginTop: 20 }}>
             <View
@@ -440,17 +535,24 @@ export default function HomeScreen() {
                 justifyContent: "space-between",
               }}
             >
-              <Text
-                style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}
-              >
-                Recommande pour vous
-              </Text>
+              {/* Left: title + AI badge + subtitle */}
+              <View style={{ gap: 2 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Feather name="zap" size={13} color={theme.brand} />
+                  <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>
+                    Recommandé pour vous
+                  </Text>
+                  {/* AI badge */}
+
+                </View>
+                {/* Dynamic contextual subtitle */}
+
+              </View>
+
               <TouchableOpacity
                 onPress={() => router.push("/(tabs)/recommandations" as any)}
               >
-                <Text
-                  style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
-                >
+                <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}>
                   Voir tout
                 </Text>
               </TouchableOpacity>
@@ -474,7 +576,7 @@ export default function HomeScreen() {
                     }
                     onAddToCart={() => {
                       addToCart(item);
-                      console.log("Ajoute au panier", item.name);
+                      console.log("Ajouté au panier", item.name);
                     }}
                   />
                 )}
@@ -567,7 +669,7 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* client ID badge + refresh button */}
+          {/* client ID badge */}
           <View
             style={{
               flexDirection: "row",
@@ -603,7 +705,7 @@ export default function HomeScreen() {
           </View>
         </TextureOverlay>
 
-        {/* ── Dernieres courses ── */}
+        {/* ── Dernières courses ── */}
         <View
           style={{
             marginHorizontal: 16,
@@ -615,7 +717,7 @@ export default function HomeScreen() {
           }}
         >
           <Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>
-            Dernieres courses
+            Dernières courses
           </Text>
           <TouchableOpacity
             onPress={() => router.push("/(tabs)/historique" as any)}
@@ -655,7 +757,7 @@ export default function HomeScreen() {
                 textAlign: "center",
               }}
             >
-              Aucun achat recent.{"\n"}Scannez des produits pour commencer !
+              Aucun achat récent.{"\n"}Scannez des produits pour commencer !
             </Text>
           </View>
         ) : (

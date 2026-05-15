@@ -304,7 +304,7 @@ export default function ListesScreen() {
     // ── RENDER ─────────────────────────────────────────────────────────────────
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: screenBg }} edges={["top"]}>
-            <Header title={t("lists.title").toUpperCase()} />
+            <Header title={t("lists.title").toUpperCase()} showBack={true} />
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
