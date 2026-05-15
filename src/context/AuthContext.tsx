@@ -15,9 +15,9 @@ import {
   setRefreshToken,
   setTokensMemoryOnly,
 } from "../api/client";
+import { productsApi } from "../api/products";
 import { usersApi } from "../api/users";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
-import { productsApi } from "../api/products";
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -152,8 +152,8 @@ export function AuthProvider({
             ...(user.client ?? {}),
             preferences: mapBack(
               user.client?.preferencesAlimentaires ??
-                user.preferencesAlimentaires ??
-                [],
+              user.preferencesAlimentaires ??
+              [],
             ),
             allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
           };
@@ -183,15 +183,23 @@ export function AuthProvider({
           await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
           // Fall through — isAuthenticated stays false, user goes to login
         } else {
-          // Network error or other — try falling back to cached session
+          // Network error — restore full session from cache so the user
+          // stays logged in as themselves, not as stale/empty state
           const raw = await SecureStore.getItemAsync(SESSION_KEY);
           if (raw) {
             try {
               const session = JSON.parse(raw);
-              setRole(session.type);
-              setIsAuthenticated(true);
+              const cachedUser = session.client ?? session.employe ?? null;
+              if (cachedUser) {
+                setRole(session.type);
+                setUserId(cachedUser.idUtilisateur ?? null);
+                setUtilisateur(cachedUser);
+                if (session.type === "client") setClient(cachedUser);
+                else setEmploye(cachedUser);
+                setIsAuthenticated(true);
+              }
             } catch {
-              // Corrupt session — ignore
+              // Corrupt session — ignore, user goes to login
             }
           }
         }
@@ -250,8 +258,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-            user.preferencesAlimentaires ??
-            [],
+          user.preferencesAlimentaires ??
+          [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -328,8 +336,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-            user.preferencesAlimentaires ??
-            [],
+          user.preferencesAlimentaires ??
+          [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -423,8 +431,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-            user.preferencesAlimentaires ??
-            [],
+          user.preferencesAlimentaires ??
+          [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -496,8 +504,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-            user.preferencesAlimentaires ??
-            [],
+          user.preferencesAlimentaires ??
+          [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };

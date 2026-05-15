@@ -4,7 +4,7 @@ import { SkeletonRow } from "@/src/components/SkeletonLoader";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { CustomItem } from "@/src/services/shopping-list-store";
-import { showToast } from "@/src/utils/toast";
+
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -138,7 +138,7 @@ export default function ListesScreen() {
                 pendingCustomItems.length ? pendingCustomItems : undefined
             );
             resetForm();
-            showToast("Liste créée", name.trim());
+            console.log("Liste créée", name.trim());
         } catch {
             Alert.alert("Erreur", "Impossible de créer la liste.");
         }
@@ -164,7 +164,7 @@ export default function ListesScreen() {
                 style: "destructive",
                 onPress: () => {
                     deleteList(idList);
-                    showToast("Liste supprimée");
+                    console.log("Liste supprimée");
                 },
             },
         ]);
@@ -184,7 +184,7 @@ export default function ListesScreen() {
         try {
             if (editName.trim() && editName.trim() !== selectedList.name) {
                 await renameList(selectedList.idList, editName.trim());
-                showToast("Liste renommée", editName.trim());
+                console.log("Liste renommée", editName.trim());
             }
             setEditMode(false);
         } catch {
@@ -208,7 +208,7 @@ export default function ListesScreen() {
                     selectedList.idList,
                     current.filter((ci) => ci.key !== item.key)
                 );
-                showToast("Article supprimé");
+                console.log("Article supprimé");
                 // Refresh via optimistic update
                 setSelectedList((prev) =>
                     prev
@@ -217,7 +217,7 @@ export default function ListesScreen() {
                 );
             } else if (item.productId) {
                 await removeProductFromList(selectedList.idList, item.productId);
-                showToast("Produit retiré de la liste");
+                console.log("Produit retiré de la liste");
             }
         } catch {
             Alert.alert("Erreur", "Impossible de supprimer l'article.");
@@ -228,7 +228,7 @@ export default function ListesScreen() {
         if (!selectedList || !editSelectedProduct) return;
         try {
             await addProductToList(selectedList.idList, editSelectedProduct.id);
-            showToast("Produit ajouté", editSelectedProduct.name);
+            console.log("Produit ajouté", editSelectedProduct.name);
             setEditProductQuery("");
             setEditSelectedProduct(null);
         } catch {
@@ -240,7 +240,7 @@ export default function ListesScreen() {
         if (!selectedList || !editProductQuery.trim()) return;
         try {
             await addCustomItem(selectedList.idList, editProductQuery.trim(), 1);
-            showToast("Article ajouté", editProductQuery.trim());
+            console.log("Article ajouté", editProductQuery.trim());
             setEditProductQuery("");
         } catch {
             Alert.alert("Erreur", "Impossible d'ajouter l'article.");
@@ -250,22 +250,22 @@ export default function ListesScreen() {
     // ── CART helpers ───────────────────────────────────────────────────────────
     const handleAddToCart = (item: ShoppingItem) => {
         if (item.isCustom || !item.productId) {
-            showToast("Impossible", "C'est un article personnalisé.");
+            console.log("Impossible", "C'est un article personnalisé.");
             return;
         }
         const product = allProducts.find((p) => p.id === item.productId);
         if (product) {
             addToCart(product);
-            showToast("Ajouté au panier", product.name);
+            console.log("Ajouté au panier", product.name);
         } else {
-            showToast("Produit non trouvé", item.name);
+            console.log("Produit non trouvé", item.name);
         }
     };
 
     const handleAddListToCart = (list: ShoppingList) => {
         const itemsToAdd = list.items.filter((it) => !it.isCustom && it.productId);
         if (itemsToAdd.length === 0) {
-            showToast("Aucun produit", "La liste ne contient que des articles personnalisés.");
+            console.log("Aucun produit", "La liste ne contient que des articles personnalisés.");
             return;
         }
         let added = 0;
@@ -276,14 +276,14 @@ export default function ListesScreen() {
                 added++;
             }
         });
-        if (added > 0) showToast("Liste ajoutée", `${added} produits ajoutés au panier.`);
+        if (added > 0) console.log("Liste ajoutée", `${added} produits ajoutés au panier.`);
     };
 
     const handleReuse = async (idList: string) => {
         try {
             await reuseList(idList);
             setSelectedList(null);
-            showToast("Liste copiée", "Une nouvelle liste a été créée.");
+            console.log("Liste copiée", "Une nouvelle liste a été créée.");
         } catch {
             Alert.alert("Erreur", "Impossible de réutiliser la liste.");
         }

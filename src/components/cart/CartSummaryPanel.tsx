@@ -1,26 +1,22 @@
+import { fideliteApi } from "@/src/api/fidelite";
+import { paniersApi } from "@/src/api/paniers";
 import { CartItem, useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { formatDA } from "@/src/utils/format";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
+import { formatDA } from "@/src/utils/format";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import QRCode from "react-native-qrcode-svg";
-import { ActivityIndicator, Modal } from "react-native";
-import { paniersApi } from "@/src/api/paniers";
 import {
-  Animated,
-  Image,
-  ScrollView,
+  ActivityIndicator, Animated,
+  Image, Modal, ScrollView,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
-import { showToast } from "@/src/utils/toast";
-import { fideliteApi } from "@/src/api/fidelite";
-import api from "@/src/api/client";
+import QRCode from "react-native-qrcode-svg";
 
 interface CartSummaryPanelProps {
   items: CartItem[];
@@ -81,7 +77,7 @@ export default function CartSummaryPanel({
 
   const handleCheckout = async () => {
     if (!panierId) {
-      showToast("Panier introuvable", "error");
+      console.log("Panier introuvable", "error");
       return;
     }
 
@@ -107,7 +103,7 @@ export default function CartSummaryPanel({
       const idPanier = panierId;
 
       if (!idPanier) {
-        showToast("Cart not found", "error");
+        console.log("Cart not found", "error");
         return;
       }
 
@@ -116,16 +112,16 @@ export default function CartSummaryPanel({
       setAppliedDiscount(percent);
       setDiscountOpen(false);
 
-      showToast(`-${percent}% discount applied`, "success");
+
     } catch (err: any) {
       const msg = err?.response?.data?.message;
 
       if (msg === "Not enough points") {
-        showToast("Not enough points", "error");
+        console.log("Not enough points", "error"); //  fix this dont add a google goofy pop up
         return;
       }
 
-      showToast("Failed to apply discount", "error");
+
     } finally {
       setLoadingDiscount(null);
     }
@@ -456,7 +452,7 @@ export default function CartSummaryPanel({
                             onPress={() =>
                               onDecrement(
                                 item.product?.id ??
-                                  `offer-${item.offre?.idOffre}`,
+                                `offer-${item.offre?.idOffre}`,
                               )
                             }
                             style={{
@@ -487,7 +483,7 @@ export default function CartSummaryPanel({
                             onPress={() =>
                               onIncrement(
                                 item.product?.id ??
-                                  `offer-${item.offre?.idOffre}`,
+                                `offer-${item.offre?.idOffre}`,
                               )
                             }
                             style={{
@@ -515,7 +511,7 @@ export default function CartSummaryPanel({
                         item.offre
                           ? item.offre.prixTotal * item.qty
                           : (item.product?.price ?? 0) *
-                              (item.weight ?? item.qty),
+                          (item.weight ?? item.qty),
                       )}
                     </Text>
                   </View>
@@ -587,7 +583,7 @@ export default function CartSummaryPanel({
                     onPress={() => {
                       if (isActive) {
                         setAppliedDiscount(0);
-                        showToast("Discount removed", "success");
+
                         return;
                       }
 

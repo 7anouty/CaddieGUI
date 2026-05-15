@@ -9,7 +9,6 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
-import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -170,7 +169,7 @@ function FrequentlyBoughtTogether({
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
               onAddToCart={() => {
                 addToCart(item);
-                showToast(t("product.added_to_cart"), item.name);
+
               }}
             />
           )}
@@ -581,7 +580,7 @@ export default function ProductDetailScreen() {
                 <TouchableOpacity
                   onPress={() => {
                     addToCart(product);
-                    showToast(t("product.added_to_cart"), product.name);
+
                   }}
                   style={{
                     backgroundColor: theme.brand,
@@ -730,29 +729,7 @@ export default function ProductDetailScreen() {
               </View>
             </View>
 
-            <View style={{ flexDirection: "row", gap: 20, marginBottom: 48 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  backgroundColor: theme.card,
-                  paddingHorizontal: 24,
-                  paddingVertical: 18,
-                  borderRadius: 20,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  ...lightShadow,
-                }}
-              >
-                <Feather name="box" size={20} color={theme.brand} />
-                <Text
-                  style={{ color: theme.ink, fontWeight: "800", fontSize: 18 }}
-                >
-                  {product.weight}
-                </Text>
-              </View>
-            </View>
+
 
             <Text
               style={{
@@ -931,7 +908,7 @@ export default function ProductDetailScreen() {
                     theme={theme}
                     onRate={(r: number) => {
                       rateProduct(product.id, r);
-                      showToast("Merci pour votre avis !");
+
                     }}
                     label={
                       client?.avis?.[product.id]
@@ -1118,39 +1095,12 @@ export default function ProductDetailScreen() {
                 }
                 onRate={(r: number) => {
                   rateProduct(product.id, r);
-                  showToast(t("product.rating_saved"));
+
                 }}
               />
             </View>
 
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                marginTop: 20,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  backgroundColor: theme.card,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  ...lightShadow,
-                }}
-              >
-                <Feather name="box" size={14} color={theme.muted} />
-                <Text style={{ color: theme.ink, fontWeight: "800" }}>
-                  {product.weight}
-                </Text>
-              </View>
-            </View>
+
 
             <Text
               style={{
@@ -1278,7 +1228,7 @@ export default function ProductDetailScreen() {
               <TouchableOpacity
                 onPress={() => {
                   addToCart(product);
-                  showToast("Ajoute au panier", product.name);
+
                 }}
                 style={{
                   backgroundColor: theme.brand,

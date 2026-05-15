@@ -5,7 +5,6 @@ import { usersApi } from "@/src/api/users";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { buildPurchaseRecord } from "@/src/utils/cashier";
-import { showError } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
@@ -104,7 +103,7 @@ export default function CashierScreen() {
           setClient(u);
           setTipModalVisible(true);
         } catch (e) {
-          showError("Erreur", "Donnees client invalides.");
+          console.log("Erreur", "Donnees client invalides.");
         }
         router.setParams({ selectedClient: undefined });
       }
@@ -133,7 +132,7 @@ export default function CashierScreen() {
             // non-fatal — discount just won't show
           }
         } catch (e) {
-          showError("Erreur", "Données panier invalides.");
+          console.log("Erreur", "Données panier invalides.");
         }
         router.setParams({ panier: undefined });
       }
@@ -427,7 +426,7 @@ export default function CashierScreen() {
         },
       });
     } catch (err: any) {
-      showError(
+      console.log(
         t("common.error"),
         err?.response?.data?.message ?? "Échec du checkout"
       );

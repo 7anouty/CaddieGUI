@@ -12,7 +12,7 @@ import React, {
 import { paniersApi } from "../api/paniers";
 import { getCaddieSession, CaddieSession } from "../api/client";
 import { io, Socket } from "socket.io-client";
-import { showToast } from "@/src/utils/toast";
+import from "";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -129,7 +129,7 @@ export function CartProvider({
   const addScannedProduct = useCallback((scannedData: CvScanResult) => {
     if (!scannedData.success || !scannedData.data?.product) {
       const reason = scannedData.message ?? scannedData.status ?? "Scan failed";
-      showToast(`⚠️ ${reason}`, "error");
+      console.log(`⚠️ ${reason}`, "error");
       return;
     }
 
@@ -164,13 +164,13 @@ export function CartProvider({
     setCartOpen(true);
 
     // Notify customer
-    showToast(`✅ ${product.nomProduit} added`, "success");
+    console.log(`✅ ${product.nomProduit} added`, "success");
 
     // Allergen warning — show as separate toast
     if (allergenAlert?.hasAllergen && allergenAlert.allergens?.length) {
       const allergenList = allergenAlert.allergens.join(", ");
       setTimeout(() => {
-        showToast(`⚠️ Allergen alert: ${allergenList}`, "error");
+        console.log(`⚠️ Allergen alert: ${allergenList}`, "error");
       }, 800);
     }
 
@@ -324,10 +324,10 @@ export function CartProvider({
           return prev.map((i) =>
             i.product?.id === product.id
               ? {
-                  ...i,
-                  qty: weight ? i.qty : i.qty + 1,
-                  weight: weight ? (i.weight ?? 0) + weight : i.weight,
-                }
+                ...i,
+                qty: weight ? i.qty : i.qty + 1,
+                weight: weight ? (i.weight ?? 0) + weight : i.weight,
+              }
               : i,
           );
         }

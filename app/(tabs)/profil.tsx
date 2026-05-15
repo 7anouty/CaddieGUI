@@ -10,7 +10,7 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { useUserContext } from "@/src/context/UserContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
 import { formatDate } from "@/src/utils/format";
-import { showToast } from "@/src/utils/toast";
+
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -269,7 +269,7 @@ export default function ProfilScreen() {
     (product: Product) => {
       const isFav = favoriteIds.has(String(product.id));
       toggleFavorite({ id: product.id });
-      showToast(isFav ? "Retiré des favoris" : "Ajouté aux favoris", product.name);
+      console.log(isFav ? "Retiré des favoris" : "Ajouté aux favoris", product.name);
     },
     [toggleFavorite, favoriteIds],
   );
@@ -1084,7 +1084,7 @@ export default function ProfilScreen() {
                         }
                         onAddToCart={(p) => {
                           addToCart(p);
-                          showToast("Ajouté au panier", p.name);
+                          console.log("Ajouté au panier", p.name);
                         }}
                         theme={theme}
                         isDark={isDark}

@@ -10,7 +10,7 @@ import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
 import { useShoppingLists } from "@/src/hooks/useShoppingLists";
-import { showToast } from "@/src/utils/toast";
+
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -277,10 +277,10 @@ export default function HomeScreen() {
         const p = mapBackendProduct(res);
         router.push(`/(cart)/product/${p.id}` as any);
       } else {
-        showToast("Produit non trouvé", barcode);
+        console.log("Produit non trouvé", barcode);
       }
     } catch {
-      showToast("Erreur", "Impossible de trouver ce produit");
+      console.log("Erreur", "Impossible de trouver ce produit");
     }
   };
 
@@ -415,7 +415,7 @@ export default function HomeScreen() {
                     if (!newListName.trim()) return;
                     try {
                       await createList(newListName.trim());
-                      showToast("Liste créée", newListName.trim());
+                      console.log("Liste créée", newListName.trim());
                     } catch { Alert.alert("Erreur", "Impossible de créer la liste."); }
                     setShowNewList(false);
                     setNewListName("");
@@ -474,7 +474,7 @@ export default function HomeScreen() {
                     }
                     onAddToCart={() => {
                       addToCart(item);
-                      showToast("Ajoute au panier", item.name);
+                      console.log("Ajoute au panier", item.name);
                     }}
                   />
                 )}

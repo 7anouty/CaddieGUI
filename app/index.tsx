@@ -1,25 +1,19 @@
 import "@/globals.css";
-import { setTokensMemoryOnly } from "@/src/api/client";
-import { iotApi } from "@/src/api/iot";
-import { usersApi } from "@/src/api/users";
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import LanguageSwitcher from "@/src/components/LanguageSwitcher";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { useOrientationLock } from "@/src/hooks/useOrientationLock";
-import { showError } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePathname, useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   ImageBackground,
   Platform,
@@ -29,7 +23,7 @@ import {
   Text,
   TouchableOpacity,
   Vibration,
-  View,
+  View
 } from "react-native";
 
 const PremiumButton = ({
@@ -194,7 +188,7 @@ export default function IndexScreen() {
         router.replace("/(cart)");
       }, 1500);
     } catch (e) {
-      showError(t("common.error"), t("landing.qrProcessError"));
+      console.log(t("common.error"), t("landing.qrProcessError"));
       resetScanner();
     }
   };

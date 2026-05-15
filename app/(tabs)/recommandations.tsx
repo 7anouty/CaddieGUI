@@ -4,7 +4,6 @@ import { SkeletonRow } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { showToast } from "@/src/utils/toast";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -386,7 +385,7 @@ export default function RecommendationsScreen() {
                 onPress={() => router.push(`/(cart)/product/${p.id}` as any)}
                 onAddToCart={() => {
                   addToCart(p);
-                  showToast("Ajouté au panier", p.name);
+
                 }}
               />
             ))

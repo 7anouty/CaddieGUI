@@ -2,7 +2,7 @@ import { CategoryPieChart } from "@/src/components/charts/CategoryPieChart";
 import { WeeklyBarChart } from "@/src/components/charts/WeeklyBarChart";
 import Header from "@/src/components/Header";
 import { formatDA, formatDate } from "@/src/utils/format";
-import { showToast } from "@/src/utils/toast";
+
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -246,7 +246,7 @@ export default function HistoriqueScreen() {
             categorie: item.categorie,
         });
         addToCart(product);
-        showToast("Ajoute au panier", item.nomProduit);
+        console.log("Ajoute au panier", item.nomProduit);
     };
 
     // ── Loading state with skeleton ─────────────────────────────────────────
@@ -657,7 +657,7 @@ export default function HistoriqueScreen() {
                         categorie: item.categorie,
                     });
                     addToCart(product);
-                    showToast("Ajoute au panier", item.nomProduit);
+                    console.log("Ajoute au panier", item.nomProduit);
                 }}
                 onAddAllToCart={(purchase) => {
                     purchase.items.forEach(item => {
@@ -672,7 +672,7 @@ export default function HistoriqueScreen() {
                             addToCart(product);
                         }
                     });
-                    showToast("Articles ajoutés", `${purchase.itemCount} articles ajoutés au panier.`);
+                    console.log("Articles ajoutés", `${purchase.itemCount} articles ajoutés au panier.`);
                 }}
             />
         </SafeAreaView>
