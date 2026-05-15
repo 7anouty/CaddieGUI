@@ -5,7 +5,6 @@ import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useMemo, useState } from "react";
@@ -268,42 +267,7 @@ export default function RecommendationsScreen() {
         contentContainerStyle={{ paddingBottom: 100 }}
       >
         {/* Banner */}
-        <LinearGradient
-          colors={[theme.brand, theme.brandDeep]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            marginHorizontal: 16,
-            marginTop: 16,
-            borderRadius: 32,
-            padding: 24,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            overflow: "hidden",
-          }}
-        >
-          <View style={{ flex: 1, gap: 8 }}>
-            <Text style={{ color: "#FFF", fontSize: 22, fontWeight: "900" }}>
-              Rien que pour vous
-            </Text>
-            <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, lineHeight: 18 }}>
-              Une sélection de produits choisie pour vous aujourd'hui.
-            </Text>
-          </View>
-          <View
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 32,
-              backgroundColor: "rgba(255,255,255,0.2)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Feather name={selectedBucket.icon as any} size={32} color="#FFF" />
-          </View>
-        </LinearGradient>
+
 
         {/* Bucket tabs */}
         <View style={{ marginTop: 24 }}>
