@@ -68,6 +68,8 @@ type AuthContextType = {
   updatePreferences: (a: any, b: any, c: any) => Promise<any>;
   toggleFavorite: (product: { id: any }) => Promise<void>;
   rateProduct: (productId: any, note: number) => Promise<void>;
+  /** Map of productId → user's personal rating (1–5). Populated optimistically on rateProduct. */
+  userRatings: Record<string, number>;
 
   walletBalance: number;
   walletPoints: number;
@@ -105,6 +107,9 @@ export function AuthProvider({
   const [client, setClient] = useState<any>(null);
   const [employe, setEmploye] = useState<any>(null);
   const [utilisateur, setUtilisateur] = useState<any>(null);
+
+  // Local map of productId → user's own rating (optimistic, persists per session)
+  const [userRatings, setUserRatings] = useState<Record<string, number>>({});
 
   // ─────────────────────────────────────────────
   // LOAD SESSION
@@ -183,23 +188,15 @@ export function AuthProvider({
           await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
           // Fall through — isAuthenticated stays false, user goes to login
         } else {
-          // Network error — restore full session from cache so the user
-          // stays logged in as themselves, not as stale/empty state
+          // Network error or other — try falling back to cached session
           const raw = await SecureStore.getItemAsync(SESSION_KEY);
           if (raw) {
             try {
               const session = JSON.parse(raw);
-              const cachedUser = session.client ?? session.employe ?? null;
-              if (cachedUser) {
-                setRole(session.type);
-                setUserId(cachedUser.idUtilisateur ?? null);
-                setUtilisateur(cachedUser);
-                if (session.type === "client") setClient(cachedUser);
-                else setEmploye(cachedUser);
-                setIsAuthenticated(true);
-              }
+              setRole(session.type);
+              setIsAuthenticated(true);
             } catch {
-              // Corrupt session — ignore, user goes to login
+              // Corrupt session — ignore
             }
           }
         }
@@ -526,34 +523,33 @@ export function AuthProvider({
     if (!client) return;
 
     const productId = String(product.id);
+
     const currentFavoris: any[] = client.favoris ?? [];
+
     const isFav = currentFavoris.some(
       (f: any) => String(f.idProduit ?? f.id) === productId,
     );
 
-    // ── Optimistic Update ──
-    const nextFavoris = isFav
-      ? currentFavoris.filter((f: any) => String(f.idProduit ?? f.id) !== productId)
-      : [...currentFavoris, { idProduit: productId }];
-
-    setClient((prev: any) => ({
-      ...prev,
-      favoris: nextFavoris,
-    }));
-
     try {
       if (isFav) {
         await usersApi.removeFavori(productId);
+
+        setClient((prev: any) => ({
+          ...prev,
+          favoris: currentFavoris.filter(
+            (f: any) => String(f.idProduit ?? f.id) !== productId,
+          ),
+        }));
       } else {
         await usersApi.addFavori(productId);
+
+        setClient((prev: any) => ({
+          ...prev,
+          favoris: [...currentFavoris, { idProduit: productId }],
+        }));
       }
     } catch (err) {
       console.error("[Auth] toggleFavorite error", err);
-      // ── Revert on Failure ──
-      setClient((prev: any) => ({
-        ...prev,
-        favoris: currentFavoris,
-      }));
     }
   };
 
@@ -562,9 +558,18 @@ export function AuthProvider({
   // ─────────────────────────────────────────────
 
   const rateProduct = async (productId: any, note: number) => {
+    const id = String(productId);
+    // Optimistic update — reflects immediately in the UI
+    setUserRatings((prev) => ({ ...prev, [id]: note }));
     try {
-      await productsApi.rate(String(productId), note);
+      await productsApi.rate(id, note);
     } catch (err) {
+      // Roll back on failure
+      setUserRatings((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
       console.error("[Auth] rateProduct error", err);
     }
   };
@@ -593,6 +598,7 @@ export function AuthProvider({
         updatePreferences,
         toggleFavorite,
         rateProduct,
+        userRatings,
         walletBalance: client?.solde ?? 0,
         walletPoints: client?.points ?? 0,
         points: client?.points ?? 0,

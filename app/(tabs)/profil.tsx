@@ -9,8 +9,7 @@ import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useUserContext } from "@/src/context/UserContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
-import { formatDA, formatDate } from "@/src/utils/format";
-
+import { formatDate } from "@/src/utils/format";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -427,17 +426,12 @@ export default function ProfilScreen() {
           key={i}
           onPress={() => onRate?.(i + 1)}
           disabled={!onRate}
+          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
         >
           <FontAwesome
-            name={
-              i < Math.floor(rating)
-                ? "star"
-                : i < rating
-                  ? "star-half-empty"
-                  : "star-o"
-            }
+            name={i < Math.round(rating) ? "star" : "star-o"}
             size={size}
-            color={i < rating ? "#F59E0B" : theme.muted}
+            color={i < Math.round(rating) ? "#F59E0B" : theme.border}
           />
         </TouchableOpacity>
       ))}
@@ -595,39 +589,6 @@ export default function ProfilScreen() {
             >
               {client?.email ?? "artisan@caddie.fr"}
             </Text>
-
-            {/* ── Wallet Balance Quick View ── */}
-            <TouchableOpacity
-              onPress={() => setTab("wallet")}
-              activeOpacity={0.8}
-              style={{
-                marginTop: 16,
-                backgroundColor: theme.brand,
-                paddingHorizontal: 20,
-                paddingVertical: 10,
-                borderRadius: 20,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
-                shadowColor: theme.brand,
-                shadowOpacity: 0.3,
-                shadowRadius: 10,
-                elevation: 4,
-              }}
-            >
-              <View style={{ backgroundColor: "rgba(255,255,255,0.2)", padding: 6, borderRadius: 10 }}>
-                <Feather name="wallet" size={16} color="#FFF" />
-              </View>
-              <View>
-                <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 10, fontWeight: "700", textTransform: "uppercase" }}>
-                  Solde disponible
-                </Text>
-                <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "900" }}>
-                  {formatDA(walletBalance)}
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={14} color="rgba(255,255,255,0.6)" style={{ marginLeft: 4 }} />
-            </TouchableOpacity>
           </View>
 
           {/* ── Tabs (minimalist sample) ── */}

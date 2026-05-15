@@ -1,12 +1,10 @@
 import { productsApi } from "@/src/api/products";
 import Header from "@/src/components/Header";
 import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
-import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-
 import { Feather, FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
@@ -28,15 +26,25 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CATEGORIES, Product, mapBackendProduct } from "../../src/data/products";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const COLUMN_COUNT = 2;
+
+// ── Grid geometry ──────────────────────────────────────────────────────────────
+// 2 cards per row.
+// columnWrapperStyle applies paddingHorizontal: CARD_PADDING and gap: CARD_GAP,
+// so each card's width = (screen - 2*padding - 1*gap) / 2.
+// We also give each card `flex: 1` so FlatList distributes space automatically —
+// the explicit CARD_WIDTH is a safety fallback for edge cases.
 const CARD_GAP = 12;
 const CARD_PADDING = 16;
-const CARD_WIDTH = (SCREEN_WIDTH - CARD_PADDING * 2 - CARD_GAP) / COLUMN_COUNT;
+const CARD_WIDTH =
+  (SCREEN_WIDTH - CARD_PADDING * 2 - CARD_GAP) / 2;
 
-const RatingStars = ({ rating, max = 5, onRate, size = 12, theme }: any) => {
-  return (
-    <View style={{ flexDirection: "row", gap: 2 }}>
-      {[...Array(max)].map((_, i) => (
+// ── Rating stars ───────────────────────────────────────────────────────────────
+
+const RatingStars = ({ rating, max = 5, onRate, size = 12, theme }: any) => (
+  <View style={{ flexDirection: "row", gap: 2 }}>
+    {[...Array(max)].map((_, i) => {
+      const isFilled = i < Math.round(rating);
+      return (
         <TouchableOpacity
           key={i}
           onPress={() => onRate?.(i + 1)}
@@ -44,21 +52,19 @@ const RatingStars = ({ rating, max = 5, onRate, size = 12, theme }: any) => {
           hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}
         >
           <FontAwesome
-            name={
-              i < Math.floor(rating)
-                ? "star"
-                : i < rating
-                  ? "star-half-empty"
-                  : "star-o"
-            }
+            name={isFilled ? "star" : "star-o"}
             size={size}
-            color={i < rating ? "#F59E0B" : theme.muted}
+            color={isFilled ? "#F59E0B" : theme.border}
           />
         </TouchableOpacity>
-      ))}
-    </View>
-  );
-};
+      );
+    })}
+  </View>
+);
+
+// ── Product card ───────────────────────────────────────────────────────────────
+// flex: 1 ensures each card fills exactly half the column-wrapper row width,
+// letting FlatList's numColumns={2} handle distribution naturally.
 
 const ProductCard = ({
   product,
@@ -70,142 +76,165 @@ const ProductCard = ({
   isDark,
   onPress,
   onAddToCart,
-}: any) => {
-  return (
-    <TextureOverlay
-      style={{
-        width: CARD_WIDTH,
-        backgroundColor: theme.card,
-        borderRadius: 24,
-        padding: 8,
-        borderWidth: 1,
-        borderColor: theme.border,
-        marginBottom: 16,
-        shadowColor: theme.brand,
-        shadowOpacity: isDark ? 0.3 : 0.04,
-        shadowRadius: 15,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 3,
-      }}
-    >
-      <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
-        <View
+}: any) => (
+  <TextureOverlay
+    style={{
+      flex: 1,                    // ← fills column slot; CARD_WIDTH is the safety net
+      width: CARD_WIDTH,
+      backgroundColor: theme.card,
+      borderTopLeftRadius: 32,
+      borderTopRightRadius: 8,
+      borderBottomLeftRadius: 8,
+      borderBottomRightRadius: 32,
+      padding: 8,
+      borderWidth: 1,
+      borderColor: theme.border,
+      marginBottom: 16,
+      shadowColor: theme.brand,
+      shadowOpacity: isDark ? 0.3 : 0.04,
+      shadowRadius: 15,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 3,
+    }}
+  >
+    <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
+      {/* Image area */}
+      <View
+        style={{
+          height: 120,
+          backgroundColor: theme.brandSoft,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 4,
+          borderBottomLeftRadius: 4,
+          borderBottomRightRadius: 28,
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+        }}
+      >
+        {product.image ? (
+          <Image
+            source={{ uri: product.image }}
+            style={{ width: "100%", height: "100%" }}
+            resizeMode="cover"
+          />
+        ) : (
+          <Feather name={product.icon} size={48} color={theme.brand} />
+        )}
+
+        {/* Favourite button */}
+        <TouchableOpacity
+          onPress={(e) => {
+            e.stopPropagation();
+            onToggleFavorite(product);
+          }}
           style={{
-            height: 120,
-            backgroundColor: theme.brandSoft,
-            borderRadius: 20,
-            alignItems: "center",
-            justifyContent: "center",
+            position: "absolute",
+            top: 8,
+            right: 8,
+            backgroundColor: theme.card,
+            padding: 7,
+            borderRadius: 12,
+            shadowColor: "#000",
+            shadowOpacity: 0.1,
+            shadowRadius: 4,
+            elevation: 2,
           }}
         >
-          {product.image ? (
-            <Image
-              source={{ uri: product.image }}
-              style={{ width: "100%", height: "100%" }}
-              resizeMode="cover"
-            />
+          {isFavorite ? (
+            <FontAwesome name="heart" size={14} color={theme.danger} />
           ) : (
-            <Feather name={product.icon} size={48} color={theme.brand} />
+            <Feather name="heart" size={14} color={theme.muted} />
           )}
+        </TouchableOpacity>
+
+        {/* Discount badge */}
+        {(product.discount ?? 0) > 0 && (
+          <View
+            style={{
+              position: "absolute",
+              top: 8,
+              left: 8,
+              backgroundColor: "#10B981",
+              paddingHorizontal: 7,
+              paddingVertical: 3,
+              borderRadius: 8,
+            }}
+          >
+            <Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>
+              -{product.discount}%
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Details */}
+      <View style={{ padding: 10 }}>
+        <Text
+          style={{ color: theme.ink, fontSize: 13, fontWeight: "900" }}
+          numberOfLines={1}
+        >
+          {product.name}
+        </Text>
+        <Text
+          style={{
+            color: theme.muted,
+            fontSize: 11,
+            fontWeight: "600",
+            marginTop: 2,
+          }}
+          numberOfLines={1}
+        >
+          {product.unit}
+        </Text>
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 }}>
+          <RatingStars
+            rating={userRating || product.rating || 0}
+            theme={theme}
+            onRate={(r: number) => onRate(product.id, r)}
+          />
+        </View>
+
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginTop: 10,
+          }}
+        >
+          <Text style={{ color: theme.accent, fontSize: 15, fontWeight: "900" }}>
+            {product.price} DA
+          </Text>
           <TouchableOpacity
             onPress={(e) => {
               e.stopPropagation();
-              onToggleFavorite(product);
+              onAddToCart();
             }}
             style={{
-              position: "absolute",
-              top: 10,
-              right: 10,
-              backgroundColor: theme.card,
-              padding: 8,
-              borderRadius: 12,
-              shadowColor: "#000",
-              shadowOpacity: 0.1,
-              shadowRadius: 4,
-              elevation: 2,
+              backgroundColor: theme.brand,
+              width: 30,
+              height: 30,
+              borderRadius: 10,
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            {isFavorite ? (
-              <FontAwesome name="heart" size={16} color={theme.danger} />
-            ) : (
-              <Feather name="heart" size={16} color={theme.muted} />
-            )}
+            <Feather name="plus" size={16} color="#FFF" />
           </TouchableOpacity>
         </View>
+      </View>
+    </TouchableOpacity>
+  </TextureOverlay>
+);
 
-        <View style={{ padding: 12 }}>
-          <Text
-            style={{ color: theme.ink, fontSize: 13, fontWeight: "900" }}
-            numberOfLines={1}
-          >
-            {product.name}
-          </Text>
-          <Text
-            style={{
-              color: theme.muted,
-              fontSize: 11,
-              fontWeight: "700",
-              marginTop: 2,
-            }}
-          >
-            {product.unit}
-          </Text>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              marginTop: 6,
-            }}
-          >
-            <RatingStars
-              rating={userRating || product.rating || 0}
-              theme={theme}
-              onRate={(r: number) => onRate(product.id, r)}
-            />
-          </View>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginTop: 12,
-            }}
-          >
-            <Text
-              style={{ color: theme.accent, fontSize: 16, fontWeight: "900" }}
-            >
-              {product.price} DA
-            </Text>
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation();
-                onAddToCart();
-              }}
-              style={{
-                backgroundColor: theme.brand,
-                width: 32,
-                height: 32,
-                borderRadius: 12,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Feather name="plus" size={18} color="#FFF" />
-            </TouchableOpacity>
-          </View>
-        </View>
-      </TouchableOpacity>
-    </TextureOverlay>
-  );
-};
+// ── Screen ─────────────────────────────────────────────────────────────────────
 
 export default function SearchScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
-  const { client, toggleFavorite, rateProduct, isAuthenticated } = useAuth();
+  const { client, toggleFavorite, rateProduct, userRatings, isAuthenticated } = useAuth();
   const { addToCart } = useCart();
   const router = useRouter();
 
@@ -213,19 +242,17 @@ export default function SearchScreen() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [showScanner, setShowScanner] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     productsApi
       .getAll()
       .then((data) => {
         const mapped = (Array.isArray(data) ? data : []).map((p: any) =>
-          mapBackendProduct(p),
+          mapBackendProduct(p)
         );
         setAllProducts(mapped);
       })
-      .catch(() => { })
-      .finally(() => setLoading(false));
+      .catch(() => { });
   }, []);
 
   const filteredProducts = useMemo(() => {
@@ -241,7 +268,7 @@ export default function SearchScreen() {
 
   const favoritesMap = useMemo(() => {
     const map = new Set();
-    client?.favoris?.forEach((f) => map.add(f.idProduit));
+    client?.favoris?.forEach((f: any) => map.add(f.idProduit));
     return map;
   }, [client?.favoris]);
 
@@ -249,7 +276,7 @@ export default function SearchScreen() {
     <View style={{ paddingBottom: 16 }}>
       <Header title="MARCHÉ" />
       <View style={{ paddingHorizontal: 16 }}>
-        {/* Search Input */}
+        {/* Search input */}
         <View
           style={{
             flexDirection: "row",
@@ -306,28 +333,45 @@ export default function SearchScreen() {
           )}
         </View>
 
-        {/* Categories Chips */}
+        {/* Result count */}
+        {(search.length > 0 || activeCategory !== "all") && (
+          <Text
+            style={{
+              color: theme.muted,
+              fontSize: 12,
+              fontWeight: "600",
+              marginTop: 10,
+              marginLeft: 4,
+            }}
+          >
+            {filteredProducts.length} produit
+            {filteredProducts.length !== 1 ? "s" : ""} trouvé
+            {filteredProducts.length !== 1 ? "s" : ""}
+          </Text>
+        )}
+
+        {/* Category chips */}
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
           data={CATEGORIES}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ marginTop: 20, gap: 10 }}
+          contentContainerStyle={{ marginTop: 16, gap: 10 }}
           renderItem={({ item }) => {
             const isActive = activeCategory === item.id;
             return (
               <TouchableOpacity
                 onPress={() => setActiveCategory(item.id)}
                 style={{
-                  paddingHorizontal: 20,
-                  paddingVertical: 12,
+                  paddingHorizontal: 18,
+                  paddingVertical: 10,
                   borderRadius: 20,
                   backgroundColor: isActive ? theme.brand : theme.card,
                   borderWidth: 1,
                   borderColor: isActive ? theme.brand : theme.border,
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 8,
+                  gap: 7,
                   shadowColor: theme.brand,
                   shadowOpacity: isActive ? 0.15 : 0,
                   shadowRadius: 8,
@@ -336,7 +380,7 @@ export default function SearchScreen() {
               >
                 <Feather
                   name={(item.icon as any) || "grid"}
-                  size={14}
+                  size={13}
                   color={isActive ? "#FFF" : theme.brand}
                 />
                 <Text
@@ -367,7 +411,7 @@ export default function SearchScreen() {
         data={filteredProducts}
         keyExtractor={(item) => item.id.toString()}
         ListHeaderComponent={renderHeader}
-        numColumns={COLUMN_COUNT}
+        numColumns={2}
         columnWrapperStyle={{
           gap: CARD_GAP,
           paddingHorizontal: CARD_PADDING,
@@ -381,7 +425,7 @@ export default function SearchScreen() {
             isDark={isDark}
             isFavorite={favoritesMap.has(item.id)}
             onToggleFavorite={toggleFavorite}
-            userRating={client?.avis?.[item.id]}
+            userRating={userRatings[item.id] ?? 0}
             onRate={(id: number, r: number) => {
               rateProduct(id, r);
               console.log("Merci pour votre note !");
@@ -389,62 +433,56 @@ export default function SearchScreen() {
             onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
             onAddToCart={() => {
               addToCart(item);
-              if (item.category !== "fruits") {
-                console.log("Ajoute au panier", item.name);
-              }
+              console.log("Ajouté au panier", item.name);
             }}
           />
         )}
         ListEmptyComponent={
-          loading ? (
-            <View style={{ marginTop: 20 }}>
-              <SkeletonGrid columns={COLUMN_COUNT} rows={3} cardWidth={CARD_WIDTH} />
-            </View>
-          ) : (
+          <View
+            style={{
+              alignItems: "center",
+              marginTop: 80,
+              paddingHorizontal: 40,
+            }}
+          >
             <View
               style={{
-                alignItems: "center",
-                marginTop: 80,
-                paddingHorizontal: 40,
+                backgroundColor: theme.brandSoft,
+                padding: 30,
+                borderRadius: 100,
+                marginBottom: 20,
               }}
             >
-              <View
-                style={{
-                  backgroundColor: theme.brandSoft,
-                  padding: 30,
-                  borderRadius: 100,
-                  marginBottom: 20,
-                }}
-              >
-                <Feather name="search" size={64} color={theme.muted} />
-              </View>
-              <Text
-                style={{
-                  color: theme.ink,
-                  fontSize: 18,
-                  fontWeight: "900",
-                  textAlign: "center",
-                }}
-              >
-                Aucun résultat trouvé
-              </Text>
-              <Text
-                style={{
-                  color: theme.muted,
-                  fontSize: 14,
-                  textAlign: "center",
-                  marginTop: 8,
-                  lineHeight: 22,
-                }}
-              >
-                Nous n'avons trouvé aucun produit correspondant à "{search}".
-                Veuillez vérifier l'orthographe ou essayer une autre catégorie.
-              </Text>
+              <Feather name="search" size={64} color={theme.muted} />
             </View>
-          )
+            <Text
+              style={{
+                color: theme.ink,
+                fontSize: 18,
+                fontWeight: "900",
+                textAlign: "center",
+              }}
+            >
+              Aucun résultat trouvé
+            </Text>
+            <Text
+              style={{
+                color: theme.muted,
+                fontSize: 14,
+                textAlign: "center",
+                marginTop: 8,
+                lineHeight: 22,
+              }}
+            >
+              {search.length > 0
+                ? `Nous n'avons trouvé aucun produit correspondant à "${search}". Vérifiez l'orthographe ou essayez une autre catégorie.`
+                : "Aucun produit dans cette catégorie pour le moment."}
+            </Text>
+          </View>
         }
       />
 
+      {/* Barcode scanner modal */}
       <Modal
         visible={showScanner}
         animationType="slide"

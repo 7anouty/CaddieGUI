@@ -415,7 +415,7 @@ export default function OffresScreen() {
                   onProductPress={(id) => router.push(`/(cart)/product/${id}` as any)}
                   onAddToCart={(p) => {
                     addToCart(p);
-                    showToast("Ajouté au panier", p.name);
+                    console.log("Ajouté au panier", p.name);
                   }}
                 />
               ))}

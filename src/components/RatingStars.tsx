@@ -1,6 +1,6 @@
+import { FontAwesome } from '@expo/vector-icons';
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Theme } from '../context/ThemeContext';
 import { C } from '../theme';
 
@@ -26,19 +26,20 @@ export const RatingStars = ({
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {Array.from({ length: maxRating }).map((_, i) => {
           const starIdx = i + 1;
-          const isFull = starIdx <= rating;
+          const isFull = starIdx <= Math.round(rating);
           return (
             <TouchableOpacity
               key={i}
               onPress={() => onRate?.(starIdx)}
               disabled={!onRate}
               activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             >
-              <Feather
-                name="star"
+              {/* FontAwesome "star" = filled, "star-o" = outline */}
+              <FontAwesome
+                name={isFull ? 'star' : 'star-o'}
                 size={size}
                 color={isFull ? C.gold : theme.border}
-                fill={isFull ? C.gold : 'transparent'}
               />
             </TouchableOpacity>
           );
