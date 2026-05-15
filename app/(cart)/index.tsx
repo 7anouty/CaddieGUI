@@ -18,6 +18,7 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Dimensions,
+  FlatList,
   ScrollView,
   StatusBar,
   Text,
@@ -162,104 +163,139 @@ export default function CartScreen() {
         )}
 
         <View style={{ flex: 1, position: "relative" }}>
-          <ScrollView
-            style={{ flex: 1 }}
+          <FlatList
+            data={filteredProducts}
+            keyExtractor={(item) => item.id}
+            numColumns={3}
+            renderItem={({ item: product }) => (
+              <View
+                style={{
+                  flex: 1,
+                  marginHorizontal: 4,
+                  marginBottom: 16,
+                  maxWidth: `${100 / numColumns}%`,
+                }}
+              >
+                <ProductCard
+                  product={product}
+                  quantity={getQuantity(product.id)}
+                  onAdd={() => addToCart(product)}
+                  onIncrement={() => incrementItem(product.id)}
+                  onDecrement={() => decrementItem(product.id)}
+                />
+              </View>
+            )}
+            initialNumToRender={6}
+            maxToRenderPerBatch={9}
+            windowSize={5}
+            removeClippedSubviews
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
               padding: 12,
               paddingBottom: isTablet ? 180 : 24,
             }}
-          >
-            {activeCategory === "all" && <OffersBanner />}
-
-            {activeCategory === "all" && discountProducts.length > 0 && (
+            ListHeaderComponent={
               <>
+                {activeCategory === "all" && <OffersBanner />}
+
+                {activeCategory === "all" && discountProducts.length > 0 && (
+                  <>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
+                        marginTop: 24,
+                        marginBottom: 12,
+                        paddingHorizontal: 4,
+                      }}
+                    >
+                      <Feather name="tag" size={16} color={theme.danger} />
+                      <Text
+                        style={{
+                          color: theme.ink,
+                          fontSize: 15,
+                          fontWeight: "900",
+                        }}
+                      >
+                        {t("cart.specialOffers")}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 12,
+                        marginBottom: 24,
+                      }}
+                    >
+                      {discountProducts.map((product) => (
+                        <View
+                          key={`deal-${product.id}`}
+                          style={{ width: productWidth }}
+                        >
+                          <ProductCard
+                            product={product}
+                            quantity={getQuantity(product.id)}
+                            onAdd={() => addToCart(product)}
+                            onIncrement={() => incrementItem(product.id)}
+                            onDecrement={() => decrementItem(product.id)}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                  </>
+                )}
+
                 <View
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
-                    gap: 8,
-                    marginTop: 24,
+                    justifyContent: "space-between",
                     marginBottom: 12,
                     paddingHorizontal: 4,
+                    marginTop: 24,
                   }}
                 >
-                  <Feather name="tag" size={16} color={theme.danger} />
-                  <Text
+                  <View
                     style={{
-                      color: theme.ink,
-                      fontSize: 15,
-                      fontWeight: "900",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
                     }}
                   >
-                    {t("cart.specialOffers")}
+                    <Feather name="grid" size={16} color={theme.brand} />
+
+                    <Text
+                      style={{
+                        color: theme.ink,
+                        fontSize: 15,
+                        fontWeight: "900",
+                      }}
+                    >
+                      {activeCategory === "all"
+                        ? t("cart.allProducts")
+                        : (CATEGORIES.find((c) => c.id === activeCategory)
+                            ?.label ?? "Produits")}
+                    </Text>
+                  </View>
+
+                  <Text
+                    style={{
+                      color: theme.muted,
+                      fontSize: 12,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {t("cart.productsCount", {
+                      count: filteredProducts.length,
+                    })}
                   </Text>
                 </View>
-                <View
-                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}
-                >
-                  {discountProducts.map((product) => (
-                    <View
-                      key={`deal-${product.id}`}
-                      style={{ width: productWidth }}
-                    >
-                      <ProductCard
-                        product={product}
-                        quantity={getQuantity(product.id)}
-                        onAdd={() => addToCart(product)}
-                        onIncrement={() => incrementItem(product.id)}
-                        onDecrement={() => decrementItem(product.id)}
-                      />
-                    </View>
-                  ))}
-                </View>
               </>
-            )}
-
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 12,
-                paddingHorizontal: 4,
-                marginTop: 24,
-              }}
-            >
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-              >
-                <Feather name="grid" size={16} color={theme.brand} />
-                <Text
-                  style={{ color: theme.ink, fontSize: 15, fontWeight: "900" }}
-                >
-                  {activeCategory === "all"
-                    ? t("cart.allProducts")
-                    : (CATEGORIES.find((c) => c.id === activeCategory)?.label ??
-                      "Produits")}
-                </Text>
-              </View>
-              <Text
-                style={{ color: theme.muted, fontSize: 12, fontWeight: "600" }}
-              >
-                {t("cart.productsCount", { count: filteredProducts.length })}
-              </Text>
-            </View>
-
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-              {filteredProducts.map((product) => (
-                <View key={product.id} style={{ width: productWidth }}>
-                  <ProductCard
-                    product={product}
-                    quantity={getQuantity(product.id)}
-                    onAdd={() => addToCart(product)}
-                    onIncrement={() => incrementItem(product.id)}
-                    onDecrement={() => decrementItem(product.id)}
-                  />
-                </View>
-              ))}
-            </View>
-          </ScrollView>
+            }
+          />
 
           {isTablet && <RecommendationCarousel />}
         </View>

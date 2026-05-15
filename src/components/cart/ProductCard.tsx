@@ -7,7 +7,8 @@ import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Image, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
+import { Image } from "expo-image";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 
 interface ProductCardProps {
@@ -26,7 +27,9 @@ interface ProductCardProps {
   };
 }
 
-export default function ProductCard({
+
+
+function ProductCard({
   product,
   quantity,
   onAdd,
@@ -156,12 +159,14 @@ export default function ProductCard({
         >
           {product.image ? (
             <Image
-              source={{ uri: product.image }}
+              source={product.image}
               style={{
                 width: isTablet ? 70 : 64,
                 height: isTablet ? 70 : 64,
               }}
-              resizeMode="contain"
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              transition={120}
             />
           ) : (
             <Feather name={product.icon as any} size={28} color={theme.brand} />
@@ -207,7 +212,7 @@ export default function ProductCard({
         >
           <View style={{ flexDirection: "row", gap: 2 }}>
             {[...Array(5)].map((_, i) => {
-              const r = client?.avis?.[product.id] || product.rating || 0;
+              const r = product.rating || 0;
 
               return (
                 <FontAwesome
@@ -233,11 +238,7 @@ export default function ProductCard({
               fontWeight: "700",
             }}
           >
-            (
-            {client?.avis?.[product.id]
-              ? t("cart.me")
-              : product.nombreAvis || 0}
-            )
+            ({product.nombreAvis || 0})
           </Text>
         </View>
 
@@ -380,3 +381,4 @@ export default function ProductCard({
     </View>
   );
 }
+export default React.memo(ProductCard);
