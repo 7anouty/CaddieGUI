@@ -1,4 +1,5 @@
 import { useTheme } from "@/src/context/ThemeContext";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import {
@@ -28,6 +29,7 @@ export default function BarcodeScanner({
   isActive,
 }: BarcodeScannerProps) {
   const { theme, isDark } = useTheme();
+  const { isTablet } = useDeviceType();
   const [permission, requestPermission] = useCameraPermissions();
   const lastScannedRef = useRef<{ code: string; time: number }>({
     code: "",
@@ -134,7 +136,7 @@ export default function BarcodeScanner({
     <View style={styles.container}>
       <CameraView
         style={StyleSheet.absoluteFillObject}
-        facing="front"
+        facing={isTablet ? "front" : "back"}
         barcodeScannerSettings={{
           barcodeTypes: [
             "ean13",

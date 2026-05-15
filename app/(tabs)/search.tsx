@@ -1,11 +1,11 @@
 import { productsApi } from "@/src/api/products";
 import Header from "@/src/components/Header";
 import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
+import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 
 import { Feather, FontAwesome } from "@expo/vector-icons";
 import { useRouter } from "expo-router";

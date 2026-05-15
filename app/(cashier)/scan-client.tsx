@@ -1,4 +1,5 @@
 import { paniersApi } from "@/src/api/paniers";
+import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
@@ -9,6 +10,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Modal,
   Platform,
   ScrollView,
   StatusBar,
@@ -30,19 +32,19 @@ export default function ScanClientScreen() {
 
   const [manualId, setManualId] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
 
   const screenBg = theme.screen;
 
-  const lookupManual = async () => {
-    if (!manualId.trim()) return;
-
+  const claimPanier = async (token: string) => {
+    if (loading) return;
     setLoading(true);
-
     try {
-      const res = await paniersApi.claim(manualId.trim());
-
+      Vibration.vibrate(100);
+      const res = await paniersApi.claim(token);
       const panier = res.data ?? res;
 
+      // Navigate to cashier dashboard with the claimed panier
       router.navigate({
         pathname: "/(cashier)" as any,
         params: {
@@ -50,12 +52,20 @@ export default function ScanClientScreen() {
         },
       });
     } catch (err: any) {
-      Alert.alert(t("cashier.clientNotFound"), "QR panier invalide ou expiré");
+      Alert.alert(
+        t("cashier.clientNotFound") || "Erreur",
+        "QR panier invalide ou expiré"
+      );
     } finally {
       setLoading(false);
+      setShowScanner(false);
     }
   };
 
+  const lookupManual = () => {
+    if (!manualId.trim()) return;
+    claimPanier(manualId.trim());
+  };
 
   const handleSignOut = () => {
     Alert.alert(t("cashier.signOutTitle"), t("cashier.signOutDesc"), [
@@ -71,12 +81,14 @@ export default function ScanClientScreen() {
       },
     ]);
   };
+
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: screenBg }}
       edges={["top", "bottom"]}
     >
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+
       <View
         style={{
           paddingTop: Platform.OS === "ios" ? 4 : 14,
@@ -87,6 +99,7 @@ export default function ScanClientScreen() {
           backgroundColor: theme.card,
           borderBottomWidth: 1,
           borderBottomColor: theme.border,
+          zIndex: 10,
         }}
       >
         <TouchableOpacity
@@ -146,25 +159,28 @@ export default function ScanClientScreen() {
           <View style={{ alignItems: "center", gap: 16, marginBottom: 20 }}>
             <View
               style={{
-                width: 100,
-                height: 100,
-                borderRadius: 50,
+                width: 120,
+                height: 120,
+                borderRadius: 60,
                 backgroundColor: theme.brandSoft,
                 alignItems: "center",
                 justifyContent: "center",
+                shadowColor: theme.brand,
+                shadowOpacity: 0.15,
+                shadowRadius: 20,
               }}
             >
-              <Feather name="search" size={44} color={theme.brand} />
+              <Feather name="qr-code" size={56} color={theme.brand} />
             </View>
             <Text
               style={{
                 color: theme.ink,
-                fontSize: isTablet ? 28 : 24,
+                fontSize: isTablet ? 32 : 28,
                 fontWeight: "900",
                 textAlign: "center",
               }}
             >
-              {t("cashier.searchClient")}
+              {t("cashier.scanClientQr") || "Scanner le client"}
             </Text>
             <Text
               style={{
@@ -176,8 +192,58 @@ export default function ScanClientScreen() {
                 maxWidth: 480,
               }}
             >
-              {t("cashier.searchPlaceholder")}
+              Scannez le code QR affiché sur le téléphone du client pour récupérer son panier.
             </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setShowScanner(true)}
+            activeOpacity={0.9}
+            style={{
+              backgroundColor: theme.brand,
+              borderRadius: 24,
+              height: 72,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 16,
+              shadowColor: theme.brand,
+              shadowOpacity: 0.3,
+              shadowRadius: 15,
+              shadowOffset: { width: 0, height: 8 },
+              elevation: 8,
+            }}
+          >
+            <Feather name="maximize" size={26} color="#FFF" />
+            <Text style={{ color: "#FFF", fontSize: 20, fontWeight: "900" }}>
+              {t("cashier.openScanner") || "Ouvrir le scanner"}
+            </Text>
+          </TouchableOpacity>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              marginVertical: 12,
+            }}
+          >
+            <View
+              style={{ flex: 1, height: 1, backgroundColor: theme.border }}
+            />
+            <Text
+              style={{
+                paddingHorizontal: 16,
+                color: theme.muted,
+                fontWeight: "800",
+                fontSize: 12,
+                textTransform: "uppercase",
+              }}
+            >
+              {t("common.or") || "OU"}
+            </Text>
+            <View
+              style={{ flex: 1, height: 1, backgroundColor: theme.border }}
+            />
           </View>
 
           <View style={{ gap: 16 }}>
@@ -191,7 +257,7 @@ export default function ScanClientScreen() {
                 marginLeft: 4,
               }}
             >
-              {t("cashier.clientIdLabel")}
+              {t("cashier.clientIdLabel") || "Code Manuel"}
             </Text>
             <View style={{ flexDirection: "row", gap: 14 }}>
               <TextInput
@@ -235,26 +301,74 @@ export default function ScanClientScreen() {
                 {loading ? (
                   <ActivityIndicator color="#FFF" size="small" />
                 ) : (
-                  <Feather name="search" size={26} color="#FFFFFF" />
+                  <Feather name="arrow-right" size={26} color="#FFFFFF" />
                 )}
               </TouchableOpacity>
             </View>
           </View>
-
-          <TouchableOpacity
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace("/(cashier)")
-            }
-            style={{ alignItems: "center", paddingVertical: 16, marginTop: 8 }}
-          >
-            <Text
-              style={{ color: theme.muted, fontSize: 15, fontWeight: "700" }}
-            >
-              {t("cashier.backToCaisse")}
-            </Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={showScanner}
+        animationType="slide"
+        onRequestClose={() => setShowScanner(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "#000" }}>
+          <BarcodeScanner
+            isActive={showScanner}
+            onBarcodeScanned={(data) => claimPanier(data)}
+          />
+          <SafeAreaView
+            style={{ position: "absolute", top: 20, left: 20, right: 20 }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+              <TouchableOpacity
+                onPress={() => setShowScanner(false)}
+                style={{
+                  width: 50,
+                  height: 50,
+                  borderRadius: 25,
+                  backgroundColor: "rgba(0,0,0,0.6)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderWidth: 1,
+                  borderColor: "rgba(255,255,255,0.2)",
+                }}
+              >
+                <Feather name="x" size={28} color="#FFF" />
+              </TouchableOpacity>
+            </View>
+            <View style={{ alignItems: "center", marginTop: 40 }}>
+              <View
+                style={{
+                  width: 250,
+                  height: 250,
+                  borderWidth: 2,
+                  borderColor: theme.brand,
+                  borderRadius: 30,
+                  borderStyle: "dashed",
+                  backgroundColor: "transparent",
+                }}
+              />
+              <Text
+                style={{
+                  color: "#FFF",
+                  marginTop: 30,
+                  fontSize: 18,
+                  fontWeight: "800",
+                  textAlign: "center",
+                  textShadowColor: "rgba(0,0,0,0.5)",
+                  textShadowOffset: { width: 0, height: 2 },
+                  textShadowRadius: 4,
+                }}
+              >
+                Cadrez le QR Code du client
+              </Text>
+            </View>
+          </SafeAreaView>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
