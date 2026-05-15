@@ -191,8 +191,7 @@ export default function ProductDetailScreen() {
   // Frequently bought together
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
-  const [userRating, setUserRating] = useState<number>(0);
-  const { client, toggleFavorite } = useAuth();
+  const { client, toggleFavorite, rateProduct: authRateProduct, userRatings } = useAuth();
   useEffect(() => {
     if (!id) return;
     setIsLoadingProduct(true);
@@ -206,15 +205,8 @@ export default function ProductDetailScreen() {
       .finally(() => setIsLoadingProduct(false));
   }, [id]);
 
-  useEffect(() => {
-    if (!product) return;
-
-    const existingRating = client?.avis?.[product.id];
-
-    if (existingRating) {
-      setUserRating(existingRating);
-    }
-  }, [client, product]);
+  // Derive userRating from AuthContext's optimistic userRatings map
+  const userRating = product ? (userRatings[product.id] ?? client?.avis?.[product.id] ?? 0) : 0;
 
   // Fetch related products from recommendations
   useEffect(() => {
@@ -297,34 +289,27 @@ export default function ProductDetailScreen() {
   const scrollY = useRef(new Animated.Value(0)).current;
   const screenWidth = Dimensions.get("window").width;
 
-  const rateProduct = async (productId: string, rating: number) => {
-    try {
-      await productsApi.rate(productId, rating);
+  const rateProduct = (productId: string, rating: number) => {
+    // Optimistic: delegates to AuthContext which updates userRatings instantly
+    authRateProduct(productId, rating).catch(() => console.log("Erreur lors de la note"));
 
-      setUserRating(rating);
-
-      setProduct((prev) => {
-        if (!prev) return prev;
-        if (!product) return prev;
-        const previousUserRating = client?.avis?.[product.id];
-
-        const updated = calculateUpdatedRating(
-          prev.rating || 0,
-          prev.nombreAvis || 0,
-          rating,
-          previousUserRating,
-        );
-
-        return {
-          ...prev,
-          rating: updated.average,
-          nombreAvis: updated.count,
-          ratingCount: updated.count,
-        };
-      });
-    } catch (e) {
-      showToast("Erreur lors de la note");
-    }
+    // Also update product aggregate rating locally for immediate display
+    setProduct((prev) => {
+      if (!prev) return prev;
+      const previousUserRating = userRatings[productId] ?? client?.avis?.[productId];
+      const updated = calculateUpdatedRating(
+        prev.rating || 0,
+        prev.nombreAvis || 0,
+        rating,
+        previousUserRating,
+      );
+      return {
+        ...prev,
+        rating: updated.average,
+        nombreAvis: updated.count,
+        ratingCount: updated.count,
+      };
+    });
   };
 
   useEffect(() => {

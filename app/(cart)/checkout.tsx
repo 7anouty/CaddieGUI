@@ -15,7 +15,7 @@ type PaymentMethod = "CARTE_DE_CREDIT" | "CARTE_FIDELITE" | null;
 export default function CheckoutScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
-  const { cart, totalPrice, totalItems, clearCart } = useCart();
+  const { cart, panierId, totalPrice, totalItems, clearCart } = useCart();
   const { refreshLoyalty } = useLoyaltyContext();
   const router = useRouter();
 
@@ -23,8 +23,8 @@ export default function CheckoutScreen() {
   const [isLoading, setIsLoading] = useState(false);
 
   const savings = cart.reduce((sum, i) => {
-    if (i.product.originalPrice) {
-      return sum + (i.product.originalPrice - i.product.price) * i.qty;
+    if (i.product?.originalPrice) {
+      return sum + (i.product?.originalPrice - (i.product?.price ?? 0)) * i.qty;
     }
     return sum;
   }, 0);
@@ -32,31 +32,21 @@ export default function CheckoutScreen() {
 
   const handleCheckout = async () => {
     if (!selectedMethod || cart.length === 0) return;
+    if (!panierId) {
+      Alert.alert(t("checkout.errorTitle"), "Aucun panier actif. Retournez au panier.");
+      return;
+    }
 
     setIsLoading(true);
     try {
-      // 1. Create a backend panier
-      const panier = (await paniersApi.create({})) as any;
-      const panierId = panier.idPanier;
+      // Checkout the existing panier
+      const receipt = (await paniersApi.checkoutPanier(panierId)) as any;
 
-      // 2. Sync cart items to backend panier
-      for (const item of cart) {
-        await paniersApi.addItem(panierId, {
-          idProduit: String(item.product.id),
-          qte: item.qty,
-        });
-      }
-
-      // 3. Checkout
-      const receipt = (await paniersApi.checkout(panierId, {
-        methodeDePaiement: selectedMethod,
-      })) as any;
-
-      // 4. Clear cart and refresh loyalty
+      // Clear cart and refresh loyalty
       clearCart();
       refreshLoyalty().catch(() => { });
 
-      // 5. Navigate to success screen
+      // Navigate to success screen
       router.replace({
         pathname: "/(cart)/checkout-success" as any,
         params: {
@@ -217,10 +207,10 @@ export default function CheckoutScreen() {
           </View>
 
           {cart.map((item) => {
-            const isImageIcon = typeof item.product.icon !== "string";
+            const isImageIcon = typeof item.product?.icon !== "string";
             return (
               <View
-                key={item.product.id}
+                key={item.product?.id}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
@@ -248,13 +238,13 @@ export default function CheckoutScreen() {
                 >
                   {isImageIcon ? (
                     <Image
-                      source={item.product.icon as any}
+                      source={item.product?.icon as any}
                       style={{ width: 36, height: 36 }}
                       resizeMode="contain"
                     />
                   ) : (
                     <Feather
-                      name={item.product.icon as any}
+                      name={item.product?.icon as any}
                       size={20}
                       color={theme.brand}
                     />
@@ -270,19 +260,19 @@ export default function CheckoutScreen() {
                     }}
                     numberOfLines={1}
                   >
-                    {item.product.name}
+                    {item.product?.name}
                   </Text>
                   <Text
                     style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}
                   >
-                    {item.qty} x {item.product.price.toLocaleString("fr-FR")} DA
+                    {item.qty} x {item.product?.price?.toLocaleString("fr-FR")} DA
                   </Text>
                 </View>
 
                 <Text
                   style={{ color: theme.ink, fontSize: 14, fontWeight: "900" }}
                 >
-                  {(item.product.price * item.qty).toLocaleString("fr-FR")} DA
+                  {((item.product?.price ?? 0) * item.qty).toLocaleString("fr-FR")} DA
                 </Text>
               </View>
             );

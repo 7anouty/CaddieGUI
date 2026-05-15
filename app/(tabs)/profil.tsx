@@ -202,6 +202,8 @@ export default function ProfilScreen() {
     } catch { /* keep cached */ }
   }, []);
 
+  const [tab, setTab] = useState<Tab>("infos");
+
   React.useEffect(() => {
     refreshFidelite();
   }, [refreshFidelite]);
@@ -240,7 +242,6 @@ export default function ProfilScreen() {
   const { addToCart } = useCart();
   const { theme, isDark } = useTheme();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("infos");
   const params = useLocalSearchParams<{ tab?: string }>();
 
   useEffect(() => {
@@ -492,7 +493,7 @@ export default function ProfilScreen() {
   }[] = [
       { id: "infos", label: "Infos", icone: "user" },
       { id: "points", label: "Points", icone: "star" },
-      { id: "wallet", label: "Wallet", icone: "wallet" },
+      { id: "wallet", label: "Wallet", icone: "box" },
       { id: "favoris", label: "Favoris", icone: "heart" },
     ];
 
@@ -1166,18 +1167,7 @@ export default function ProfilScreen() {
                       <Text style={{ fontSize: 24 }}>DA</Text>
                     </Text>
                   </View>
-                  <View
-                    style={{
-                      backgroundColor: "rgba(255,255,255,0.2)",
-                      width: 50,
-                      height: 50,
-                      borderRadius: 18,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name="wallet" size={28} color="white" />
-                  </View>
+
                 </View>
 
                 <TouchableOpacity

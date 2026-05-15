@@ -27,7 +27,7 @@ export type UserContextType = {
   toggleFavorite: (product: {
     id: string;
     [key: string]: unknown;
-  }) => Promise<void>;
+  }) => void;
   addPurchaseRecord: (record: Recu) => Promise<void>;
   updatePaymentMethod: (method: MethodeDePaiement) => Promise<void>;
   updateCartePaiement: (carte: CartePaiement | null) => Promise<void>;
@@ -264,7 +264,7 @@ export function UserProvider({ children, isAuthenticated, userId, role, isTablet
   // ── Favorites ─────────────────────────────────────────────────────────────
 
   const toggleFavorite = useCallback(
-    async (fav: { id: string;[key: string]: unknown }): Promise<void> => {
+    (fav: { id: string;[key: string]: unknown }): void => {
       if (!client) return;
       const current = client.favoris ?? [];
       const favoriteId = String(fav.id);
@@ -276,13 +276,31 @@ export function UserProvider({ children, isAuthenticated, userId, role, isTablet
           (f) => String((f as { idProduit?: string | number }).idProduit) !== favoriteId,
         )
         : [...current, fav as unknown as Produit];
-      await majClient({
-        ...client,
-        favoris: updatedFavs,
-        updatedAt: new Date().toISOString(),
-      });
+
+      // Optimistic update — instant UI feedback
+      setClient({ ...client, favoris: updatedFavs, updatedAt: new Date().toISOString() });
+
+      // Sync to backend + SecureStore in background (fire and forget)
+      const syncFav = async () => {
+        try {
+          if (exists) {
+            await usersApi.removeFavori(favoriteId);
+          } else {
+            await usersApi.addFavori(favoriteId);
+          }
+          // Persist to SecureStore after backend confirms
+          if (!isTablet) {
+            const session: SessionStockee = { type: "client", client: { ...client, favoris: updatedFavs } };
+            await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session)).catch(() => { });
+          }
+        } catch {
+          // Rollback on failure
+          setClient({ ...client, favoris: current, updatedAt: new Date().toISOString() });
+        }
+      };
+      syncFav();
     },
-    [client, majClient],
+    [client, isTablet],
   );
 
   // ── Purchase history ──────────────────────────────────────────────────────

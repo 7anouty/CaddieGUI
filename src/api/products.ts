@@ -1,5 +1,5 @@
-import api from "./client";
 import i18n from "../i18n";
+import api from "./client";
 
 export type Category = {
   id: string;
@@ -100,6 +100,7 @@ export type Product = {
   icon: string;
   inStock: StockStatus;
   discount?: number;
+  originalPrice?: number;
   description: string;
   weight?: string;
   location?: string;
@@ -214,6 +215,6 @@ export const productsApi = {
     }
   },
 
-rate: (productId: string, note: number): Promise<void> =>
-  api.post(`/products/${productId}/rate`, { note }),
+  rate: (productId: string, note: number): Promise<void> =>
+    api.post(`/products/${productId}/rate`, { note }),
 };

@@ -93,9 +93,10 @@ export type Product = {
     price: number;
     category: string;
     unit: string;
-    icon: string;
+    icon?: string;
     inStock: StockStatus;
     discount?: number;
+    originalPrice?: number;
     description: string;
     weight?: string;
     location?: string;
@@ -109,6 +110,9 @@ export type Product = {
     preferences?: string[];
     rating: number;
     nombreAvis: number;
+    ratingCount?: number;
+    /** Alias for nombreAvis */
+    tags?: string[];
     vectorEmbeddings?: number[];
     event?: string;
 };
@@ -164,3 +168,41 @@ export function mapBackendProduct(raw: any): Product {
         event: raw.evenement ?? undefined,
     };
 }
+
+import apiClient from "../api/client";
+
+type RawProduct = Record<string, any>;
+
+const unwrapProductsPayload = (payload: any): RawProduct[] => {
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload?.items)) return payload.items;
+    if (Array.isArray(payload?.products)) return payload.products;
+    if (Array.isArray(payload?.data)) return payload.data;
+    return [];
+};
+
+export const productsApi = {
+    getAll: async (): Promise<RawProduct[]> => {
+        const response = await apiClient.get("/products");
+        return unwrapProductsPayload(response);
+    },
+
+    getById: (id: string): Promise<any> => apiClient.get(`/products/${id}`),
+
+    getByBarcode: async (barcode: string): Promise<any> => {
+        const normalizedBarcode = barcode.trim();
+        try {
+            return await apiClient.get(`/products/barcode/${encodeURIComponent(normalizedBarcode)}`);
+        } catch (error: any) {
+            const status = error?.response?.status;
+            if (status && status !== 404) throw error;
+            const products = await productsApi.getAll();
+            return (
+                products.find((p) => String(p?.barcodeP ?? "").trim() === normalizedBarcode) ?? null
+            );
+        }
+    },
+
+    rate: (productId: string, note: number): Promise<void> =>
+        apiClient.post(`/products/${productId}/rate`, { note }),
+};

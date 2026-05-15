@@ -1,4 +1,4 @@
-import { mapBackendProduct, Product } from "@/src/data/products";
+import { mapBackendProduct, Product } from "@/src/api/products";
 import React, {
   createContext,
   ReactNode,
@@ -251,7 +251,8 @@ export function CartProvider({
   const hydrateCart = useCallback(async (id: string) => {
     try {
       console.debug("[Cart] Hydrating cart from panier:", id);
-      const items = await paniersApi.getItems(id);
+      const rawItems = await paniersApi.getItems(id);
+      const items: any[] = Array.isArray(rawItems) ? rawItems : (rawItems as any)?.data ?? [];
 
       const mapped: (CartItem | null)[] = await Promise.all(
         items.map(async (item: any) => {
