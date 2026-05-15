@@ -167,6 +167,7 @@ export default {
   "cashier.availableCoupons": "قسائم متوفرة ({{count}})",
   "cashier.noCouponsClient": "لا تتوفر قسيمة لهذا العميل",
   "common.backToHome": "العودة للرئيسية",
+  "cashier.units": "وحدة",
 
   // New Cart
   "cart.myCart": "عربة التسوق",
@@ -298,7 +299,7 @@ export default {
   "ingredients.GLUTEN": "غلوتين",
   "ingredients.NOIX": "مكسرات",
   "ingredients.POISSON": "سمك",
-  "checkout.email":"إرسال الإيصال عبر البريد الإلكتروني",
+  "checkout.email": "إرسال الإيصال عبر البريد الإلكتروني",
   "offer.save_percent_ar": "وفر {{percent}}٪ على هذه المنتجات",
   "offer.ends_on": "حتى",
 };

@@ -67,14 +67,14 @@ export interface Recu {
   id: string;
   date: string;
   items: ProduitRecu[];
+  qty: number;
   sousTotal: number;
   reduction: number;
-  pourboire: number;
   total: number;
   pointsGagnes: number;
   methodePaiement: MethodeDePaiement;
   source?: "Caddie Intelligent" | "Caisse";
-  economiesCourse?: number; // Calculated by backend, marked for display
+  economiesCourse?: number;
 }
 
 export type EntreePoints = {
