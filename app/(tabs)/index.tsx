@@ -509,9 +509,11 @@ export default function HomeScreen() {
                     try {
                       await createList(newListName.trim());
                       console.log("Liste créée", newListName.trim());
-                    } catch { Alert.alert("Erreur", "Impossible de créer la liste."); }
-                    setShowNewList(false);
-                    setNewListName("");
+                      setShowNewList(false);
+                      setNewListName("");
+                    } catch (err: any) {
+                      Alert.alert("Erreur", err.message || "Impossible de créer la liste.");
+                    }
                   }}
                   disabled={!newListName.trim()}
                   style={{ flex: 1, borderRadius: 14, backgroundColor: newListName.trim() ? theme.brand : theme.border, paddingVertical: 14, alignItems: "center" }}

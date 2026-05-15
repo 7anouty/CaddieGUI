@@ -139,8 +139,8 @@ export default function ListesScreen() {
             );
             resetForm();
             console.log("Liste créée", name.trim());
-        } catch {
-            Alert.alert("Erreur", "Impossible de créer la liste.");
+        } catch (err: any) {
+            Alert.alert("Erreur", err.message || "Impossible de créer la liste.");
         }
     };
 
@@ -187,8 +187,8 @@ export default function ListesScreen() {
                 console.log("Liste renommée", editName.trim());
             }
             setEditMode(false);
-        } catch {
-            Alert.alert("Erreur", "Impossible de sauvegarder les modifications.");
+        } catch (err: any) {
+            Alert.alert("Erreur", err.message || "Impossible de sauvegarder les modifications.");
         } finally {
             setSavingEdit(false);
         }

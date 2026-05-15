@@ -9,7 +9,7 @@ import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useUserContext } from "@/src/context/UserContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
-import { formatDate } from "@/src/utils/format";
+import { formatDA, formatDate } from "@/src/utils/format";
 
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -595,6 +595,39 @@ export default function ProfilScreen() {
             >
               {client?.email ?? "artisan@caddie.fr"}
             </Text>
+
+            {/* ── Wallet Balance Quick View ── */}
+            <TouchableOpacity
+              onPress={() => setTab("wallet")}
+              activeOpacity={0.8}
+              style={{
+                marginTop: 16,
+                backgroundColor: theme.brand,
+                paddingHorizontal: 20,
+                paddingVertical: 10,
+                borderRadius: 20,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                shadowColor: theme.brand,
+                shadowOpacity: 0.3,
+                shadowRadius: 10,
+                elevation: 4,
+              }}
+            >
+              <View style={{ backgroundColor: "rgba(255,255,255,0.2)", padding: 6, borderRadius: 10 }}>
+                <Feather name="wallet" size={16} color="#FFF" />
+              </View>
+              <View>
+                <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 10, fontWeight: "700", textTransform: "uppercase" }}>
+                  Solde disponible
+                </Text>
+                <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "900" }}>
+                  {formatDA(walletBalance)}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={14} color="rgba(255,255,255,0.6)" style={{ marginLeft: 4 }} />
+            </TouchableOpacity>
           </View>
 
           {/* ── Tabs (minimalist sample) ── */}
