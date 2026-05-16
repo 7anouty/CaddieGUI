@@ -397,14 +397,32 @@ export default function CashierScreen() {
     setValidationModalVisible(false);
 
     try {
-      let idRecu: string | undefined;
+      let activePanierId = panierId;
       let checkoutResult: any = null;
 
-      if (panierId) {
-        // Smart cart path — panier exists in DB, use real checkout
-        checkoutResult = await paniersApi.checkoutPanier(panierId);
-        idRecu = checkoutResult?.idRecu;
+      if (!activePanierId) {
+        // ── Manual cashier path: create panier, add items, checkout ──
+        const created = (await paniersApi.create(
+          client?.idUtilisateur ? { idClient: String(client.idUtilisateur) } : {}
+        )) as any;
+        activePanierId = created?.data?.idPanier ?? created?.idPanier;
+
+        if (!activePanierId) throw new Error("Impossible de créer le panier");
+
+        // Add all scanned items in parallel
+        await Promise.all(
+          items.map((item) =>
+            paniersApi.addItem(activePanierId!, {
+              idProduit: item.productId,
+              qte: item.qty,
+            })
+          )
+        );
       }
+
+      // ── Checkout (both paths) ──
+      checkoutResult = await paniersApi.checkoutPanier(activePanierId);
+      const idRecu: string | undefined = checkoutResult?.idRecu ?? checkoutResult?.data?.idRecu;
 
       const record = buildPurchaseRecord({
         items,
@@ -413,10 +431,8 @@ export default function CashierScreen() {
         fromSmartCart,
       });
 
-      // Attach the real receipt ID from the backend if we got one
-      if (idRecu) {
-        (record as any).id = idRecu;
-      }
+      if (idRecu) (record as any).id = idRecu;
+      if (checkoutResult?.pointsEarned) (record as any).pointsEarned = checkoutResult.pointsEarned;
 
       router.replace({
         pathname: "/(cashier)/receipt" as any,
@@ -426,9 +442,9 @@ export default function CashierScreen() {
         },
       });
     } catch (err: any) {
-      console.log(
+      Alert.alert(
         t("common.error"),
-        err?.response?.data?.message ?? "Échec du checkout"
+        err?.response?.data?.message ?? "Échec du checkout. Vérifiez la connexion."
       );
     }
   };

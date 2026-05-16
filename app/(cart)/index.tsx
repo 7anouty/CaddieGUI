@@ -4,6 +4,7 @@ import CategorySidebar from "@/src/components/cart/CategorySidebar";
 import ProductCard from "@/src/components/cart/ProductCard";
 import RecommendationCarousel from "@/src/components/cart/RecommendationCarousel";
 import CartAIAssistant from "@/src/components/cart/CartAIAssistant";
+import ShoppingListWidget from "@/src/components/cart/ShoppingListWidget";
 import SearchOverlay from "@/src/components/cart/SearchOverlay";
 import OffersBanner from "@/src/components/OffersBanner";
 import { useCart } from "@/src/context/CartContext";
@@ -298,6 +299,9 @@ export default function CartScreen() {
           />
 
           {isTablet && <RecommendationCarousel />}
+
+          {/* Floating shopping-list checklist — discrete, retractable */}
+          <ShoppingListWidget />
         </View>
 
         <CartSummaryPanel

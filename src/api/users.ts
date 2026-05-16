@@ -39,7 +39,7 @@ export enum PreferenceAlimentaire {
 export type UpdateProfilePayload = {
   nom?: string;
   prenom?: string;
-  email?: string;
+  // email is intentionally excluded: backend DTO rejects it (400)
   numTelephone?: string;
   allergies?: Composants[];
   preferencesAlimentaires?: PreferenceAlimentaire[];

@@ -17,111 +17,114 @@ import {
     Image, Linking, Modal,
     StyleSheet,
     Text,
-    TextInput,
     TouchableOpacity,
     View
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const DISCOUNT_TIERS = [
+    { label: "5%", percent: 5, points: 10000 },
+    { label: "10%", percent: 10, points: 20000 },
+    { label: "20%", percent: 20, points: 40000 },
+    { label: "30%", percent: 30, points: 60000 },
+];
+
 export default function PanierScreen() {
     const { t } = useTranslation();
     const { theme } = useTheme();
     const { cart, panierId, totalItems, totalPrice, incrementItem, decrementItem, removeItem, clearCart } = useCart();
-    const { points: clientPoints, client } = useAuth();
+    const { points: clientPoints } = useAuth();
     const router = useRouter();
 
-    // ── QR modal (cashier path) ───────────────────────────────────────────────
+    // ── QR modal ──────────────────────────────────────────────────────────────
     const [qrModal, setQrModal] = React.useState(false);
     const [qrToken, setQrToken] = React.useState<string | null>(null);
     const [qrLoading, setQrLoading] = React.useState(false);
 
-    // ── Payment modal ─────────────────────────────────────────────────────────
-    const [payModal, setPayModal] = React.useState(false);
-    const [payLoading, setPayLoading] = React.useState(false);
+    // ── Chargily loading ──────────────────────────────────────────────────────
+    const [chargilyLoading, setChargilyLoading] = React.useState(false);
 
-    // ── Points discount ───────────────────────────────────────────────────────
-    const [pointsInput, setPointsInput] = React.useState("");
-    const [discountApplied, setDiscountApplied] = React.useState<{
-        discountPercent: number;
-        remainingPoints: number;
-        pointsSpent: number;
-        discountedTotal: number;
-    } | null>(null);
-    const [applyingDiscount, setApplyingDiscount] = React.useState(false);
+    // ── Polling ref ───────────────────────────────────────────────────────────
+    const pollRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+
+    // ── Discount (cart-style) ─────────────────────────────────────────────────
+    const [showDiscounts, setShowDiscounts] = React.useState(false);
+    const [appliedDiscount, setAppliedDiscount] = React.useState(0); // percent
+    const [loadingDiscount, setLoadingDiscount] = React.useState<number | null>(null);
 
     const availablePoints = clientPoints ?? 0;
+    const displayTotal = appliedDiscount > 0
+        ? totalPrice * (1 - appliedDiscount / 100)
+        : totalPrice;
 
-    // ── Fidelite summary ──────────────────────────────────────────────────────
-    const [fideliteSummary, setFideliteSummary] = React.useState<{
-        totalPoints: number;
-        currentDiscount: number;
-        nextTierPoints: number | null;
-        pointsNeeded: number | null;
-    } | null>(null);
-
+    // Cleanup polling on unmount
     React.useEffect(() => {
-        fideliteApi.getMySummary()
-            .then((res: any) => setFideliteSummary(res))
-            .catch(() => { });
+        return () => { if (pollRef.current) clearInterval(pollRef.current); };
     }, []);
 
-    const displayTotal = discountApplied ? discountApplied.discountedTotal : totalPrice;
-
-    // ── Apply points discount ─────────────────────────────────────────────────
-    const handleApplyPoints = async () => {
-        if (!panierId) {
-            Alert.alert("Erreur", "Aucun panier actif.");
-            return;
-        }
-        const pts = parseInt(pointsInput, 10);
-        if (isNaN(pts) || pts <= 0) {
-            Alert.alert("Erreur", "Entrez un nombre de points valide.");
-            return;
-        }
-        if (pts > availablePoints) {
-            Alert.alert("Erreur", `Vous n'avez que ${availablePoints} points.`);
-            return;
-        }
-        setApplyingDiscount(true);
+    // ── Apply tier discount ───────────────────────────────────────────────────
+    const handleApplyDiscount = async (percent: number) => {
+        if (appliedDiscount === percent) { setAppliedDiscount(0); return; }
+        if (!panierId) return;
+        const tier = DISCOUNT_TIERS.find(d => d.percent === percent);
+        if (!tier) return;
+        setLoadingDiscount(percent);
         try {
-            const res: any = await fideliteApi.applyDiscount(panierId, pts);
-            // res: { pointsSpent, discountPercent, remainingPoints }
-            const discountPercent = res?.discountPercent ?? res?.data?.discountPercent ?? 0;
-            const remainingPoints = res?.remainingPoints ?? res?.data?.remainingPoints ?? availablePoints - pts;
-            const discountedTotal = totalPrice * (1 - discountPercent / 100);
-            setDiscountApplied({
-                discountPercent,
-                remainingPoints,
-                pointsSpent: pts,
-                discountedTotal,
-            });
-            setPointsInput("");
-            Alert.alert(
-                "Remise appliquée !",
-                `${discountPercent}% de réduction appliquée sur votre panier.`
-            );
+            await fideliteApi.applyDiscount(panierId, tier.points);
+            setAppliedDiscount(percent);
+            setShowDiscounts(false);
         } catch (err: any) {
-            const msg = err?.response?.data?.message ?? "Impossible d'appliquer les points.";
-            Alert.alert("Erreur", msg);
+            const msg = err?.response?.data?.message ?? "Impossible d'appliquer la remise.";
+            if (msg !== "Not enough points") Alert.alert("Erreur", msg);
         } finally {
-            setApplyingDiscount(false);
+            setLoadingDiscount(null);
         }
     };
 
-    const handleRemoveDiscount = () => {
-        setDiscountApplied(null);
-        setPointsInput("");
+    // ── Polling for cashier validation ────────────────────────────────────────
+    const startPollingForCheckout = (pid: string) => {
+        if (pollRef.current) clearInterval(pollRef.current);
+        pollRef.current = setInterval(async () => {
+            try {
+                const res = await paniersApi.getById(pid) as any;
+                const data = res?.data ?? res;
+                if (data?.status === "CHECKED_OUT") {
+                    if (pollRef.current) clearInterval(pollRef.current);
+                    pollRef.current = null;
+                    setQrModal(false);
+                    setQrToken(null);
+                    setChargilyLoading(true);
+                    try {
+                        const payRes: any = await paymentsApi.checkout(pid);
+                        const checkoutUrl: string | undefined =
+                            payRes?.checkoutUrl ?? payRes?.data?.checkoutUrl;
+                        if (checkoutUrl) {
+                            await Linking.openURL(checkoutUrl);
+                            clearCart();
+                        } else {
+                            Alert.alert("Erreur", "Aucune URL de paiement reçue.");
+                        }
+                    } catch (err: any) {
+                        Alert.alert("Erreur", err?.response?.data?.message ?? "Impossible de créer la session de paiement.");
+                    } finally {
+                        setChargilyLoading(false);
+                    }
+                }
+            } catch { /* keep polling */ }
+        }, 3000);
     };
 
-    // ── QR cashier checkout ───────────────────────────────────────────────────
+    // ── QR generation ─────────────────────────────────────────────────────────
     const handleGenerateQr = async () => {
         if (!panierId) return;
         setQrLoading(true);
         setQrModal(true);
         try {
             const res = await paniersApi.getQrToken(panierId) as any;
-            setQrToken(res?.data?.token ?? res?.token ?? null);
+            const token = res?.data?.token ?? res?.token ?? null;
+            setQrToken(token);
+            if (token) startPollingForCheckout(panierId);
         } catch {
             setQrToken(null);
         } finally {
@@ -129,62 +132,22 @@ export default function PanierScreen() {
         }
     };
 
-    // ── Chargily online payment ───────────────────────────────────────────────
-    const handleOnlinePayment = async () => {
-        if (!panierId) {
-            Alert.alert("Erreur", "Aucun panier actif.");
-            return;
-        }
-        if (cart.length === 0) return;
-        setPayLoading(true);
-        try {
-            const res: any = await paymentsApi.checkout(panierId);
-            const checkoutUrl: string | undefined =
-                res?.checkoutUrl ?? res?.data?.checkoutUrl;
-            if (checkoutUrl) {
-                setPayModal(false);
-                await Linking.openURL(checkoutUrl);
-            } else {
-                Alert.alert("Erreur", "Aucune URL de paiement reçue. Réessayez.");
-            }
-        } catch (err: any) {
-            const msg =
-                err?.response?.data?.message ??
-                "Impossible de créer la session de paiement.";
-            Alert.alert("Erreur", msg);
-        } finally {
-            setPayLoading(false);
-        }
+    const handleCloseQrModal = () => {
+        if (pollRef.current) clearInterval(pollRef.current);
+        pollRef.current = null;
+        setQrModal(false);
+        setQrToken(null);
     };
 
-    // ── Direct checkout (cashier-style) ──────────────────────────────────────
-    const handleDirectCheckout = async () => {
-        if (!panierId) return;
-        setPayLoading(true);
-        try {
-            await paniersApi.checkoutPanier(panierId);
-            clearCart();
-            Alert.alert("Commande confirmée !", "Votre commande a été validée.", [
-                { text: "OK", onPress: () => router.push("/(tabs)/" as any) },
-            ]);
-        } catch (err: any) {
-            const msg = err?.response?.data?.message ?? "Erreur lors du checkout.";
-            Alert.alert("Erreur", msg);
-        } finally {
-            setPayLoading(false);
-        }
-    };
-
-    // ── Proceed button opens payment choice modal ─────────────────────────────
     const handleProceedToCheckout = () => {
         if (cart.length === 0) return;
-        setPayModal(true);
+        handleGenerateQr();
     };
 
+    // ── Render item ───────────────────────────────────────────────────────────
     const renderItem = ({ item }: { item: CartItem }) => {
         const { product, qty, weight, offre } = item;
         if (!product && !offre) return null;
-
         const name = product?.name ?? offre?.titre ?? "Article";
         const image = product?.image ?? offre?.image;
         const price = product?.price ?? offre?.prixTotal ?? 0;
@@ -264,114 +227,80 @@ export default function PanierScreen() {
                         keyExtractor={(item, index) => item.product?.id ?? item.offre?.idOffre ?? `item-${index}`}
                         contentContainerStyle={styles.listContent}
                         ListFooterComponent={
-                            /* ── Points discount section ── */
-                            <View style={{
-                                backgroundColor: theme.card,
-                                borderRadius: 20,
-                                borderWidth: 1,
-                                borderColor: theme.border,
-                                padding: 16,
-                                marginTop: 8,
-                                gap: 12,
-                            }}>
-                                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                                    <Feather name="star" size={16} color={theme.brand} />
-                                    <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 15 }}>
-                                        Points de fidélité
-                                    </Text>
-                                    <View style={{
-                                        marginLeft: "auto",
-                                        backgroundColor: theme.brandSoft,
-                                        borderRadius: 12,
-                                        paddingHorizontal: 10,
-                                        paddingVertical: 4,
-                                    }}>
-                                        <Text style={{ color: theme.brand, fontWeight: "900", fontSize: 13 }}>
-                                            {availablePoints} pts
+                            /* ── Discount card (cart-style) ── */
+                            <View style={[styles.discountCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+
+                                {/* Toggle row */}
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => setShowDiscounts(p => !p)}
+                                    style={[styles.discountToggle, { backgroundColor: theme.brandSoft, borderColor: theme.border }]}
+                                >
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                                        <Feather name="star" size={15} color={theme.brand} />
+                                        <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 14 }}>
+                                            Remise fidélité
                                         </Text>
+                                        {appliedDiscount > 0 && (
+                                            <View style={[styles.activeBadge, { backgroundColor: "#22c55e" }]}>
+                                                <Text style={{ color: "#fff", fontSize: 11, fontWeight: "900" }}>
+                                                    -{appliedDiscount}%
+                                                </Text>
+                                            </View>
+                                        )}
                                     </View>
-                                </View>
-
-                                {fideliteSummary && fideliteSummary.currentDiscount > 0 && (
-                                    <Text style={{ color: theme.muted, fontSize: 12 }}>
-                                        Palier actuel : {fideliteSummary.currentDiscount}% de remise
-                                        {fideliteSummary.pointsNeeded != null
-                                            ? ` · encore ${fideliteSummary.pointsNeeded} pts pour le prochain`
-                                            : ""}
-                                    </Text>
-                                )}
-
-                                {discountApplied ? (
-                                    <View style={{
-                                        backgroundColor: theme.brandSoft,
-                                        borderRadius: 12,
-                                        padding: 12,
-                                        flexDirection: "row",
-                                        alignItems: "center",
-                                        justifyContent: "space-between",
-                                    }}>
-                                        <View>
-                                            <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 14 }}>
-                                                -{discountApplied.discountPercent}% appliqué
-                                            </Text>
-                                            <Text style={{ color: theme.muted, fontSize: 12 }}>
-                                                {discountApplied.pointsSpent} pts utilisés
-                                            </Text>
-                                        </View>
-                                        <TouchableOpacity onPress={handleRemoveDiscount}>
-                                            <Feather name="x-circle" size={20} color={theme.danger} />
-                                        </TouchableOpacity>
-                                    </View>
-                                ) : availablePoints >= 10000 ? (
-                                    <View style={{ flexDirection: "row", gap: 8 }}>
-                                        <TextInput
-                                            style={{
-                                                flex: 1,
-                                                backgroundColor: theme.screen,
-                                                borderRadius: 12,
-                                                borderWidth: 1,
-                                                borderColor: theme.border,
-                                                paddingHorizontal: 14,
-                                                paddingVertical: 10,
-                                                color: theme.ink,
-                                                fontSize: 14,
-                                            }}
-                                            value={pointsInput}
-                                            onChangeText={setPointsInput}
-                                            placeholder={`10000 – ${availablePoints} pts`}
-                                            placeholderTextColor={theme.muted}
-                                            keyboardType="number-pad"
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                        <Text style={{ color: theme.muted, fontSize: 12, fontWeight: "700" }}>
+                                            {availablePoints.toLocaleString()} pts
+                                        </Text>
+                                        <Feather
+                                            name={showDiscounts ? "chevron-up" : "chevron-down"}
+                                            size={16}
+                                            color={theme.brand}
                                         />
-                                        <TouchableOpacity
-                                            onPress={handleApplyPoints}
-                                            disabled={applyingDiscount}
-                                            style={{
-                                                backgroundColor: theme.brand,
-                                                borderRadius: 12,
-                                                paddingHorizontal: 16,
-                                                alignItems: "center",
-                                                justifyContent: "center",
-                                                opacity: applyingDiscount ? 0.6 : 1,
-                                            }}
-                                        >
-                                            {applyingDiscount
-                                                ? <ActivityIndicator size="small" color="#fff" />
-                                                : <Text style={{ color: "#fff", fontWeight: "800", fontSize: 13 }}>Appliquer</Text>
-                                            }
-                                        </TouchableOpacity>
                                     </View>
-                                ) : (
-                                    <Text style={{ color: theme.muted, fontSize: 12 }}>
-                                        Il vous faut 10 000 pts pour débloquer une remise.
-                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* Tier pills */}
+                                {showDiscounts && (
+                                    <View style={styles.tiersRow}>
+                                        {DISCOUNT_TIERS.map((d) => {
+                                            const isActive = appliedDiscount === d.percent;
+                                            const isLoading = loadingDiscount === d.percent;
+                                            const canAfford = availablePoints >= d.points;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={d.percent}
+                                                    disabled={loadingDiscount !== null || !canAfford}
+                                                    onPress={() => handleApplyDiscount(d.percent)}
+                                                    style={[
+                                                        styles.tierPill,
+                                                        {
+                                                            backgroundColor: isActive ? "#22c55e" : theme.card,
+                                                            borderColor: isActive ? "#16a34a" : theme.border,
+                                                            opacity: (!canAfford && !isActive) ? 0.38 : (loadingDiscount !== null && !isLoading) ? 0.5 : 1,
+                                                        },
+                                                    ]}
+                                                >
+                                                    <Text style={{ color: isActive ? "#fff" : theme.ink, fontWeight: "800", fontSize: 15 }}>
+                                                        {isLoading ? "..." : d.label}
+                                                    </Text>
+                                                    <Text style={{ color: isActive ? "rgba(255,255,255,0.75)" : theme.muted, fontSize: 10, fontWeight: "600", marginTop: 2 }}>
+                                                        {(d.points / 1000).toFixed(0)}k pts
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
                                 )}
                             </View>
                         }
                     />
 
+                    {/* Footer */}
                     <View style={[styles.footer, { backgroundColor: theme.card, borderTopColor: theme.border, shadowColor: theme.ink }]}>
-                        {discountApplied && (
-                            <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
+                        {appliedDiscount > 0 && (
+                            <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
                                 <Text style={{ color: theme.muted, fontSize: 13 }}>Sous-total</Text>
                                 <Text style={{ color: theme.muted, fontSize: 13, textDecorationLine: "line-through" }}>
                                     {formatDA(totalPrice)}
@@ -389,138 +318,63 @@ export default function PanierScreen() {
 
                         <TouchableOpacity
                             onPress={handleProceedToCheckout}
-                            style={[styles.checkoutBtn, { backgroundColor: theme.brand }]}
+                            disabled={chargilyLoading}
+                            style={[styles.checkoutBtn, { backgroundColor: theme.brand, opacity: chargilyLoading ? 0.6 : 1 }]}
                         >
-                            <Text style={styles.checkoutBtnText}>Passer à la caisse</Text>
-                            <Feather name="arrow-right" size={20} color="#FFF" />
+                            {chargilyLoading ? (
+                                <ActivityIndicator size="small" color="#fff" />
+                            ) : (
+                                <>
+                                    <Feather name="maximize" size={20} color="#FFF" />
+                                    <Text style={styles.checkoutBtnText}>Passer à la caisse</Text>
+                                </>
+                            )}
                         </TouchableOpacity>
                     </View>
                 </>
             )}
 
-            {/* ── QR Code Modal (cashier path) ── */}
-            <Modal visible={qrModal} transparent animationType="fade" onRequestClose={() => setQrModal(false)}>
-                <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center", padding: 32 }}>
-                    <View style={{ backgroundColor: theme.card, borderRadius: 28, padding: 32, alignItems: "center", width: "100%", maxWidth: 380, gap: 20 }}>
-                        <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "900", textAlign: "center" }}>
+            {/* ── QR Code Modal ── */}
+            <Modal visible={qrModal} transparent animationType="fade" onRequestClose={handleCloseQrModal}>
+                <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center", padding: 24 }}>
+                    <View style={{ backgroundColor: theme.card, borderRadius: 28, padding: 28, alignItems: "center", width: "100%", maxWidth: 360, gap: 18 }}>
+                        <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900", textAlign: "center" }}>
                             Montrez ce QR au caissier
                         </Text>
-                        <Text style={{ color: theme.muted, fontSize: 14, textAlign: "center", lineHeight: 20 }}>
-                            Le caissier va scanner ce code pour récupérer votre panier automatiquement.
+                        <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center", lineHeight: 20 }}>
+                            Une fois validé par le caissier, vous serez redirigé vers le paiement Chargily.
                         </Text>
-                        <View style={{ padding: 16, backgroundColor: "#fff", borderRadius: 16 }}>
+                        <View style={{ padding: 14, backgroundColor: "#fff", borderRadius: 16 }}>
                             {qrLoading ? (
-                                <ActivityIndicator size="large" color={theme.brand} style={{ width: 200, height: 200 }} />
+                                <ActivityIndicator size="large" color={theme.brand} style={{ width: 180, height: 180 }} />
                             ) : qrToken ? (
-                                <QRCode value={qrToken} size={200} />
+                                <QRCode value={qrToken} size={180} />
                             ) : (
-                                <View style={{ width: 200, height: 200, alignItems: "center", justifyContent: "center" }}>
+                                <View style={{ width: 180, height: 180, alignItems: "center", justifyContent: "center" }}>
                                     <Text style={{ color: theme.danger, textAlign: "center", fontWeight: "700" }}>
                                         Erreur de génération. Réessayez.
                                     </Text>
                                 </View>
                             )}
                         </View>
-                        <Text style={{ color: theme.muted, fontSize: 12, textAlign: "center" }}>Ce code expire dans 15 minutes</Text>
-                        <TouchableOpacity
-                            onPress={() => { setQrModal(false); setQrToken(null); }}
-                            style={{ backgroundColor: theme.brandSoft, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 32 }}
-                        >
-                            <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 16 }}>Fermer</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
 
-            {/* ── Payment Choice Modal ── */}
-            <Modal visible={payModal} transparent animationType="slide" onRequestClose={() => setPayModal(false)}>
-                <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
-                    <View style={{
-                        backgroundColor: theme.screen,
-                        borderTopLeftRadius: 28,
-                        borderTopRightRadius: 28,
-                        padding: 24,
-                        paddingBottom: 40,
-                        gap: 14,
-                    }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-                            <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "900" }}>
-                                Choisir le paiement
-                            </Text>
-                            <TouchableOpacity onPress={() => setPayModal(false)}>
-                                <Feather name="x" size={22} color={theme.muted} />
-                            </TouchableOpacity>
-                        </View>
+                        {qrToken && !qrLoading && (
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                                <ActivityIndicator size="small" color={theme.brand} />
+                                <Text style={{ color: theme.muted, fontSize: 13 }}>
+                                    En attente de validation…
+                                </Text>
+                            </View>
+                        )}
 
-                        <Text style={{ color: theme.muted, fontSize: 13 }}>
-                            Total : <Text style={{ color: theme.brand, fontWeight: "900" }}>{formatDA(displayTotal)}</Text>
-                            {discountApplied ? `  (−${discountApplied.discountPercent}%)` : ""}
+                        <Text style={{ color: theme.muted, fontSize: 11, textAlign: "center" }}>
+                            Ce code expire dans 15 minutes
                         </Text>
-
-                        {/* Online payment via Chargily */}
                         <TouchableOpacity
-                            onPress={handleOnlinePayment}
-                            disabled={payLoading}
-                            style={{
-                                backgroundColor: theme.brand,
-                                borderRadius: 16,
-                                paddingVertical: 16,
-                                flexDirection: "row",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: 10,
-                                opacity: payLoading ? 0.6 : 1,
-                            }}
+                            onPress={handleCloseQrModal}
+                            style={{ backgroundColor: theme.brandSoft, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 28 }}
                         >
-                            {payLoading
-                                ? <ActivityIndicator size="small" color="#fff" />
-                                : <>
-                                    <Feather name="credit-card" size={18} color="#fff" />
-                                    <Text style={{ color: "#fff", fontWeight: "900", fontSize: 15 }}>
-                                        Payer en ligne (Chargily)
-                                    </Text>
-                                </>
-                            }
-                        </TouchableOpacity>
-
-                        {/* QR for cashier */}
-                        <TouchableOpacity
-                            onPress={() => { setPayModal(false); handleGenerateQr(); }}
-                            style={{
-                                backgroundColor: theme.brandSoft,
-                                borderRadius: 16,
-                                paddingVertical: 16,
-                                flexDirection: "row",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: 10,
-                                borderWidth: 1,
-                                borderColor: theme.border,
-                            }}
-                        >
-                            <Feather name="maximize" size={18} color={theme.brand} />
-                            <Text style={{ color: theme.brand, fontWeight: "900", fontSize: 15 }}>
-                                QR Code — payer à la caisse
-                            </Text>
-                        </TouchableOpacity>
-
-                        {/* Direct checkout (self-checkout without external payment) */}
-                        <TouchableOpacity
-                            onPress={() => { setPayModal(false); handleDirectCheckout(); }}
-                            disabled={payLoading}
-                            style={{
-                                borderRadius: 16,
-                                paddingVertical: 14,
-                                flexDirection: "row",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: 10,
-                            }}
-                        >
-                            <Feather name="check-circle" size={16} color={theme.muted} />
-                            <Text style={{ color: theme.muted, fontWeight: "700", fontSize: 14 }}>
-                                Confirmer sans paiement en ligne
-                            </Text>
+                            <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 15 }}>Annuler</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -548,10 +402,15 @@ const styles = StyleSheet.create({
     emptySubtitle: { fontSize: 16, textAlign: "center", marginTop: 8, lineHeight: 24 },
     shopBtn: { marginTop: 32, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 16 },
     shopBtnText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
-    footer: { padding: 20, paddingBottom: 100, borderTopWidth: 1, shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 20 },
-    footerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+    discountCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden", marginTop: 8 },
+    discountToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 13, paddingHorizontal: 14 },
+    activeBadge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+    tiersRow: { flexDirection: "row", padding: 12, gap: 8 },
+    tierPill: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
+    footer: { padding: 16, paddingBottom: 90, borderTopWidth: 1, shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 20 },
+    footerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
     totalLabel: { fontSize: 14, fontWeight: "600" },
     totalValue: { fontSize: 24, fontWeight: "900" },
-    checkoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 16, borderRadius: 18, gap: 12 },
-    checkoutBtnText: { color: "#FFF", fontSize: 18, fontWeight: "900" },
+    checkoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 15, borderRadius: 16, gap: 10 },
+    checkoutBtnText: { color: "#FFF", fontSize: 17, fontWeight: "900" },
 });

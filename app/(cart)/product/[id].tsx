@@ -191,7 +191,7 @@ export default function ProductDetailScreen() {
   // Frequently bought together
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
-  const { client, toggleFavorite, rateProduct: authRateProduct, userRatings } = useAuth();
+  const { client, role, toggleFavorite, rateProduct: authRateProduct, userRatings } = useAuth();
   useEffect(() => {
     if (!id) return;
     setIsLoadingProduct(true);
@@ -208,14 +208,24 @@ export default function ProductDetailScreen() {
   // Derive userRating from AuthContext's optimistic userRatings map
   const userRating = product ? (userRatings[product.id] ?? client?.avis?.[product.id] ?? 0) : 0;
 
-  // Fetch related products from recommendations
+  // Fetch related products from recommendations (CLIENT only)
   useEffect(() => {
-    if (!id) return;
+    if (!id || role !== 'CLIENT') return;
     let cancelled = false;
     (async () => {
       try {
-        const recs = await recommandationsApi.getMine();
-        const recsArray = Array.isArray(recs) ? recs : [];
+        let recs: any[];
+        try {
+          recs = await recommandationsApi.getMine() as any[];
+        } catch (err: any) {
+          // 403/401 = no client profile linked, skip silently
+          if (err?.response?.status === 403 || err?.response?.status === 401) {
+            if (!cancelled) setRelatedLoading(false);
+            return;
+          }
+          throw err;
+        }
+        const recsArray = Array.isArray(recs) ? recs : (recs as any)?.data ?? [];
         // Collect products from all recommendations, exclude current product
         const allProducts: Product[] = [];
         for (const rec of recsArray.slice(0, 3)) {
@@ -291,7 +301,7 @@ export default function ProductDetailScreen() {
 
   const rateProduct = (productId: string, rating: number) => {
     // Optimistic: delegates to AuthContext which updates userRatings instantly
-    authRateProduct(productId, rating).catch(() => console.log("Erreur lors de la note"));
+    authRateProduct(productId, rating).catch(() => showToast("Erreur lors de la note"));
 
     // Also update product aggregate rating locally for immediate display
     setProduct((prev) => {

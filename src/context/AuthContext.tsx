@@ -4,7 +4,6 @@ import * as SecureStore from "expo-secure-store";
 import {
   createContext,
   ReactNode,
-  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -15,7 +14,6 @@ import {
   setAuthToken,
   setRefreshToken,
   setTokensMemoryOnly,
-  setCaddieSession,
 } from "../api/client";
 import { productsApi } from "../api/products";
 import { usersApi } from "../api/users";
@@ -68,7 +66,7 @@ type AuthContextType = {
 
   updateUser: (data: any) => Promise<any>;
   updatePreferences: (a: any, b: any, c: any) => Promise<any>;
-  toggleFavorite: (product: { id: any }) => Promise<void>;
+  toggleFavorite: (product: { id: any }) => void;
   rateProduct: (productId: any, note: number) => Promise<void>;
   /** Map of productId → user's personal rating (1–5). Populated optimistically on rateProduct. */
   userRatings: Record<string, number>;
@@ -76,7 +74,6 @@ type AuthContextType = {
   walletBalance: number;
   walletPoints: number;
   points: number;
-  /** Re-fetches GET /users/me and refreshes client (solde, points, favoris…) in context. */
   refreshClient: () => Promise<void>;
 };
 
@@ -217,25 +214,15 @@ export function AuthProvider({
   const qrLogin = async (qrCode: string, cartDeviceId: string) => {
     try {
       // 1. Call IoT endpoint to validate QR and get the token
-      const data = await iotApi.scanQrLogin(qrCode, cartDeviceId);
-      const token = data.token;
+      const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
+      const data = res.data ?? res;
 
+      const token = data.token;
       if (!token) throw new Error("No token returned from QR login");
 
-      // 2. Initialize caddie session (critical for CartContext to know our panierId & allergies)
-      await setCaddieSession({
-        idCaddie: cartDeviceId,
-        idPanier: data.panierId,
-        userId: data.userId,
-        clientId: data.clientId,
-        customerName: data.customerName,
-        allergies: data.allergies,
-        token: data.token,
-        createdAt: Date.now(),
-        isMemoryOnly: true,
-      }, true);
-
-      // Set token in memory only — overrides any persistence from setCaddieSession
+      // 2. Set token in memory only — the axios interceptor reads from the
+      // in-memory variable, so getMe() below will be authenticated without
+      // ever touching SecureStore. Nothing persists across restarts.
       setTokensMemoryOnly(token, null);
 
       // 3. Fetch full user profile
@@ -409,44 +396,6 @@ export function AuthProvider({
   };
 
   // ─────────────────────────────────────────────
-  // REFRESH CLIENT (wallet balance, points, favourites)
-  // ─────────────────────────────────────────────
-  // Calls GET /users/me and re-hydrates the client slice so that fields like
-  // solde (wallet balance) and points are always fresh after navigating to
-  // the profil screen or returning from a Chargily top-up redirect.
-
-  const refreshClient = useCallback(async () => {
-    try {
-      const refreshed = await usersApi.getMe();
-      const user = (refreshed as any)?.data ?? refreshed;
-      if (!user) return;
-
-      const reverseMapping: Record<string, string> = {
-        GLUTEN: "Gluten", LAIT: "Lactose", SUCRE: "Sucre", NOIX: "Noix",
-        SOJA: "Soja", POISSON: "Poisson", BIO: "Bio",
-        VEGETARIEN: "Végétarien", VEGAN: "Vegan",
-        SANS_COLORANT: "Sans colorant", SANS_AROME: "Sans arôme",
-      };
-      const mapBack = (arr: string[]) =>
-        (arr || []).map((val) => reverseMapping[val] || val);
-
-      const mergedClient = {
-        ...user,
-        ...(user.client ?? {}),
-        preferences: mapBack(
-          user.client?.preferencesAlimentaires ?? user.preferencesAlimentaires ?? []
-        ),
-        allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
-      };
-      setClient(mergedClient);
-      setUtilisateur(user);
-      setEmploye(user.employe ?? null);
-    } catch (err) {
-      console.warn("[Auth] refreshClient failed:", err);
-    }
-  }, []);
-
-  // ─────────────────────────────────────────────
   // UPDATE USER (IMPORTANT FIX FOR YOUR ISSUE)
   // ─────────────────────────────────────────────
 
@@ -571,38 +520,37 @@ export function AuthProvider({
   // TOGGLE FAVORITE
   // ─────────────────────────────────────────────
 
-  const toggleFavorite = async (product: { id: any }) => {
+  const refreshClient = async () => {
+    try {
+      const refreshed = await usersApi.getMe();
+      const user = refreshed.data ?? refreshed;
+      if (user) setClient(user);
+    } catch { /* non-fatal */ }
+  };
+
+  const toggleFavorite = (product: { id: any }) => {
     if (!client) return;
 
     const productId = String(product.id);
-
     const currentFavoris: any[] = client.favoris ?? [];
-
     const isFav = currentFavoris.some(
       (f: any) => String(f.idProduit ?? f.id) === productId,
     );
 
-    try {
-      if (isFav) {
-        await usersApi.removeFavori(productId);
+    // Optimistic update — instant UI
+    setClient((prev: any) => ({
+      ...prev,
+      favoris: isFav
+        ? currentFavoris.filter((f: any) => String(f.idProduit ?? f.id) !== productId)
+        : [...currentFavoris, { idProduit: productId }],
+    }));
 
-        setClient((prev: any) => ({
-          ...prev,
-          favoris: currentFavoris.filter(
-            (f: any) => String(f.idProduit ?? f.id) !== productId,
-          ),
-        }));
-      } else {
-        await usersApi.addFavori(productId);
-
-        setClient((prev: any) => ({
-          ...prev,
-          favoris: [...currentFavoris, { idProduit: productId }],
-        }));
-      }
-    } catch (err) {
-      console.error("[Auth] toggleFavorite error", err);
-    }
+    // Sync to backend in background
+    (isFav ? usersApi.removeFavori(productId) : usersApi.addFavori(productId))
+      .catch(() => {
+        // Rollback on failure
+        setClient((prev: any) => ({ ...prev, favoris: currentFavoris }));
+      });
   };
 
   // ─────────────────────────────────────────────
@@ -649,12 +597,12 @@ export function AuthProvider({
         updateUser,
         updatePreferences,
         toggleFavorite,
+        refreshClient,
         rateProduct,
         userRatings,
         walletBalance: client?.solde ?? 0,
         walletPoints: client?.points ?? 0,
         points: client?.points ?? 0,
-        refreshClient,
       }}
     >
       {children}

@@ -10,7 +10,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, Tou
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Field = {
-  key: 'prenom' | 'nom' | 'email' | 'numTelephone';
+  key: 'prenom' | 'nom' | 'numTelephone';
   label: string;
   icone: React.ComponentProps<typeof Feather>['name'];
   placeholder: string;
@@ -19,10 +19,9 @@ type Field = {
 };
 
 const FIELDS: Field[] = [
-  { key: 'prenom', label: 'PrÃ©nom', icone: 'user', placeholder: 'Votre prÃ©nom', autoCapitalize: 'words' },
+  { key: 'prenom', label: 'Prénom', icone: 'user', placeholder: 'Votre prénom', autoCapitalize: 'words' },
   { key: 'nom', label: 'Nom', icone: 'user', placeholder: 'Votre nom', autoCapitalize: 'words' },
-  { key: 'email', label: 'Email', icone: 'mail', placeholder: 'votre@email.com', keyboardType: 'email-address', autoCapitalize: 'none' },
-  { key: 'numTelephone', label: 'TÃ©lÃ©phone', icone: 'phone', placeholder: '0555123456', keyboardType: 'phone-pad' },
+  { key: 'numTelephone', label: 'Téléphone', icone: 'phone', placeholder: '0555123456', keyboardType: 'phone-pad' },
 ];
 
 const ALLERGIES: Alergene[] = ['Gluten', 'Lactose', 'Sucre', 'Noix', 'Soja', 'Poisson'];
@@ -91,7 +90,6 @@ export default function EditProfileScreen() {
   const [form, setForm] = useState({
     prenom: client?.prenom ?? '',
     nom: client?.nom ?? '',
-    email: client?.email ?? '',
     numTelephone: client?.numTelephone ?? '',
   });
   const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>(initialAllergies);
@@ -102,7 +100,6 @@ export default function EditProfileScreen() {
     setForm({
       prenom: client?.prenom ?? '',
       nom: client?.nom ?? '',
-      email: client?.email ?? '',
       numTelephone: client?.numTelephone ?? '',
     });
     setSelectedAllergies(normalizeSelections(client?.allergies, normalizeAllergy));
@@ -122,7 +119,6 @@ export default function EditProfileScreen() {
   const hasChanges =
     form.prenom !== (client?.prenom ?? '') ||
     form.nom !== (client?.nom ?? '') ||
-    form.email !== (client?.email ?? '') ||
     form.numTelephone !== (client?.numTelephone ?? '') ||
     JSON.stringify([...selectedAllergies].sort()) !== JSON.stringify([...initialAllergies].sort()) ||
     JSON.stringify([...selectedPreferences].sort()) !== JSON.stringify([...initialPreferences].sort());
@@ -139,20 +135,15 @@ export default function EditProfileScreen() {
     const trimmed = {
       prenom: form.prenom.trim(),
       nom: form.nom.trim(),
-      email: form.email.trim(),
       numTelephone: form.numTelephone.trim(),
     };
 
-    if (!trimmed.prenom || !trimmed.nom || !trimmed.email || !trimmed.numTelephone) {
+    if (!trimmed.prenom || !trimmed.nom || !trimmed.numTelephone) {
       Alert.alert('Erreur', 'Veuillez remplir tous les champs.');
       return;
     }
-    if (!EMAIL_RE.test(trimmed.email)) {
-      Alert.alert('Erreur', 'Veuillez entrer une adresse email valide.');
-      return;
-    }
     if (!PHONE_RE.test(trimmed.numTelephone)) {
-      Alert.alert('Erreur', 'NumÃ©ro de tÃ©lÃ©phone invalide (format algÃ©rien requis).');
+      Alert.alert('Erreur', 'Numéro de téléphone invalide (format algérien requis).');
       return;
     }
 

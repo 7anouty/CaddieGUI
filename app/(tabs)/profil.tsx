@@ -607,13 +607,7 @@ export default function ProfilScreen() {
                         {row.valeur ?? "—"}
                       </Text>
                     </View>
-                    {row.isEditable !== false && (
-                      <Feather
-                        name="chevron-right"
-                        size={15}
-                        color={theme.muted}
-                      />
-                    )}
+
                   </View>
                 ))}
                 <View

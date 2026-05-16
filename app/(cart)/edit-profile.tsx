@@ -22,7 +22,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type Field = {
-  key: "prenom" | "nom" | "email" | "numTelephone";
+  key: "prenom" | "nom" | "numTelephone";
   label: string;
   icone: React.ComponentProps<typeof Feather>["name"];
   placeholder: string;
@@ -128,7 +128,6 @@ export default function CartEditProfileScreen() {
   const [form, setForm] = useState({
     prenom: utilisateur?.prenom ?? "",
     nom: utilisateur?.nom ?? "",
-    email: utilisateur?.email ?? "",
     numTelephone: utilisateur?.numTelephone ?? "",
   });
   const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>(
@@ -143,7 +142,6 @@ export default function CartEditProfileScreen() {
     setForm({
       prenom: utilisateur?.prenom ?? "",
       nom: utilisateur?.nom ?? "",
-      email: utilisateur?.email ?? "",
       numTelephone: utilisateur?.numTelephone ?? "",
     });
     setSelectedAllergies(normalizeSelections(client?.allergies, normalizeAllergy));
@@ -175,14 +173,6 @@ export default function CartEditProfileScreen() {
       icone: "user",
       placeholder: t("auth.lastName"),
       autoCapitalize: "words",
-    },
-    {
-      key: "email",
-      label: t("auth.email"),
-      icone: "mail",
-      placeholder: "email@example.com",
-      keyboardType: "email-address",
-      autoCapitalize: "none",
     },
     {
       key: "numTelephone",
@@ -249,13 +239,7 @@ export default function CartEditProfileScreen() {
       return;
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const phoneRegex = /^(?:\+213|0)[567]\d{8}$/;
-
-    if (payload.email && !emailRegex.test(payload.email)) {
-      Alert.alert(t("common.error"), t("auth.invalidEmail"));
-      return;
-    }
 
     if (
       payload.numTelephone &&
