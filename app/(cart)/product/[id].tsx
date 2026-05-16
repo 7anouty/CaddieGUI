@@ -126,7 +126,6 @@ function FrequentlyBoughtTogether({
   addToCart: (p: Product) => void;
   compact?: boolean;
 }) {
-  // Hook must come before any early return
   const { t } = useTranslation();
 
   if (!loading && products.length === 0) return null;
@@ -188,10 +187,42 @@ export default function ProductDetailScreen() {
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoadingProduct, setIsLoadingProduct] = useState(true);
   const { t } = useTranslation();
-  // Frequently bought together
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
   const { client, role, toggleFavorite, rateProduct: authRateProduct, userRatings } = useAuth();
+
+  // ── Optimistic Favorite State ──────────────────────────────────────────────
+  const [optimisticFavorite, setOptimisticFavorite] = useState<boolean | null>(null);
+
+  const serverIsFavorite = client?.favoris?.some(
+    (f: any) => String(f.idProduit ?? f.id) === String(product?.id),
+  );
+
+  const isFavorite = optimisticFavorite !== null ? optimisticFavorite : serverIsFavorite;
+
+  useEffect(() => {
+    if (optimisticFavorite === serverIsFavorite) {
+      setOptimisticFavorite(null);
+    }
+  }, [serverIsFavorite, optimisticFavorite]);
+
+  const handleToggleFavorite = () => {
+    if (!product) return;
+    setOptimisticFavorite(!isFavorite); // Instant UI update
+    toggleFavorite({
+      id: product.id,
+      icon: product.icon,
+      name: product.name,
+      price: product.price,
+      cat: product.category,
+      catColor: theme.brand,
+      catBg: theme.brandSoft,
+      rating: product.rating,
+      ratingCount: product.ratingCount,
+    });
+  };
+  // ───────────────────────────────────────────────────────────────────────────
+
   useEffect(() => {
     if (!id) return;
     setIsLoadingProduct(true);
@@ -205,10 +236,8 @@ export default function ProductDetailScreen() {
       .finally(() => setIsLoadingProduct(false));
   }, [id]);
 
-  // Derive userRating from AuthContext's optimistic userRatings map
   const userRating = product ? (userRatings[product.id] ?? client?.avis?.[product.id] ?? 0) : 0;
 
-  // Fetch related products from recommendations (CLIENT only)
   useEffect(() => {
     if (!id || role !== 'CLIENT') return;
     let cancelled = false;
@@ -218,7 +247,6 @@ export default function ProductDetailScreen() {
         try {
           recs = await recommandationsApi.getMine() as any[];
         } catch (err: any) {
-          // 403/401 = no client profile linked, skip silently
           if (err?.response?.status === 403 || err?.response?.status === 401) {
             if (!cancelled) setRelatedLoading(false);
             return;
@@ -226,7 +254,6 @@ export default function ProductDetailScreen() {
           throw err;
         }
         const recsArray = Array.isArray(recs) ? recs : (recs as any)?.data ?? [];
-        // Collect products from all recommendations, exclude current product
         const allProducts: Product[] = [];
         for (const rec of recsArray.slice(0, 3)) {
           const recId = rec.idRecommandation ?? rec.id;
@@ -243,10 +270,8 @@ export default function ProductDetailScreen() {
               .filter((p: Product) => String(p.id) !== String(id));
             allProducts.push(...mapped);
           } catch {
-            // Skip failed recommendation fetches
           }
         }
-        // Deduplicate by id
         const seen = new Set<string>();
         const unique = allProducts.filter((p) => {
           if (seen.has(p.id)) return false;
@@ -255,7 +280,6 @@ export default function ProductDetailScreen() {
         });
         if (!cancelled) setRelatedProducts(unique.slice(0, 8));
       } catch {
-        // Recommendations are optional
       } finally {
         if (!cancelled) setRelatedLoading(false);
       }
@@ -287,23 +311,15 @@ export default function ProductDetailScreen() {
     };
   }
 
-  const isFavorite = client?.favoris?.some(
-    (f: any) => String(f.idProduit ?? f.id) === String(product?.id),
-  );
-
   const quantity = product ? getQuantity(product.id) : 0;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
-  // scrollY must live here (top level) — not inside renderMobileLayout —
-  // because hooks cannot be called inside nested functions.
   const scrollY = useRef(new Animated.Value(0)).current;
   const screenWidth = Dimensions.get("window").width;
 
   const rateProduct = (productId: string, rating: number) => {
-    // Optimistic: delegates to AuthContext which updates userRatings instantly
-    authRateProduct(productId, rating).catch(() => showToast("Erreur lors de la note"));
+    authRateProduct(productId, rating).catch(() => console.log("Erreur lors de la note"));
 
-    // Also update product aggregate rating locally for immediate display
     setProduct((prev) => {
       if (!prev) return prev;
       const previousUserRating = userRatings[productId] ?? client?.avis?.[productId];
@@ -338,9 +354,6 @@ export default function ProductDetailScreen() {
     ]).start();
   }, []);
 
-  // Using imported RatingStars component
-
-  // Show skeleton while loading
   if (isLoadingProduct || !product) {
     return (
       <SafeAreaView
@@ -526,19 +539,7 @@ export default function ProductDetailScreen() {
                   }}
                 >
                   <TouchableOpacity
-                    onPress={() =>
-                      toggleFavorite({
-                        id: product.id,
-                        icon: product.icon,
-                        name: product.name,
-                        price: product.price,
-                        cat: product.category,
-                        catColor: theme.brand,
-                        catBg: theme.brandSoft,
-                        rating: product.rating,
-                        ratingCount: product.ratingCount,
-                      })
-                    }
+                    onPress={handleToggleFavorite}
                     style={{
                       width: 48,
                       height: 48,
@@ -1244,19 +1245,7 @@ export default function ProductDetailScreen() {
               style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
             >
               <TouchableOpacity
-                onPress={() =>
-                  toggleFavorite({
-                    id: product.id,
-                    icon: product.icon,
-                    name: product.name,
-                    price: product.price,
-                    cat: product.category,
-                    catColor: theme.brand,
-                    catBg: theme.brandSoft,
-                    rating: product.rating,
-                    ratingCount: product.ratingCount,
-                  })
-                }
+                onPress={handleToggleFavorite}
                 style={{
                   width: 44,
                   height: 44,
