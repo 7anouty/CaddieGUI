@@ -2,6 +2,7 @@ import { fideliteApi } from "@/src/api/fidelite";
 import { paniersApi } from "@/src/api/paniers";
 import { paymentsApi } from "@/src/api/payments";
 import Header from "@/src/components/Header";
+import RecommendationCarousel from "@/src/components/cart/RecommendationCarousel";
 import { useAuth } from "@/src/context/AuthContext";
 import { CartItem, useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
@@ -225,7 +226,7 @@ export default function PanierScreen() {
                         data={cart}
                         renderItem={renderItem}
                         keyExtractor={(item, index) => item.product?.id ?? item.offre?.idOffre ?? `item-${index}`}
-                        contentContainerStyle={styles.listContent}
+                        contentContainerStyle={[styles.listContent, { paddingBottom: 180 }]}
                         ListFooterComponent={
                             /* ── Discount card (cart-style) ── */
                             <View style={[styles.discountCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -331,6 +332,8 @@ export default function PanierScreen() {
                             )}
                         </TouchableOpacity>
                     </View>
+
+                    <RecommendationCarousel bottomOffset={170} />
                 </>
             )}
 
