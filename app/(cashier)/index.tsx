@@ -26,7 +26,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const TIP_OPTIONS = [0, 50, 100, 200, 500];
 const PAYMENT_METHODS: {
   id: MethodeDePaiement;
   label: string;
@@ -113,9 +112,9 @@ export default function CashierScreen() {
           const panier = JSON.parse(params.panier) as { panierId: string; items: { idProduit: string; nomProduit: string; prixUnitaire: number; qte: number }[] };
           setPanierId(panier.panierId);
           setFromSmartCart(true);
-          const mappedItems = panier.items.map((i) => ({
+          const mappedItems = panier.items.map((i: any) => ({
             productId: String(i.idProduit),
-            name: i.nomProduit,
+            name: i.produit?.nomProduit ?? i.nomProduit ?? "Produit inconnu",
             unitPrice: i.prixUnitaire,
             qty: i.qte,
           }));
@@ -426,7 +425,7 @@ export default function CashierScreen() {
 
       const record = buildPurchaseRecord({
         items,
-        tip,
+
         paymentMethod,
         fromSmartCart,
       });
@@ -1588,36 +1587,7 @@ export default function CashierScreen() {
                 marginTop: 8,
               }}
             >
-              {TIP_OPTIONS.map((t) => (
-                <TouchableOpacity
-                  key={t}
-                  onPress={() => {
-                    Vibration.vibrate([0, 40]);
-                    setTip(t);
-                    setTipModalVisible(false);
-                  }}
-                  style={{
-                    flex: 1,
-                    minWidth: 100,
-                    padding: 18,
-                    borderRadius: 20,
-                    backgroundColor: POS.surfaceElevated,
-                    alignItems: "center",
-                    borderWidth: 1,
-                    borderColor: POS.border,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontWeight: "800",
-                      color: POS.textMain,
-                      fontSize: 16,
-                    }}
-                  >
-                    {t === 0 ? "Passer" : `${t} DA`}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+
             </View>
           </View>
         </View>

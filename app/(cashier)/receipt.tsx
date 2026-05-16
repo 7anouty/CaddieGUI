@@ -428,15 +428,7 @@ export default function ReceiptScreen() {
                 value: `${record.sousTotal.toLocaleString("fr-FR")} DA`,
                 muted: true,
               }] : []),
-              ...(displayPourboire > 0
-                ? [
-                  {
-                    label: t("cashier.receiptTip"),
-                    value: `+${displayPourboire.toLocaleString("fr-FR")} DA`,
-                    brand: true,
-                  },
-                ]
-                : []),
+
             ].map((row: any) => (
               <View
                 key={row.label}

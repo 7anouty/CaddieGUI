@@ -16,7 +16,7 @@ export function buildPurchaseRecord(params: {
   const total = Math.round(subtotal);
   const pointsEarned = Math.floor(total / 10);
 
-  const purchaseItems: ProduitRecu[] = params.items.map(i => ({
+  const purchaseItems: ProduitRecu[] = params.items.map((i) => ({
     idProduit: Number(i.productId) || 0,
     nom: i.name,
     quantite: i.qty,
@@ -31,7 +31,6 @@ export function buildPurchaseRecord(params: {
     sousTotal: subtotal,
     qty: params.items.reduce((s, it) => s + it.qty, 0),
     reduction: 0,
-    pourboire: 0,
     total,
     pointsGagnes: pointsEarned,
     methodePaiement: params.paymentMethod,
