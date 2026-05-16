@@ -1,193 +1,26 @@
 import { productsApi } from "@/src/api/products";
+import { FAV_CARD_WIDTH, FavoriteProductCard } from "@/src/components/FavoriteProductCard";
 import Header from "@/src/components/Header";
 import { SkeletonGrid } from "@/src/components/SkeletonLoader";
-import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
-import { Feather, FontAwesome } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Dimensions,
   FlatList,
   RefreshControl,
   StatusBar,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_COUNT = 2;
-const CARD_MARGIN = 8;
-const CARD_WIDTH =
-  (SCREEN_WIDTH - 32 - CARD_MARGIN * (COLUMN_COUNT - 1)) / COLUMN_COUNT;
-
-// Replaced Platform-specific toast with cross-platform burnt toast (console.log)
-
-function RatingStars({
-  rating,
-  size = 12,
-  theme,
-}: {
-  rating: number;
-  size?: number;
-  theme: any;
-}) {
-  return (
-    <View style={{ flexDirection: "row", gap: 2 }}>
-      {[...Array(5)].map((_, i) => (
-        <FontAwesome
-          key={i}
-          name={i < Math.round(rating) ? "star" : "star-o"}
-          size={size}
-          color={i < Math.round(rating) ? "#F59E0B" : theme.border}
-        />
-      ))}
-    </View>
-  );
-}
-
-function FavoriteProductCard({
-  product,
-  onToggleFavorite,
-  onPress,
-  theme,
-  isDark,
-}: {
-  product: Product;
-  onToggleFavorite: (p: Product) => void;
-  onPress: () => void;
-  onAddToCart: (p: Product) => void;
-  theme: any;
-  isDark: boolean;
-}) {
-
-  return (
-    <TextureOverlay
-      style={{
-        width: CARD_WIDTH,
-        backgroundColor: theme.card,
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 8,
-        borderBottomLeftRadius: 8,
-        borderBottomRightRadius: 32,
-        padding: 8,
-        borderWidth: 1,
-        borderColor: theme.border,
-        marginBottom: 16,
-        shadowColor: theme.brand,
-        shadowOpacity: isDark ? 0.3 : 0.04,
-        shadowRadius: 15,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 3,
-      }}
-    >
-      <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
-        <View
-          style={{
-            height: 120,
-            backgroundColor: theme.brandSoft,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 4,
-            borderBottomLeftRadius: 4,
-            borderBottomRightRadius: 28,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Feather
-            name={
-              typeof product.icon === "string"
-                ? (product.icon as any)
-                : "package"
-            }
-            size={48}
-            color={theme.brand}
-          />
-          <TouchableOpacity
-            onPress={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(product);
-            }}
-            style={{
-              position: "absolute",
-              top: 10,
-              right: 10,
-              backgroundColor: theme.card,
-              padding: 8,
-              borderRadius: 12,
-              shadowColor: "#000",
-              shadowOpacity: 0.1,
-              shadowRadius: 4,
-              elevation: 2,
-            }}
-          >
-            <FontAwesome name="heart" size={16} color={theme.danger} />
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ padding: 12 }}>
-          <Text
-            style={{ color: theme.ink, fontSize: 13, fontWeight: "800" }}
-            numberOfLines={1}
-          >
-            {product.name}
-          </Text>
-          <Text style={{ color: theme.muted, fontSize: 11, marginTop: 2 }}>
-            {product.unit}
-          </Text>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              marginTop: 4,
-            }}
-          >
-            <RatingStars rating={product.rating || 0} theme={theme} />
-          </View>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginTop: 10,
-            }}
-          >
-            <Text
-              style={{ color: theme.accent, fontSize: 16, fontWeight: "900" }}
-            >
-              {product.price} DA
-            </Text>
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation();
-                onAddToCart(product);
-              }}
-              style={{
-                backgroundColor: theme.brand,
-                width: 32,
-                height: 32,
-                borderRadius: 12,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Feather name="plus" size={18} color="#FFF" />
-            </TouchableOpacity>
-          </View>
-        </View>
-      </TouchableOpacity>
-    </TextureOverlay>
-  );
-}
 
 export default function FavorisScreen() {
   const { t } = useTranslation();
@@ -208,7 +41,7 @@ export default function FavorisScreen() {
       );
       setAllProducts(mapped);
     } catch {
-      // Keep stale data on error
+      // keep stale data
     } finally {
       setInitialLoading(false);
     }
@@ -224,7 +57,6 @@ export default function FavorisScreen() {
     setRefreshing(false);
   }, [fetchProducts]);
 
-  // Build set of favorite product IDs from client context
   const favoriteIds = useMemo(() => {
     const ids = new Set<string>();
     const favs = client?.favorites ?? client?.favoris ?? [];
@@ -235,7 +67,6 @@ export default function FavorisScreen() {
     return ids;
   }, [client?.favorites, client?.favoris]);
 
-  // Filter products to only favorites
   const favoriteProducts = useMemo(
     () => allProducts.filter((p) => favoriteIds.has(String(p.id))),
     [allProducts, favoriteIds],
@@ -244,23 +75,19 @@ export default function FavorisScreen() {
   const handleToggleFavorite = useCallback(
     (product: Product) => {
       toggleFavorite({ id: Number(product.id) || (product.id as any) });
-      console.log("Retire des favoris");
     },
     [toggleFavorite],
   );
 
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: theme.screen }}
-      edges={["top"]}
-    >
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {initialLoading ? (
         <View style={{ flex: 1 }}>
           <Header title="FAVORIS" />
           <View style={{ paddingTop: 16 }}>
-            <SkeletonGrid columns={2} rows={3} cardWidth={CARD_WIDTH} />
+            <SkeletonGrid columns={2} rows={3} cardWidth={FAV_CARD_WIDTH} />
           </View>
         </View>
       ) : (
@@ -268,10 +95,7 @@ export default function FavorisScreen() {
           data={favoriteProducts}
           keyExtractor={(item) => item.id.toString()}
           numColumns={COLUMN_COUNT}
-          columnWrapperStyle={{
-            justifyContent: "space-between",
-            paddingHorizontal: 16,
-          }}
+          columnWrapperStyle={{ justifyContent: "space-between", paddingHorizontal: 16 }}
           contentContainerStyle={{ paddingBottom: 140 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -287,10 +111,7 @@ export default function FavorisScreen() {
               product={item}
               onToggleFavorite={handleToggleFavorite}
               onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
-              onAddToCart={(p) => {
-                addToCart(p);
-                console.log("Ajoute au panier", p.name);
-              }}
+              onAddToCart={(p) => addToCart(p)}
               theme={theme}
               isDark={isDark}
             />
@@ -317,21 +138,14 @@ export default function FavorisScreen() {
                       letterSpacing: 0.5,
                     }}
                   >
-                    {favoriteProducts.length.toString().padStart(2, "0")}{" "}
-                    ARTICLES SÉLECTIONNÉS
+                    {favoriteProducts.length.toString().padStart(2, "0")} ARTICLES SÉLECTIONNÉS
                   </Text>
                 </View>
               )}
             </View>
           }
           ListEmptyComponent={
-            <View
-              style={{
-                alignItems: "center",
-                marginTop: 80,
-                paddingHorizontal: 40,
-              }}
-            >
+            <View style={{ alignItems: "center", marginTop: 80, paddingHorizontal: 40 }}>
               <View
                 style={{
                   backgroundColor: theme.brandSoft,
@@ -342,14 +156,7 @@ export default function FavorisScreen() {
               >
                 <Feather name="heart" size={48} color={theme.muted} />
               </View>
-              <Text
-                style={{
-                  color: theme.ink,
-                  fontSize: 18,
-                  fontWeight: "900",
-                  textAlign: "center",
-                }}
-              >
+              <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "900", textAlign: "center" }}>
                 Aucun favori
               </Text>
               <Text
@@ -361,7 +168,7 @@ export default function FavorisScreen() {
                   lineHeight: 22,
                 }}
               >
-                Appuyez sur le coeur d'un produit pour l'ajouter à vos favoris.
+                Appuyez sur le cœur d'un produit pour l'ajouter à vos favoris.
               </Text>
               <TouchableOpacity
                 onPress={() => router.push("/(tabs)/search" as any)}
@@ -378,9 +185,7 @@ export default function FavorisScreen() {
                 activeOpacity={0.8}
               >
                 <Feather name="search" size={16} color="#FFF" />
-                <Text
-                  style={{ color: "#FFF", fontSize: 14, fontWeight: "800" }}
-                >
+                <Text style={{ color: "#FFF", fontSize: 14, fontWeight: "800" }}>
                   Explorer
                 </Text>
               </TouchableOpacity>

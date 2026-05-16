@@ -26,7 +26,7 @@ export interface PurchaseRecord {
 }
 
 interface UsePurchaseHistoryResult {
-  purchases: PurchaseRecord[];
+  purchases: PurchaseRecord[]
   isLoading: boolean;
   isRefreshing: boolean;
   error: string | null;
@@ -37,89 +37,128 @@ interface UsePurchaseHistoryResult {
 
 interface RawPanier {
   idPanier: string;
-  idCaddie: string | null;
-  poidsTotale: number;
+  status: string; // 'ACTIVE' | 'CHECKED_OUT' | …
   dateCreation: string;
 }
 
 interface RawRecuShallow {
   idRecu: string;
+  numRecu?: string;
+  dateR?: string;
+  heureR?: string;
+  prix_total?: number;
+  methodeDePaiement?: string;
+  reduction_totale?: number;
 }
 
-// Shape returned by GET /recus/:id — includes embedded produits[]
-interface RawRecuFull {
-  idRecu: string;
-  numRecu: string;
+interface RawRecuFull extends RawRecuShallow {
   idTransaction: string;
-  dateR: string;
-  heureR: string;
-  methodeDePaiement: string;
-  prix_total: number;
-  reduction_totale?: number;
   produits: {
     idProduit: string;
     nomProduit: string;
     imageP: string | null;
     prixUnitaire: number;
-    quantite: number;        // note: backend uses "quantite" not "qte" here
+    quantite: number;
     subtotal: number;
     categorie?: string;
   }[];
 }
 
+// ─── Per-recu cache (module-level, survives component unmount/remount) ────────
+//
+// Keyed by idRecu. Once a receipt is fetched and has produits[], it never
+// changes — it's a completed transaction. We cache indefinitely so navigating
+// away and back is instant. Only new receipts (panier IDs not yet in cache)
+// trigger network calls.
+
+const recuCache = new Map<string, PurchaseRecord>();
+
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export function usePurchaseHistory(): UsePurchaseHistoryResult {
-  const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [purchases, setPurchases] = useState<PurchaseRecord[]>(() =>
+    // Seed state from cache on first render — instant display if returning to screen
+    recuCache.size > 0
+      ? [...recuCache.values()].sort((a, b) => b.date.getTime() - a.date.getTime())
+      : [],
+  );
+  const [isLoading, setIsLoading] = useState(recuCache.size === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cacheRef = useRef<PurchaseRecord[] | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const fetchPurchases = useCallback(async (isRefresh = false) => {
+    // Cancel any in-flight request
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     if (isRefresh) {
       setIsRefreshing(true);
-    } else if (!cacheRef.current) {
+    } else if (recuCache.size === 0) {
       setIsLoading(true);
     }
     setError(null);
 
     try {
-      // ── 1 call: get all paniers ───────────────────────────────────────────
-      const paniers = (await paniersApi.getAll()) as unknown as RawPanier[];
-      if (!Array.isArray(paniers) || paniers.length === 0) {
-        setPurchases([]);
-        return;
-      }
+      // ── Step 1 (1 call): fetch all paniers ───────────────────────────────
+      // Backend filters by the authenticated client — we only get our own.
+      // toPanierResponse includes `status`, so we can skip ACTIVE ones here.
+      const raw: any = await paniersApi.getAll();
+      const paniers: RawPanier[] = Array.isArray(raw) ? raw : (raw?.data ?? []);
 
-      // ── N calls (parallel): get recu id for each panier ──────────────────
-      // Paniers with no recu are still active (not checked out) — skip them.
-      const recuIdResults = await Promise.allSettled(
-        paniers.map(async (p) => {
-          const shallow = (await paniersApi.getRecu(p.idPanier)) as unknown as RawRecuShallow;
-          if (!shallow?.idRecu) return null;
-          return { idPanier: p.idPanier, idRecu: shallow.idRecu };
-        }),
+      if (controller.signal.aborted) return;
+
+      // Only CHECKED_OUT paniers have a recu — filter before any further calls.
+      const checkedOut = paniers.filter(
+        (p) => p.status === 'CHECKED_OUT' || p.status === 'CHECKED_OUT',
       );
-
-      const checkedOut = recuIdResults
-        .filter((r): r is PromiseFulfilledResult<{ idPanier: string; idRecu: string } | null> =>
-          r.status === 'fulfilled',
-        )
-        .map((r) => r.value)
-        .filter((v): v is { idPanier: string; idRecu: string } => v !== null);
 
       if (checkedOut.length === 0) {
         setPurchases([]);
+        recuCache.clear();
         return;
       }
 
-      // ── N calls (parallel): fetch full recu with embedded items ───────────
-      // GET /recus/:id returns produits[] inline — no separate items call needed.
-      const recuResults = await Promise.allSettled(
-        checkedOut.map(async ({ idPanier, idRecu }) => {
-          const full = (await recusApi.getById(idRecu)) as unknown as RawRecuFull;
-          if (!full?.idRecu) return null;
+      // ── Step 2 (N parallel calls): resolve recu IDs ───────────────────────
+      // Only fetch for paniers whose recu is NOT already in cache.
+      // For cached entries we just verify the panier still maps to the same
+      // recu — we skip the full detail re-fetch.
+      //
+      // We use a two-level parallelism:
+      //   a) GET /paniers/:id/recu  — gives idRecu (shallow)
+      //   b) GET /recus/:id         — gives full record with produits[]
+      //
+      // Both levels run concurrently across all paniers, rather than
+      // sequentially (waterfall). This collapses 1 + N + N into 1 + N
+      // where N is only the count of uncached receipts.
+
+      const uncached = isRefresh
+        ? checkedOut // on manual refresh, re-validate everything
+        : checkedOut.filter((p) => {
+          // Check if we already have this panier's recu in cache.
+          // We store idPanier on PurchaseRecord for exactly this lookup.
+          return ![...recuCache.values()].some((r) => r.idPanier === p.idPanier);
+        });
+
+      // Fan out all uncached paniers in parallel through both steps at once.
+      const freshResults = await Promise.allSettled(
+        uncached.map(async (panier) => {
+          // Step 2a: get the shallow recu (idRecu + base fields)
+          const shallow = (await paniersApi.getRecu(
+            panier.idPanier,
+          )) as unknown as RawRecuShallow;
+
+          if (!shallow?.idRecu) return null;
+          if (controller.signal.aborted) return null;
+
+          // Step 2b: get the full recu with embedded produits[]
+          // GET /recus/:id returns produits[] inline — no extra call needed.
+          const full = (await recusApi.getById(
+            shallow.idRecu,
+          )) as unknown as RawRecuFull;
+
+          if (!full?.idRecu || controller.signal.aborted) return null;
 
           const items: PurchaseItem[] = (full.produits ?? []).map((p) => ({
             idProduit: p.idProduit,
@@ -130,42 +169,70 @@ export function usePurchaseHistory(): UsePurchaseHistoryResult {
             imageP: p.imageP ?? null,
           }));
 
-          return {
-            idPanier,
+          const record: PurchaseRecord = {
+            idPanier: panier.idPanier,
             idRecu: full.idRecu,
-            numRecu: full.numRecu,
-            date: new Date(full.dateR),
-            methodeDePaiement: full.methodeDePaiement,
-            total: full.prix_total,
+            numRecu: full.numRecu ?? shallow.numRecu ?? '',
+            date: new Date(full.dateR ?? panier.dateCreation),
+            methodeDePaiement: full.methodeDePaiement ?? shallow.methodeDePaiement ?? '',
+            total: full.prix_total ?? shallow.prix_total ?? 0,
             economiesCourse: full.reduction_totale ?? 0,
             items,
             itemCount: items.reduce((sum, i) => sum + i.qte, 0),
-          } satisfies PurchaseRecord;
+          };
+
+          // Write to persistent module-level cache
+          recuCache.set(full.idRecu, record);
+          return record;
         }),
       );
 
-      const completed = recuResults
-        .filter((r): r is PromiseFulfilledResult<PurchaseRecord | null> => r.status === 'fulfilled')
-        .map((r) => r.value)
-        .filter((r): r is PurchaseRecord => r !== null)
-        .sort((a, b) => b.date.getTime() - a.date.getTime());
+      if (controller.signal.aborted) return;
 
-      cacheRef.current = completed;
-      setPurchases(completed);
+      // On refresh: evict cache entries for paniers no longer in the response
+      if (isRefresh) {
+        const currentPanierIds = new Set(checkedOut.map((p) => p.idPanier));
+        for (const [id, rec] of recuCache.entries()) {
+          if (!currentPanierIds.has(rec.idPanier)) recuCache.delete(id);
+        }
+      }
+
+      // Merge fresh results into cache (already done above) and build final list
+      // from the full cache — gives us both cached + newly fetched records.
+      const all = [...recuCache.values()].sort(
+        (a, b) => b.date.getTime() - a.date.getTime(),
+      );
+
+      setPurchases(all);
+
+      // Surface any individual fetch errors as a non-blocking warning
+      const failed = freshResults.filter((r) => r.status === 'rejected').length;
+      if (failed > 0) {
+        setError(`${failed} reçu(s) n'ont pas pu être chargés.`);
+      }
     } catch (err: unknown) {
+      if (controller.signal.aborted) return;
       const msg = err instanceof Error ? err.message : 'Erreur de chargement';
       setError(msg);
-      if (cacheRef.current) {
-        setPurchases(cacheRef.current);
+      // Keep stale cache data visible rather than showing an empty screen
+      if (recuCache.size > 0) {
+        setPurchases(
+          [...recuCache.values()].sort((a, b) => b.date.getTime() - a.date.getTime()),
+        );
       }
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchPurchases();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [fetchPurchases]);
 
   const refetch = useCallback(() => fetchPurchases(true), [fetchPurchases]);

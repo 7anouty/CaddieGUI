@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -14,6 +15,7 @@ import {
   setAuthToken,
   setRefreshToken,
   setTokensMemoryOnly,
+  setCaddieSession,
 } from "../api/client";
 import { productsApi } from "../api/products";
 import { usersApi } from "../api/users";
@@ -215,15 +217,25 @@ export function AuthProvider({
   const qrLogin = async (qrCode: string, cartDeviceId: string) => {
     try {
       // 1. Call IoT endpoint to validate QR and get the token
-      const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
-      const data = res.data ?? res;
-
+      const data = await iotApi.scanQrLogin(qrCode, cartDeviceId);
       const token = data.token;
+
       if (!token) throw new Error("No token returned from QR login");
 
-      // 2. Set token in memory only — the axios interceptor reads from the
-      // in-memory variable, so getMe() below will be authenticated without
-      // ever touching SecureStore. Nothing persists across restarts.
+      // 2. Initialize caddie session (critical for CartContext to know our panierId & allergies)
+      await setCaddieSession({
+        idCaddie: cartDeviceId,
+        idPanier: data.panierId,
+        userId: data.userId,
+        clientId: data.clientId,
+        customerName: data.customerName,
+        allergies: data.allergies,
+        token: data.token,
+        createdAt: Date.now(),
+        isMemoryOnly: true,
+      }, true);
+
+      // Set token in memory only — overrides any persistence from setCaddieSession
       setTokensMemoryOnly(token, null);
 
       // 3. Fetch full user profile
@@ -403,7 +415,7 @@ export function AuthProvider({
   // solde (wallet balance) and points are always fresh after navigating to
   // the profil screen or returning from a Chargily top-up redirect.
 
-  const refreshClient = React.useCallback(async () => {
+  const refreshClient = useCallback(async () => {
     try {
       const refreshed = await usersApi.getMe();
       const user = (refreshed as any)?.data ?? refreshed;
@@ -428,6 +440,7 @@ export function AuthProvider({
       };
       setClient(mergedClient);
       setUtilisateur(user);
+      setEmploye(user.employe ?? null);
     } catch (err) {
       console.warn("[Auth] refreshClient failed:", err);
     }
