@@ -86,6 +86,7 @@ export default function RecommendationCarousel({
     const loadRecommendedProducts = async () => {
       try {
         const res: any = await recommandationsApi.getMine();
+        console.log("RECOMMENDATIONS RAW:", JSON.stringify(res, null, 2));
         const recs: BackendRecommendation[] = Array.isArray(res)
           ? res
           : Array.isArray(res?.data)
