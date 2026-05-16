@@ -17,6 +17,7 @@
 import { listAchatsApi } from "@/src/api/list-achats";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Feather } from "@expo/vector-icons";
 import React, {
   useCallback,
@@ -52,6 +53,7 @@ interface ShoppingList {
 export default function ShoppingListWidget() {
   const { theme } = useTheme();
   const { cart } = useCart();
+  const { isTablet } = useDeviceType();
 
   const [lists, setLists] = useState<ShoppingList[]>([]);
   const [activeListIdx, setActiveListIdx] = useState(0);
@@ -162,137 +164,31 @@ export default function ShoppingListWidget() {
     activeList && activeList.products.length > 0 && pendingCount === 0;
 
   return (
-    <View style={styles.anchor} pointerEvents="box-none">
-      {/* ── Expanded panel ──────────────────────────────────────────────── */}
-      <Animated.View
-        style={[
-          styles.panel,
-          {
-            backgroundColor: theme.card,
-            borderColor: theme.border,
-            height: panelHeight,
-            opacity: panelOpacity,
-          },
-        ]}
-        pointerEvents={expanded ? "auto" : "none"}
-      >
-        {/* Panel header */}
-        <View style={[styles.panelHeader, { borderBottomColor: theme.border }]}>
-          <View style={styles.panelHeaderLeft}>
-            <Feather name="check-square" size={14} color={theme.brand} />
-            <Text style={[styles.panelTitle, { color: theme.ink }]}>
-              Liste d'achats
-            </Text>
-            {activeList && (
-              <View
-                style={[styles.countBadge, { backgroundColor: theme.brand }]}
-              >
-                <Text style={styles.countBadgeText}>
-                  {checkedCount}/{activeList.products.length}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <TouchableOpacity onPress={collapse} hitSlop={8}>
-            <Feather name="chevron-down" size={18} color={theme.muted} />
-          </TouchableOpacity>
-        </View>
-
-        {/* List tabs (if multiple lists) */}
-        {lists.length > 1 && (
-          <View
-            style={[styles.tabsRow, { borderBottomColor: theme.border }]}
-          >
-            {lists.map((l, idx) => (
-              <TouchableOpacity
-                key={l.idListeAchat}
-                onPress={() => setActiveListIdx(idx)}
-                style={[
-                  styles.tab,
-                  idx === activeListIdx && { borderBottomColor: theme.brand },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tabText,
-                    {
-                      color:
-                        idx === activeListIdx ? theme.brand : theme.muted,
-                    },
-                  ]}
-                >
-                  Liste {idx + 1}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        {/* Checklist items */}
-        <FlatList
-          data={activeList?.products ?? []}
-          keyExtractor={(p) => p.idProduit}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => {
-            const checked = cartProductIds.has(item.idProduit);
-            return (
-              <View style={styles.row}>
-                <View
-                  style={[
-                    styles.checkbox,
-                    {
-                      borderColor: checked ? theme.brand : theme.border,
-                      backgroundColor: checked ? theme.brand : "transparent",
-                    },
-                  ]}
-                >
-                  {checked && (
-                    <Feather name="check" size={10} color="#fff" />
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.itemText,
-                    {
-                      color: checked ? theme.muted : theme.ink,
-                      textDecorationLine: checked
-                        ? "line-through"
-                        : "none",
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {item.nomProduit}
-                </Text>
-              </View>
-            );
-          }}
-          ListEmptyComponent={
-            <Text
-              style={[styles.emptyText, { color: theme.muted }]}
-            >
-              {loading ? "Chargement…" : "Aucun produit"}
-            </Text>
-          }
-        />
-
-        {/* Done state */}
-        {isDone && (
-          <View
-            style={[
-              styles.doneBar,
-              { backgroundColor: theme.brand + "18", borderTopColor: theme.border },
-            ]}
-          >
-            <Feather name="check-circle" size={13} color={theme.brand} />
-            <Text style={[styles.doneText, { color: theme.brand }]}>
-              Tous les articles ajoutés !
-            </Text>
-          </View>
-        )}
-      </Animated.View>
+    <View
+      style={[
+        styles.anchor,
+        isTablet ? { top: 12, bottom: undefined } : { bottom: 16, top: undefined },
+      ]}
+      pointerEvents="box-none"
+    >
+      {/* ── Expanded panel (On Mobile: Above Pill / On Tablet: Below Pill) ──────────────────────────────────────────────── */}
+      {!isTablet && (
+        <Animated.View
+          style={[
+            styles.panel,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+              height: panelHeight,
+              opacity: panelOpacity,
+              marginBottom: 6,
+            },
+          ]}
+          pointerEvents={expanded ? "auto" : "none"}
+        >
+          {renderPanelContent()}
+        </Animated.View>
+      )}
 
       {/* ── Pill trigger ────────────────────────────────────────────────── */}
       <TouchableOpacity
@@ -330,8 +226,144 @@ export default function ShoppingListWidget() {
           color={theme.muted}
         />
       </TouchableOpacity>
+
+      {/* ── Expanded panel (On Tablet: Below Pill) ──────────────────────────────────────────────── */}
+      {isTablet && (
+        <Animated.View
+          style={[
+            styles.panel,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+              height: panelHeight,
+              opacity: panelOpacity,
+              marginTop: 6,
+            },
+          ]}
+          pointerEvents={expanded ? "auto" : "none"}
+        >
+          {renderPanelContent()}
+        </Animated.View>
+      )}
     </View>
   );
+
+  function renderPanelContent() {
+    return (
+      <>
+        {/* Panel header */}
+        <View style={[styles.panelHeader, { borderBottomColor: theme.border }]}>
+          <View style={styles.panelHeaderLeft}>
+            <Feather name="check-square" size={14} color={theme.brand} />
+            <Text style={[styles.panelTitle, { color: theme.ink }]}>
+              Liste d'achats
+            </Text>
+            {activeList && (
+              <View
+                style={[styles.countBadge, { backgroundColor: theme.brand }]}
+              >
+                <Text style={styles.countBadgeText}>
+                  {checkedCount}/{activeList.products.length}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <TouchableOpacity onPress={collapse} hitSlop={8}>
+            <Feather name="chevron-down" size={18} color={theme.muted} />
+          </TouchableOpacity>
+        </View>
+
+        {/* List tabs (if multiple lists) */}
+        {lists.length > 1 && (
+          <View style={[styles.tabsRow, { borderBottomColor: theme.border }]}>
+            {lists.map((l, idx) => (
+              <TouchableOpacity
+                key={l.idListeAchat}
+                onPress={() => setActiveListIdx(idx)}
+                style={[
+                  styles.tab,
+                  idx === activeListIdx && { borderBottomColor: theme.brand },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    {
+                      color: idx === activeListIdx ? theme.brand : theme.muted,
+                    },
+                  ]}
+                >
+                  Liste {idx + 1}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Checklist items */}
+        <FlatList
+          data={activeList?.products ?? []}
+          keyExtractor={(p) => p.idProduit}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => {
+            const checked = cartProductIds.has(item.idProduit);
+            return (
+              <View style={styles.row}>
+                <View
+                  style={[
+                    styles.checkbox,
+                    {
+                      borderColor: checked ? theme.brand : theme.border,
+                      backgroundColor: checked ? theme.brand : "transparent",
+                    },
+                  ]}
+                >
+                  {checked && <Feather name="check" size={10} color="#fff" />}
+                </View>
+                <Text
+                  style={[
+                    styles.itemText,
+                    {
+                      color: checked ? theme.muted : theme.ink,
+                      textDecorationLine: checked ? "line-through" : "none",
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.nomProduit}
+                </Text>
+              </View>
+            );
+          }}
+          ListEmptyComponent={
+            <Text style={[styles.emptyText, { color: theme.muted }]}>
+              {loading ? "Chargement…" : "Aucun produit"}
+            </Text>
+          }
+        />
+
+        {/* Done state */}
+        {isDone && (
+          <View
+            style={[
+              styles.doneBar,
+              {
+                backgroundColor: theme.brand + "18",
+                borderTopColor: theme.border,
+              },
+            ]}
+          >
+            <Feather name="check-circle" size={13} color={theme.brand} />
+            <Text style={[styles.doneText, { color: theme.brand }]}>
+              Tous les articles ajoutés !
+            </Text>
+          </View>
+        )}
+      </>
+    );
+  }
 }
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
@@ -339,10 +371,9 @@ export default function ShoppingListWidget() {
 const styles = StyleSheet.create({
   anchor: {
     position: "absolute",
-    bottom: 16,
     right: 12,
     alignItems: "flex-end",
-    zIndex: 100,
+    zIndex: 200,
   },
   pill: {
     flexDirection: "row",
@@ -365,9 +396,8 @@ const styles = StyleSheet.create({
     width: 220,
     borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 6,
     overflow: "hidden",
-    shadowOffset: { width: 0, height: -2 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 8,
