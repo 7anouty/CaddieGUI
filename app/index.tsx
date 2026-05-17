@@ -127,14 +127,13 @@ export default function IndexScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const { theme, isDark } = useTheme();
-  const { client, isLoading } = useAuth();
+  const { client, isLoading, role, qrLogin } = useAuth();
   const { isTablet } = useDeviceType();
   const { t } = useTranslation();
-  useOrientationLock();
+  useOrientationLock(isTablet);
 
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
-  const { qrLogin } = useAuth();
   const [connectedUser, setConnectedUser] = useState<{
     name: string;
     id: string;
@@ -230,7 +229,7 @@ export default function IndexScreen() {
 
   useEffect(() => {
     if (pathname === "/" && !isLoading && client) {
-      if (client.role === "employe") {
+      if (role === "employe") {
         router.replace("/(cashier)" as any);
       } else if (isTablet) {
         router.replace("/(cart)" as any);
@@ -238,7 +237,7 @@ export default function IndexScreen() {
         router.replace("/(tabs)" as any);
       }
     }
-  }, [isLoading, client, isTablet, pathname]);
+  }, [isLoading, client, role, isTablet, pathname]);
 
   const renderContent = () => (
     <View style={{ width: "100%", maxWidth: isTablet ? 480 : 420 }}>

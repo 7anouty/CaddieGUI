@@ -30,6 +30,7 @@ export default function ReceiptScreen() {
     pointsEarned?: string;
     total?: string;
     source?: string;
+    paymentMethod?: string;
   }>();
   const { width } = Dimensions.get("window");
   const isTablet = width >= 768;
@@ -45,6 +46,7 @@ export default function ReceiptScreen() {
   const flatPointsEarned = params.pointsEarned ? Number(params.pointsEarned) : 0;
   const flatSource = params.source ?? null;
   const flatIdRecu = params.idRecu ?? null;
+  const paymentMethod = params.paymentMethod ?? null;
 
   // Use flat params when no serialised record is present
   const displayTotal = record ? record.total : flatTotal;
@@ -270,7 +272,7 @@ export default function ReceiptScreen() {
               {
                 icon: "credit-card" as const,
                 label: t("checkout.paymentMethod"),
-                value: record.methodePaiement,
+                value: record?.methodePaiement ?? paymentMethod ?? "—",
               },
               {
                 icon: "layers" as const,

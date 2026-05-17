@@ -2,6 +2,7 @@ import { paniersApi } from "@/src/api/paniers";
 import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -27,8 +28,7 @@ export default function ScanClientScreen() {
   const { theme, isDark } = useTheme();
   const { signOut } = useAuth();
   const router = useRouter();
-  const { width } = Dimensions.get("window");
-  const isTablet = width >= 768;
+  const { isTablet } = useDeviceType();
 
   const [manualId, setManualId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -107,9 +107,9 @@ export default function ScanClientScreen() {
             router.canGoBack() ? router.back() : router.replace("/(cashier)")
           }
           style={{
-            width: 48,
-            height: 48,
-            borderRadius: 14,
+            width: 44,
+            height: 44,
+            borderRadius: 12,
             backgroundColor: theme.brandSoft,
             alignItems: "center",
             justifyContent: "center",
@@ -122,7 +122,7 @@ export default function ScanClientScreen() {
           style={{
             flex: 1,
             color: theme.ink,
-            fontSize: 20,
+            fontSize: 18,
             fontWeight: "900",
             letterSpacing: 1.2,
             textTransform: "uppercase",
@@ -133,15 +133,15 @@ export default function ScanClientScreen() {
         <TouchableOpacity
           onPress={handleSignOut}
           style={{
-            width: 48,
-            height: 48,
-            borderRadius: 14,
+            width: 44,
+            height: 44,
+            borderRadius: 12,
             backgroundColor: theme.danger + "10",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Feather name="log-out" size={22} color={theme.danger} />
+          <Feather name="log-out" size={20} color={theme.danger} />
         </TouchableOpacity>
       </View>
 
@@ -154,30 +154,39 @@ export default function ScanClientScreen() {
         }}
       >
         <View
-          style={{ width: isTablet ? 580 : "100%", maxWidth: 580, gap: 32 }}
+          style={{
+            width: isTablet ? "90%" : "100%",
+            maxWidth: 1000,
+            flexDirection: isTablet ? "row" : "column",
+            gap: isTablet ? 64 : 32,
+            alignItems: isTablet ? "center" : "stretch",
+          }}
         >
-          <View style={{ alignItems: "center", gap: 16, marginBottom: 20 }}>
+          {/* Information Section */}
+          <View style={{ flex: 1, alignItems: isTablet ? "flex-start" : "center", gap: 16 }}>
             <View
               style={{
-                width: 120,
-                height: 120,
-                borderRadius: 60,
+                width: isTablet ? 140 : 120,
+                height: isTablet ? 140 : 120,
+                borderRadius: isTablet ? 70 : 60,
                 backgroundColor: theme.brandSoft,
                 alignItems: "center",
                 justifyContent: "center",
                 shadowColor: theme.brand,
                 shadowOpacity: 0.15,
                 shadowRadius: 20,
+                marginBottom: 12,
               }}
             >
-              <Feather name="qr-code" size={56} color={theme.brand} />
+              <Feather name="qr-code" size={isTablet ? 64 : 56} color={theme.brand} />
             </View>
             <Text
               style={{
                 color: theme.ink,
-                fontSize: isTablet ? 32 : 28,
+                fontSize: isTablet ? 40 : 28,
                 fontWeight: "900",
-                textAlign: "center",
+                textAlign: isTablet ? "left" : "center",
+                lineHeight: isTablet ? 48 : 34,
               }}
             >
               {t("cashier.scanClientQr") || "Scanner le client"}
@@ -185,125 +194,124 @@ export default function ScanClientScreen() {
             <Text
               style={{
                 color: theme.muted,
-                fontSize: 16,
+                fontSize: isTablet ? 18 : 16,
                 fontWeight: "600",
-                textAlign: "center",
-                lineHeight: 24,
+                textAlign: isTablet ? "left" : "center",
+                lineHeight: 28,
                 maxWidth: 480,
               }}
             >
-              Scannez le code QR affiché sur le téléphone du client pour récupérer son panier.
+              Scannez le code QR affiché sur le téléphone du client pour récupérer son panier automatiquement.
             </Text>
           </View>
 
-          <TouchableOpacity
-            onPress={() => setShowScanner(true)}
-            activeOpacity={0.9}
-            style={{
-              backgroundColor: theme.brand,
-              borderRadius: 24,
-              height: 72,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 16,
-              shadowColor: theme.brand,
-              shadowOpacity: 0.3,
-              shadowRadius: 15,
-              shadowOffset: { width: 0, height: 8 },
-              elevation: 8,
-            }}
-          >
-            <Feather name="maximize" size={26} color="#FFF" />
-            <Text style={{ color: "#FFF", fontSize: 20, fontWeight: "900" }}>
-              {t("cashier.openScanner") || "Ouvrir le scanner"}
-            </Text>
-          </TouchableOpacity>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginVertical: 12,
-            }}
-          >
-            <View
-              style={{ flex: 1, height: 1, backgroundColor: theme.border }}
-            />
-            <Text
+          {/* Action Section */}
+          <View style={{ flex: 1, gap: 32 }}>
+            <TouchableOpacity
+              onPress={() => setShowScanner(true)}
+              activeOpacity={0.9}
               style={{
-                paddingHorizontal: 16,
-                color: theme.muted,
-                fontWeight: "800",
-                fontSize: 12,
-                textTransform: "uppercase",
+                backgroundColor: theme.brand,
+                borderRadius: 24,
+                height: isTablet ? 84 : 72,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 16,
+                shadowColor: theme.brand,
+                shadowOpacity: 0.3,
+                shadowRadius: 15,
+                shadowOffset: { width: 0, height: 8 },
+                elevation: 8,
               }}
             >
-              {t("common.or") || "OU"}
-            </Text>
-            <View
-              style={{ flex: 1, height: 1, backgroundColor: theme.border }}
-            />
-          </View>
+              <Feather name="maximize" size={isTablet ? 30 : 26} color="#FFF" />
+              <Text style={{ color: "#FFF", fontSize: isTablet ? 22 : 20, fontWeight: "900" }}>
+                {t("cashier.openScanner") || "Ouvrir le scanner"}
+              </Text>
+            </TouchableOpacity>
 
-          <View style={{ gap: 16 }}>
-            <Text
+            <View
               style={{
-                color: theme.muted,
-                fontSize: 12,
-                fontWeight: "800",
-                letterSpacing: 1.5,
-                textTransform: "uppercase",
-                marginLeft: 4,
+                flexDirection: "row",
+                alignItems: "center",
+                marginVertical: isTablet ? 12 : 8,
               }}
             >
-              {t("cashier.clientIdLabel") || "Code Manuel"}
-            </Text>
-            <View style={{ flexDirection: "row", gap: 14 }}>
-              <TextInput
-                value={manualId}
-                onChangeText={setManualId}
-                placeholder={t("cashier.inputPlaceholder")}
-                placeholderTextColor={theme.muted + "80"}
-                autoCapitalize="none"
-                returnKeyType="search"
-                onSubmitEditing={lookupManual}
+              <View style={{ flex: 1, height: 1, backgroundColor: theme.border }} />
+              <Text
                 style={{
-                  flex: 1,
-                  backgroundColor: theme.card,
-                  borderRadius: 20,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  paddingHorizontal: 24,
-                  height: 64,
-                  color: theme.ink,
-                  fontSize: 17,
-                  fontWeight: "700",
-                }}
-              />
-              <TouchableOpacity
-                onPress={lookupManual}
-                disabled={loading || !manualId.trim()}
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 20,
-                  backgroundColor: theme.brand,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: !manualId.trim() ? 0.5 : 1,
-                  shadowColor: theme.brand,
-                  shadowOpacity: 0.3,
-                  shadowRadius: 12,
-                  elevation: 6,
+                  paddingHorizontal: 16,
+                  color: theme.muted,
+                  fontWeight: "800",
+                  fontSize: 12,
+                  textTransform: "uppercase",
                 }}
               >
-                {loading ? (
-                  <ActivityIndicator color="#FFF" size="small" />
-                ) : (
-                  <Feather name="arrow-right" size={26} color="#FFFFFF" />
-                )}
-              </TouchableOpacity>
+                {t("common.or") || "OU"}
+              </Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: theme.border }} />
+            </View>
+
+            <View style={{ gap: 16 }}>
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: 12,
+                  fontWeight: "800",
+                  letterSpacing: 1.5,
+                  textTransform: "uppercase",
+                  marginLeft: 4,
+                }}
+              >
+                {t("cashier.clientIdLabel") || "Code Manuel"}
+              </Text>
+              <View style={{ flexDirection: "row", gap: 14 }}>
+                <TextInput
+                  value={manualId}
+                  onChangeText={setManualId}
+                  placeholder={t("cashier.inputPlaceholder")}
+                  placeholderTextColor={theme.muted + "80"}
+                  autoCapitalize="none"
+                  returnKeyType="search"
+                  onSubmitEditing={lookupManual}
+                  style={{
+                    flex: 1,
+                    backgroundColor: theme.card,
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    paddingHorizontal: 24,
+                    height: isTablet ? 72 : 64,
+                    color: theme.ink,
+                    fontSize: isTablet ? 20 : 17,
+                    fontWeight: "700",
+                  }}
+                />
+                <TouchableOpacity
+                  onPress={lookupManual}
+                  disabled={loading || !manualId.trim()}
+                  style={{
+                    width: isTablet ? 72 : 64,
+                    height: isTablet ? 72 : 64,
+                    borderRadius: 20,
+                    backgroundColor: theme.brand,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: !manualId.trim() ? 0.5 : 1,
+                    shadowColor: theme.brand,
+                    shadowOpacity: 0.3,
+                    shadowRadius: 12,
+                    elevation: 6,
+                  }}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#FFF" size="small" />
+                  ) : (
+                    <Feather name="arrow-right" size={isTablet ? 30 : 26} color="#FFFFFF" />
+                  )}
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </View>

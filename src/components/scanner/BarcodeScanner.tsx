@@ -158,10 +158,7 @@ export default function BarcodeScanner({
           <View style={styles.overlaySide} />
           <View style={styles.viewfinder}>
             {/* Corner brackets */}
-            <View style={[styles.corner, styles.cornerTL]} />
-            <View style={[styles.corner, styles.cornerTR]} />
-            <View style={[styles.corner, styles.cornerBL]} />
-            <View style={[styles.corner, styles.cornerBR]} />
+
 
             {/* Animated scan line */}
             <Animated.View

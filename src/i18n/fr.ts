@@ -153,7 +153,7 @@ export default {
   "cashier.clientIdLabel": "Identifiant Client",
   "cashier.purchasedArticlesCount": "Articles achetés ({{count}})",
   "cashier.units": "unité(s)",
-  "cashier.inputPlaceholder": "Nom, ID ou Téléphone...",
+  "cashier.inputPlaceholder": "ID client",
   "cashier.confirmClient": "CONFIRMER CE CLIENT",
   "cashier.backToCaisse": "Retour à la caisse",
   "cashier.endSessionTitle": "Terminer la session?",

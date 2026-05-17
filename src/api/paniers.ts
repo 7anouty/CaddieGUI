@@ -120,6 +120,9 @@ export const paniersApi = {
 
   getRecu: (panierId: string) => api.get(`/paniers/${panierId}/recu`),
 
+  getValidationPreview: (panierId: string) =>
+    api.get(`/paniers/${panierId}/validation-preview`),
+
   // ─────────────────────────────────────────────
   // QR / CLAIM
   // ─────────────────────────────────────────────

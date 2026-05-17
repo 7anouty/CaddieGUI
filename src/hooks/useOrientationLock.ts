@@ -1,9 +1,7 @@
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useEffect } from 'react';
-import { useDeviceType } from './useDeviceType';
 
-export function useOrientationLock() {
-  const { isTablet } = useDeviceType();
+export function useOrientationLock(isTablet: boolean) {
   useEffect(() => {
     async function DisplayMode() {
       if (isTablet) {
@@ -14,5 +12,5 @@ export function useOrientationLock() {
     }
 
     DisplayMode();
-  }, []);
+  }, [isTablet]);
 }
