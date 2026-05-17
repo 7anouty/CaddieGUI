@@ -8,7 +8,13 @@ import { formatDA } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
@@ -34,6 +40,8 @@ type BackendRecommendation = {
 interface RecommendationCarouselProps {
   recommendedIds?: number[];
   bottomOffset?: number;
+  /** Pass the active panier id so the carousel can trigger fresh AI recs on cart changes */
+  idPanier?: string;
 }
 
 const dedupeProducts = (items: Product[]) => {
@@ -48,10 +56,15 @@ const dedupeProducts = (items: Product[]) => {
 export default function RecommendationCarousel({
   recommendedIds = RECOMMENDED_IDS,
   bottomOffset = 12,
+  idPanier: idPanierProp,
 }: RecommendationCarouselProps) {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { addToCart, cart, getQuantity } = useCart();
+  const { panierId: panierIdFromContext } = useCart();
+
+  // Prop takes priority; fall back to context
+  const idPanier = idPanierProp ?? panierIdFromContext ?? undefined;
   const router = useRouter();
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -84,9 +97,45 @@ export default function RecommendationCarousel({
     let cancelled = false;
 
     const loadRecommendedProducts = async () => {
+      // ─── Step 1: Try the panier trigger endpoint (fresh AI recs on cart change) ───
+      if (idPanier) {
+        try {
+          // FIX #1: Corrected URL segment order: /trigger/panier/:id (not /panier/:id/trigger)
+          const result = await recommandationsApi.triggerForPanier(idPanier);
+          console.log("[REC] idPanier =", idPanier); // is it arriving?
+          console.log("[REC] cartSignature =", cartSignature);
+
+          // FIX #4: triggerForPanier returns { productIds: string[], ... } — not full
+          // product objects. We need to hydrate those IDs into full products.
+          const productIds: string[] = result?.data?.productIds ?? [];
+          if (!cancelled && productIds.length > 0) {
+            const allData = await productsApi.getAll();
+            const all = (Array.isArray(allData) ? allData : []).map((p: any) =>
+              mapBackendProduct(p),
+            );
+
+            const matched = dedupeProducts(
+              productIds
+                .map((id) => all.find((p) => p.id === id))
+                .filter(Boolean) as Product[],
+            );
+
+            if (!cancelled && matched.length > 0) {
+              setProducts(matched.slice(0, MAX_RECOMMENDATIONS));
+              return; // done — fresh AI recs loaded
+            }
+          }
+        } catch {
+          // Fall through to getMine below
+        }
+      }
+
+      // ─── Step 2: Fall back to stored recommendations (getMine) ───────────────
+      // FIX #2: The original code ONLY called getMine, which returns already-stored
+      // recs and never reflects the latest cart change. We now only reach this when
+      // the panier trigger is unavailable or returns nothing.
       try {
         const res: any = await recommandationsApi.getMine();
-        console.log("RECOMMENDATIONS RAW:", JSON.stringify(res, null, 2));
         const recs: BackendRecommendation[] = Array.isArray(res)
           ? res
           : Array.isArray(res?.data)
@@ -106,9 +155,10 @@ export default function RecommendationCarousel({
           return;
         }
       } catch {
-        // Fall back to the static shortlist when personalised recommendations are unavailable.
+        // Fall through to static list
       }
 
+      // ─── Step 3: Final fallback — static product shortlist ───────────────────
       try {
         const data = await productsApi.getAll();
         const all = (Array.isArray(data) ? data : []).map((p: any) =>
@@ -133,7 +183,9 @@ export default function RecommendationCarousel({
     return () => {
       cancelled = true;
     };
-  }, [cartSignature, recommendedIds]);
+    // FIX #3: cartSignature already causes re-runs; idPanier added so a late-arriving
+    // panier id also triggers the correct fetch path.
+  }, [cartSignature, idPanier, recommendedIds]);
 
   useEffect(() => {
     if (currentIndex >= products.length) {
@@ -271,11 +323,10 @@ export default function RecommendationCarousel({
         right: 12,
         height: expandedHeight,
         borderRadius: 20,
-        overflow: "hidden",
-        shadowColor: C.black,
-        shadowOpacity: isDark ? 0.4 : 0.15,
-        shadowRadius: 20,
-        shadowOffset: { width: 0, height: 8 },
+        shadowColor: isDark ? "#000" : "#00000022",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.18,
+        shadowRadius: 16,
         elevation: 12,
         zIndex: 50,
       }}
@@ -420,7 +471,9 @@ export default function RecommendationCarousel({
             }}
           >
             <TouchableOpacity
-              onPress={() => router.push(`/(cart)/product/${product.id}` as any)}
+              onPress={() =>
+                router.push(`/(cart)/product/${product.id}` as any)
+              }
               activeOpacity={0.7}
               style={{
                 flexDirection: "row",
@@ -434,7 +487,9 @@ export default function RecommendationCarousel({
                   width: 48,
                   height: 48,
                   borderRadius: 14,
-                  backgroundColor: product.image ? "transparent" : theme.brandSoft,
+                  backgroundColor: product.image
+                    ? "transparent"
+                    : theme.brandSoft,
                   alignItems: "center",
                   justifyContent: "center",
                   overflow: "hidden",
@@ -475,7 +530,11 @@ export default function RecommendationCarousel({
                   {product.name}
                 </Text>
                 <Text
-                  style={{ color: theme.muted, fontSize: 11, fontWeight: "600" }}
+                  style={{
+                    color: theme.muted,
+                    fontSize: 11,
+                    fontWeight: "600",
+                  }}
                   numberOfLines={1}
                 >
                   {product.unit}

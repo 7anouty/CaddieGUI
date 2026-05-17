@@ -41,12 +41,13 @@ export default function CartScreen() {
     getQuantity,
     totalItems,
     totalPrice,
+    cartOpen,
+    panierId,
   } = useCart();
   const router = useRouter();
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchVisible, setSearchVisible] = useState(false);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const { cartOpen } = useCart();
 
   useEffect(() => {
     productsApi
@@ -298,7 +299,7 @@ export default function CartScreen() {
             }
           />
 
-          {isTablet && <RecommendationCarousel />}
+          <RecommendationCarousel idPanier={panierId ?? undefined} />
 
           {/* Floating shopping-list checklist — discrete, retractable */}
           <ShoppingListWidget />
