@@ -143,7 +143,7 @@ export default function ReceiptDetailScreen() {
         >
           <ActivityIndicator size="large" color={theme.brand} />
           <Text style={{ color: theme.muted, fontSize: 14, marginTop: 12 }}>
-            Chargement du recu...
+            {t("receipt.loading")}
           </Text>
         </View>
       )}
@@ -272,33 +272,24 @@ export default function ReceiptDetailScreen() {
               {/* Detail rows */}
               <View style={{ gap: 16 }}>
                 <DetailRow
-                  label="Total"
+                  label={t("receipt.total")}
                   value={`${receipt.prix_total.toLocaleString("fr-FR")} DA`}
                   theme={theme}
                   bold
                 />
                 <DetailRow
-                  label={t("checkout.paymentMethod")}
-                  value={
-                    PAYMENT_I18N_KEYS[receipt.methodeDePaiement]
-                      ? t(PAYMENT_I18N_KEYS[receipt.methodeDePaiement])
-                      : receipt.methodeDePaiement
-                  }
-                  theme={theme}
-                />
-                <DetailRow
-                  label="Transaction"
+                  label={t("receipt.transaction")}
                   value={receipt.idTransaction}
                   theme={theme}
                   mono
                 />
                 <DetailRow
-                  label="Date"
+                  label={t("receipt.date")}
                   value={formatDate(receipt.dateR)}
                   theme={theme}
                 />
                 <DetailRow
-                  label="Heure"
+                  label={t("receipt.time")}
                   value={formatTime(receipt.heureR)}
                   theme={theme}
                 />

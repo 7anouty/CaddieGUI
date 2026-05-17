@@ -29,7 +29,7 @@ import {
 const DISPLAY_DURATION = 5000;
 const PROGRESS_INTERVAL = 50;
 const RECOMMENDED_IDS = [5, 16, 29, 39, 95];
-const MAX_RECOMMENDATIONS = 8;
+const MAX_RECOMMENDATIONS = 5;
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 type BackendRecommendation = {
@@ -97,85 +97,44 @@ export default function RecommendationCarousel({
     let cancelled = false;
 
     const loadRecommendedProducts = async () => {
-      // ─── Step 1: Try the panier trigger endpoint (fresh AI recs on cart change) ───
+      let resultProducts: Product[] = [];
+
       if (idPanier) {
-        try {
-          // FIX #1: Corrected URL segment order: /trigger/panier/:id (not /panier/:id/trigger)
-          const result = await recommandationsApi.triggerForPanier(idPanier);
-          console.log("[REC] idPanier =", idPanier); // is it arriving?
-          console.log("[REC] cartSignature =", cartSignature);
+        const result = await recommandationsApi.triggerForPanier(idPanier);
 
-          // FIX #4: triggerForPanier returns { productIds: string[], ... } — not full
-          // product objects. We need to hydrate those IDs into full products.
-          const productIds: string[] = result?.data?.productIds ?? [];
-          if (!cancelled && productIds.length > 0) {
-            const allData = await productsApi.getAll();
-            const all = (Array.isArray(allData) ? allData : []).map((p: any) =>
-              mapBackendProduct(p),
-            );
+        const productIds = result?.productIds ?? result?.data?.productIds ?? [];
 
-            const matched = dedupeProducts(
-              productIds
-                .map((id) => all.find((p) => p.id === id))
-                .filter(Boolean) as Product[],
-            );
+        if (productIds.length) {
+          const allData = await productsApi.getAll();
+          const all = allData.map(mapBackendProduct);
 
-            if (!cancelled && matched.length > 0) {
-              setProducts(matched.slice(0, MAX_RECOMMENDATIONS));
-              return; // done — fresh AI recs loaded
-            }
+          resultProducts = dedupeProducts(
+            productIds
+              .map((id) => all.find((p) => p.id === id))
+              .filter(Boolean) as Product[],
+          );
+
+          if (resultProducts.length) {
+            setProducts(resultProducts.slice(0, MAX_RECOMMENDATIONS));
+            return; // HARD STOP
           }
-        } catch {
-          // Fall through to getMine below
         }
       }
 
-      // ─── Step 2: Fall back to stored recommendations (getMine) ───────────────
-      // FIX #2: The original code ONLY called getMine, which returns already-stored
-      // recs and never reflects the latest cart change. We now only reach this when
-      // the panier trigger is unavailable or returns nothing.
-      try {
-        const res: any = await recommandationsApi.getMine();
-        const recs: BackendRecommendation[] = Array.isArray(res)
-          ? res
-          : Array.isArray(res?.data)
-            ? res.data
-            : [];
+      const res = await recommandationsApi.getMine();
+      const recs = Array.isArray(res?.data) ? res.data : [];
 
-        const recommended = dedupeProducts(
-          recs.flatMap((rec) =>
-            (Array.isArray(rec.produits) ? rec.produits : []).map((raw: any) =>
-              mapBackendProduct(raw),
-            ),
-          ),
-        );
+      const mineProducts = dedupeProducts(
+        recs.flatMap((r) => (r.produits ?? []).map(mapBackendProduct)),
+      );
 
-        if (!cancelled && recommended.length > 0) {
-          setProducts(recommended.slice(0, MAX_RECOMMENDATIONS));
-          return;
-        }
-      } catch {
-        // Fall through to static list
+      if (mineProducts.length) {
+        setProducts(mineProducts.slice(0, MAX_RECOMMENDATIONS));
+        return;
       }
 
-      // ─── Step 3: Final fallback — static product shortlist ───────────────────
-      try {
-        const data = await productsApi.getAll();
-        const all = (Array.isArray(data) ? data : []).map((p: any) =>
-          mapBackendProduct(p),
-        );
-        const filtered = recommendedIds
-          .map((id) => all.find((p) => p.id === String(id)))
-          .filter(Boolean) as Product[];
-
-        if (!cancelled) {
-          setProducts(filtered.length > 0 ? filtered : all.slice(0, 5));
-        }
-      } catch {
-        if (!cancelled) {
-          setProducts([]);
-        }
-      }
+      const fallback = await productsApi.getAll();
+      setProducts(fallback.map(mapBackendProduct).slice(0, 5));
     };
 
     loadRecommendedProducts();

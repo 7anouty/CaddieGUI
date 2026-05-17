@@ -418,4 +418,14 @@ export default {
   "checkout.email": "Envoyer le reçu par email",
   "offer.save_percent": "Économisez {{percent}}% sur ces articles",
   "offer.ends_on": "jusqu'au",
+  
+  "checkout.email.succ": "Succès",
+  "checkout.email.sent": "Reçu envoyé à votre adresse email.",
+  "checkout.email.fail": "Échec",
+  "checkout.email.failed": "Une erreur est survenue lors de l'envoi du reçu. Veuillez réessayer plus tard.",
+  "receipt.loading": "Chargement du reçu...",
+  "receipt.total": "Total",
+  "receipt.transaction": "Transaction",
+  "receipt.date": "Date",
+  "receipt.time": "Heure",
 };
