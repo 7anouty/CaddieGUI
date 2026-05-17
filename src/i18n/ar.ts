@@ -302,4 +302,13 @@ export default {
   "checkout.email": "إرسال الإيصال عبر البريد الإلكتروني",
   "offer.save_percent_ar": "وفر {{percent}}٪ على هذه المنتجات",
   "offer.ends_on": "حتى",
+  "checkout.email.succ":"نجاح",
+  "checkout.email.sent":"تم إرسال الإيصال إلى بريدك الإلكتروني.",
+  "checkout.email.fail":"فشل",
+  "checkout.email.failed":"حدث خطأ أثناء إرسال الإيصال. حاول مرة أخرى لاحقاً.",
+  "receipt.loading": "جار تحميل الإيصال...",
+  "receipt.total": "المجموع",
+  "receipt.transaction": "المعاملة",
+  "receipt.date": "التاريخ",
+  "receipt.time": "الوقت",
 };

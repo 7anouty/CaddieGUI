@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
+import { showToast } from '@/src/utils/toast';
 
 const PAYMENT_I18N_KEYS: Record<string, string> = {
   CARTE_DE_CREDIT: "checkout.creditCard",
@@ -325,9 +326,9 @@ export default function CheckoutSuccessScreen() {
             try {
               setLoading(true);
               await recusApi.sendReceiptEmailByRecu(params.idRecu);
-              showToast("Succès", "Reçu envoyé !");
+              showToast(t("checkout.email.succ"), t("checkout.email.sent")); 
             } catch {
-              showToast("Erreur", "Échec d'envoi");
+              showToast(t("checkout.email.fail"), t("checkout.email.failed"));
             } finally {
               setLoading(false);
             }

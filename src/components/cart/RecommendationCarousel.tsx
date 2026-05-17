@@ -1,17 +1,24 @@
 import { productsApi } from "@/src/api/products";
+import { recommandationsApi } from "@/src/api/recommandations";
+import { C } from "@/src/theme";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product, mapBackendProduct } from "@/src/data/products";
 import { formatDA } from "@/src/utils/format";
-import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
   Dimensions,
-  GestureResponderEvent,
   Image,
   PanResponder,
   Text,
@@ -21,44 +28,46 @@ import {
 
 const DISPLAY_DURATION = 5000;
 const PROGRESS_INTERVAL = 50;
+const RECOMMENDED_IDS = [5, 16, 29, 39, 95];
+const MAX_RECOMMENDATIONS = 5;
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-const RECOMMENDED_IDS = [5, 16, 29, 39, 95];
+type BackendRecommendation = {
+  idRec: string;
+  produits?: any[];
+};
 
 interface RecommendationCarouselProps {
   recommendedIds?: number[];
+  bottomOffset?: number;
+  /** Pass the active panier id so the carousel can trigger fresh AI recs on cart changes */
+  idPanier?: string;
 }
 
-
-import { useRouter } from "expo-router";
+const dedupeProducts = (items: Product[]) => {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (!item?.id || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+};
 
 export default function RecommendationCarousel({
   recommendedIds = RECOMMENDED_IDS,
+  bottomOffset = 12,
+  idPanier: idPanierProp,
 }: RecommendationCarouselProps) {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
-  const { addToCart, getQuantity, incrementItem } = useCart();
+  const { addToCart, cart, getQuantity } = useCart();
+  const { panierId: panierIdFromContext } = useCart();
+
+  // Prop takes priority; fall back to context
+  const idPanier = idPanierProp ?? panierIdFromContext ?? undefined;
   const router = useRouter();
 
   const [products, setProducts] = useState<Product[]>([]);
-
-  useEffect(() => {
-    productsApi
-      .getAll()
-      .then((data) => {
-        const all = (Array.isArray(data) ? data : []).map((p: any) =>
-          mapBackendProduct(p),
-        );
-        const filtered = recommendedIds
-          .map((id) => all.find((p) => p.id === String(id)))
-          .filter(Boolean) as Product[];
-        setProducts(filtered.length > 0 ? filtered : all.slice(0, 5));
-      })
-      .catch(() => {
-        setProducts([]);
-      });
-  }, [recommendedIds]);
-
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isExpanded, setIsExpanded] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
@@ -70,8 +79,78 @@ export default function RecommendationCarousel({
   const expandAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
-
   const panX = useRef(new Animated.Value(0)).current;
+
+  const cartSignature = useMemo(
+    () =>
+      cart
+        .map(
+          (item) =>
+            `${item.product?.id ?? item.offre?.idOffre ?? "unknown"}:${item.qty}:${item.weight ?? ""}`,
+        )
+        .sort()
+        .join("|"),
+    [cart],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadRecommendedProducts = async () => {
+      let resultProducts: Product[] = [];
+
+      if (idPanier) {
+        const result = await recommandationsApi.triggerForPanier(idPanier);
+
+        const productIds = result?.productIds ?? result?.data?.productIds ?? [];
+
+        if (productIds.length) {
+          const allData = await productsApi.getAll();
+          const all = allData.map(mapBackendProduct);
+
+          resultProducts = dedupeProducts(
+            productIds
+              .map((id) => all.find((p) => p.id === id))
+              .filter(Boolean) as Product[],
+          );
+
+          if (resultProducts.length) {
+            setProducts(resultProducts.slice(0, MAX_RECOMMENDATIONS));
+            return; // HARD STOP
+          }
+        }
+      }
+
+      const res = await recommandationsApi.getMine();
+      const recs = Array.isArray(res?.data) ? res.data : [];
+
+      const mineProducts = dedupeProducts(
+        recs.flatMap((r) => (r.produits ?? []).map(mapBackendProduct)),
+      );
+
+      if (mineProducts.length) {
+        setProducts(mineProducts.slice(0, MAX_RECOMMENDATIONS));
+        return;
+      }
+
+      const fallback = await productsApi.getAll();
+      setProducts(fallback.map(mapBackendProduct).slice(0, 5));
+    };
+
+    loadRecommendedProducts();
+
+    return () => {
+      cancelled = true;
+    };
+    // FIX #3: cartSignature already causes re-runs; idPanier added so a late-arriving
+    // panier id also triggers the correct fetch path.
+  }, [cartSignature, idPanier, recommendedIds]);
+
+  useEffect(() => {
+    if (currentIndex >= products.length) {
+      setCurrentIndex(0);
+    }
+  }, [currentIndex, products.length]);
 
   const goToIndex = useCallback(
     (newIndex: number, direction: "left" | "right" = "left") => {
@@ -102,11 +181,17 @@ export default function RecommendationCarousel({
         ]).start();
       });
     },
-    [fadeAnim, slideAnim, progress],
+    [fadeAnim, progress, slideAnim],
   );
 
   const startProgress = useCallback(() => {
     if (progressAnim.current) clearInterval(progressAnim.current);
+    if (products.length <= 1) {
+      progressVal.current = 0;
+      progress.setValue(0);
+      return;
+    }
+
     progressAnim.current = setInterval(() => {
       if (isPaused) return;
       progressVal.current += PROGRESS_INTERVAL / DISPLAY_DURATION;
@@ -120,32 +205,32 @@ export default function RecommendationCarousel({
         });
       }
     }, PROGRESS_INTERVAL);
-  }, [isPaused, products.length, progress, goToIndex]);
+  }, [goToIndex, isPaused, products.length, progress]);
 
   useEffect(() => {
     startProgress();
     return () => {
       if (progressAnim.current) clearInterval(progressAnim.current);
     };
-  }, [isPaused, currentIndex, startProgress]);
+  }, [currentIndex, isPaused, startProgress]);
 
   const panResponder = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dx) > 10 && Math.abs(g.dy) < 30,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dx) > 10 && Math.abs(gesture.dy) < 30,
       onPanResponderGrant: () => setIsPaused(true),
       onPanResponderMove: Animated.event([null, { dx: panX }], {
         useNativeDriver: false,
       }),
-      onPanResponderRelease: (_, g) => {
+      onPanResponderRelease: (_, gesture) => {
         setIsPaused(false);
-        if (g.dx < -40) {
+        if (gesture.dx < -40) {
           setCurrentIndex((prev) => {
             const next = (prev + 1) % products.length;
             goToIndex(next, "left");
             return prev;
           });
-        } else if (g.dx > 40) {
+        } else if (gesture.dx > 40) {
           setCurrentIndex((prev) => {
             const next = (prev - 1 + products.length) % products.length;
             goToIndex(next, "right");
@@ -168,7 +253,7 @@ export default function RecommendationCarousel({
     setIsExpanded(!isExpanded);
   };
 
-  const product = products[currentIndex];
+  const product = products[currentIndex] ?? products[0];
   if (!product || products.length === 0) return null;
 
   const qty = getQuantity(product.id);
@@ -192,16 +277,15 @@ export default function RecommendationCarousel({
     <Animated.View
       style={{
         position: "absolute",
-        bottom: 12,
+        bottom: bottomOffset,
         left: 12,
         right: 12,
         height: expandedHeight,
         borderRadius: 20,
-        overflow: "hidden",
-        shadowColor: C.black,
-        shadowOpacity: isDark ? 0.4 : 0.15,
-        shadowRadius: 20,
-        shadowOffset: { width: 0, height: 8 },
+        shadowColor: isDark ? "#000" : "#00000022",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.18,
+        shadowRadius: 16,
         elevation: 12,
         zIndex: 50,
       }}
@@ -346,7 +430,9 @@ export default function RecommendationCarousel({
             }}
           >
             <TouchableOpacity
-              onPress={() => router.push(`/(cart)/product/${product.id}` as any)}
+              onPress={() =>
+                router.push(`/(cart)/product/${product.id}` as any)
+              }
               activeOpacity={0.7}
               style={{
                 flexDirection: "row",
@@ -355,69 +441,75 @@ export default function RecommendationCarousel({
                 gap: 12,
               }}
             >
- <View
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 14,
-                        backgroundColor: theme.bg
-                          ? "transparent"
-                          : theme.brandSoft,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {product.image ? (
-                        <Image
-                          source={{ uri: product.image }}
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                          }}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <Feather
-                          name={
-                            typeof product.icon === "string"
-                              ? (product.icon as any)
-                              : "package"
-                          }
-                          size={22}
-                          color={theme.brand}
-                        />
-                      )}
-                    </View>
-
-            <View style={{ flex: 1 }}>
-              <Text
+              <View
                 style={{
-                  color: theme.ink,
-                  fontSize: 14,
-                  fontWeight: "800",
-                  marginBottom: 2,
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                  backgroundColor: product.image
+                    ? "transparent"
+                    : theme.brandSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
                 }}
-                numberOfLines={1}
               >
-                {product.name}
-              </Text>
-              <Text
-                style={{ color: theme.muted, fontSize: 11, fontWeight: "600" }}
-              >
-                {product.unit}
-              </Text>
+                {product.image ? (
+                  <Image
+                    source={{ uri: product.image }}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                    }}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Feather
+                    name={
+                      typeof product.icon === "string"
+                        ? (product.icon as any)
+                        : "package"
+                    }
+                    size={22}
+                    color={theme.brand}
+                  />
+                )}
+              </View>
+
+              <View style={{ flex: 1, maxWidth: SCREEN_WIDTH - 210 }}>
+                <Text
+                  style={{
+                    color: theme.ink,
+                    fontSize: 14,
+                    fontWeight: "800",
+                    marginBottom: 2,
+                  }}
+                  numberOfLines={1}
+                >
+                  {product.name}
+                </Text>
+                <Text
+                  style={{
+                    color: theme.muted,
+                    fontSize: 11,
+                    fontWeight: "600",
+                  }}
+                  numberOfLines={1}
+                >
+                  {product.unit}
+                </Text>
               </View>
             </TouchableOpacity>
 
             <View style={{ alignItems: "flex-end", gap: 6 }}>
-                <Text
+              <Text
                 style={{ color: theme.brand, fontSize: 16, fontWeight: "900" }}
               >
                 {formatDA(product.price)}
               </Text>
               {qty === 0 ? (
                 <TouchableOpacity
-                  onPress={() => addToCart(product)}
+                  onPress={() => addToCart(product as any)}
                   activeOpacity={0.85}
                   style={{
                     backgroundColor: theme.brand,

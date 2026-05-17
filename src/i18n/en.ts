@@ -310,5 +310,15 @@ export default {
 
   "offer.save_percent": "Save {{percent}}% on these items",
   "offer.ends_on": "until",
+  "checkout.email.succ": "Success",
+  "checkout.email.sent": "Receipt sent to your email.",
+  "checkout.email.fail": "Failed",
+  "checkout.email.failed": "An error occurred while sending the receipt. Please try again later.",
+  "receipt.loading": "Loading receipt...",
+  "receipt.total": "Total",
+  "receipt.transaction": "Transaction",
+  "receipt.date": "Date",
+  "receipt.time": "Time",
+
 
 };

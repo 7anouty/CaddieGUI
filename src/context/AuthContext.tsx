@@ -215,7 +215,7 @@ export function AuthProvider({
     try {
       // 1. Call IoT endpoint to validate QR and get the token
       const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
-      const data = res.data ?? res;
+      const data =  res;
 
       const token = data.token;
       if (!token) throw new Error("No token returned from QR login");
