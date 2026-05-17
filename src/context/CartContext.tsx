@@ -10,10 +10,14 @@ import React, {
   useState,
 } from "react";
 import { io, Socket } from "socket.io-client";
-import { CaddieSession, clearPanierId, loadPanierId, savePanierId } from "../api/client";
+import {
+  CaddieSession,
+  clearPanierId,
+  loadPanierId,
+  savePanierId,
+} from "../api/client";
 import { paniersApi } from "../api/paniers";
 import { productsApi } from "../api/products";
-
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -136,22 +140,17 @@ export function CartProvider({
 
     const { product, allergenAlert, cvConfidence } = scannedData.data;
 
-    let mappedProduct: Product;
-    try {
-      // Fetch full product details from backend to ensure image and metadata are complete
-      const raw = await productsApi.getById(product.idProduit);
-      mappedProduct = mapBackendProduct(raw);
-    } catch (e) {
-      console.warn(`[Cart] Could not fetch full details for scanned product ${product.idProduit}`, e);
-      // Fallback to data provided in the socket event
-      mappedProduct = mapBackendProduct({
-        ...product,
-        categorie: "UNKNOWN",
-        instock: "EN_STOCK",
-      });
-    }
+    // ← remove the productsApi.getById call entirely
+    // the WebSocket payload already has everything we need
+    const mappedProduct = mapBackendProduct({
+      idProduit: product.idProduit,
+      nomProduit: product.nomProduit,
+      prixP: product.prixP,
+      imageP: product.imageP,
+      categorie: "UNKNOWN",
+      instock: "EN_STOCK",
+    });
 
-    // Update local cart state
     setCart((prev) => {
       const existing = prev.find((i) => i.product?.id === mappedProduct.id);
       if (existing) {
@@ -171,10 +170,6 @@ export function CartProvider({
         console.log(`⚠️ Allergen alert: ${allergenList}`, "error");
       }, 800);
     }
-
-    console.log(
-      `[CV] Product scanned: ${mappedProduct.name} (confidence: ${cvConfidence})`,
-    );
   }, []);
 
   // ─── WebSocket setup ─────────────────────────────────────────────────────────
@@ -252,7 +247,9 @@ export function CartProvider({
     try {
       console.debug("[Cart] Hydrating cart from panier:", id);
       const rawItems = await paniersApi.getItems(id);
-      const items: any[] = Array.isArray(rawItems) ? rawItems : (rawItems as any)?.data ?? [];
+      const items: any[] = Array.isArray(rawItems)
+        ? rawItems
+        : ((rawItems as any)?.data ?? []);
 
       const mapped: (CartItem | null)[] = await Promise.all(
         items.map(async (item: any) => {
@@ -266,7 +263,10 @@ export function CartProvider({
                 weight: item.data.poids ?? undefined,
               };
             } catch (e) {
-              console.warn(`[Cart] Could not fetch details for product ${item.data.idProduit}`, e);
+              console.warn(
+                `[Cart] Could not fetch details for product ${item.data.idProduit}`,
+                e,
+              );
               return {
                 product: {
                   id: item.data.idProduit,
@@ -337,10 +337,10 @@ export function CartProvider({
           return prev.map((i) =>
             i.product?.id === product.id
               ? {
-                ...i,
-                qty: weight ? i.qty : i.qty + qty,
-                weight: weight ? (i.weight ?? 0) + weight : i.weight,
-              }
+                  ...i,
+                  qty: weight ? i.qty : i.qty + qty,
+                  weight: weight ? (i.weight ?? 0) + weight : i.weight,
+                }
               : i,
           );
         }
@@ -383,14 +383,16 @@ export function CartProvider({
   // skips steps 3–4 and goes straight to hydration.
 
   // ── Helper: resolve or create panier, return the ID ─────────────────────
-  const resolveOrCreatePanier = useCallback(async (): Promise<string | null> => {
+  const resolveOrCreatePanier = useCallback(async (): Promise<
+    string | null
+  > => {
     // Fast path: an ACTIVE panier is known from SecureStore
     const persisted = await loadPanierId();
     if (persisted) {
       // Verify it still exists and is ACTIVE on the backend
       try {
         const p: any = await paniersApi.getById(persisted);
-        if (p?.status === "ACTIVE" || p?.isPanier === true) {
+        if (p?.status === "ACTIVE" && !p?.idOrder && !p?.orderId) {
           return persisted;
         }
         // Stale — fall through to discover/create
@@ -403,17 +405,19 @@ export function CartProvider({
     // Discover from backend
     const mine: any = await paniersApi.getMine();
     const paniers: any[] = Array.isArray(mine) ? mine : (mine?.data ?? []);
-    const active = paniers.find((p: any) => p.status === "ACTIVE");
+    const active = paniers.find(
+      (p: any) => p.status === "ACTIVE" && !p.idOrder && !p.orderId,
+    );
+
     if (active?.idPanier) {
       await savePanierId(active.idPanier);
       return active.idPanier;
     }
 
     // Create a new one
-    const created: any = await paniersApi.create(
-      idCaddie ? { idCaddie } : {}
-    );
-    const newId = created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
+    const created: any = await paniersApi.create(idCaddie ? { idCaddie } : {});
+    const newId =
+      created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
     if (!newId) {
       console.error("[Cart] POST /paniers returned no ID:", created);
       return null;
@@ -440,9 +444,7 @@ export function CartProvider({
         if (!id) return;
 
         setPanierId(id);
-        setCaddieSession((prev) =>
-          prev ? { ...prev, idPanier: id } : null
-        );
+        setCaddieSession((prev) => (prev ? { ...prev, idPanier: id } : null));
         await hydrateCart(id);
       } catch (err) {
         console.error("[Cart] Init error:", err);
@@ -599,26 +601,32 @@ export function CartProvider({
     // Best-effort delete — backend marks it CHECKED_OUT on checkout so this
     // is only a cleanup; failure is non-fatal.
     if (checkedOutId) {
-      paniersApi.deletePanier(checkedOutId).catch((err) =>
-        console.warn("[Cart] Could not delete old panier:", err)
-      );
+      paniersApi
+        .deletePanier(checkedOutId)
+        .catch((err) =>
+          console.warn("[Cart] Could not delete old panier:", err),
+        );
     }
 
     // Immediately provision a fresh panier so the user can shop again.
     try {
       const created: any = await paniersApi.create(
-        caddieSession?.idCaddie ? { idCaddie: caddieSession.idCaddie } : {}
+        caddieSession?.idCaddie ? { idCaddie: caddieSession.idCaddie } : {},
       );
-      const newId = created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
+      const newId =
+        created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
       if (newId) {
         await savePanierId(newId);
         setPanierId(newId);
         setCaddieSession((prev) =>
-          prev ? { ...prev, idPanier: newId } : null
+          prev ? { ...prev, idPanier: newId } : null,
         );
       }
     } catch (err) {
-      console.error("[Cart] Could not create fresh panier after checkout:", err);
+      console.error(
+        "[Cart] Could not create fresh panier after checkout:",
+        err,
+      );
     }
   }, [panierId, caddieSession?.idCaddie]);
 
