@@ -291,7 +291,6 @@ export default {
   "loyalty.history": "Points History",
   "loyalty.transactions": "transactions",
 
-
   "ingredients.EAU": "Water",
   "ingredients.SUCRE": "Sugar",
   "ingredients.AROME": "Flavoring",
@@ -313,12 +312,22 @@ export default {
   "checkout.email.succ": "Success",
   "checkout.email.sent": "Receipt sent to your email.",
   "checkout.email.fail": "Failed",
-  "checkout.email.failed": "An error occurred while sending the receipt. Please try again later.",
+  "checkout.email.failed":
+    "An error occurred while sending the receipt. Please try again later.",
   "receipt.loading": "Loading receipt...",
   "receipt.total": "Total",
   "receipt.transaction": "Transaction",
   "receipt.date": "Date",
   "receipt.time": "Time",
 
+  "shopping_list.title": "Shopping List",
+  "shopping_list.loading": "Loading…",
+  "shopping_list.empty": "No products",
+  "shopping_list.completed": "All items added!",
 
+  "shopping_list.remaining": "{{count}} remaining",
+  "shopping_list.remaining_plural": "{{count}} remaining",
+  "shopping_list.complete": "✓ Complete",
+  "shopping_list.header": "My shopping list",
+  "shopping_list.done": "All items added!",
 };

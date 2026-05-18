@@ -1,5 +1,5 @@
-import { listAchatsApi } from '@/src/api/list-achats';
-import { mapBackendProduct, Product } from '@/src/data/products';
+import { listAchatsApi } from "@/src/api/list-achats";
+import { mapBackendProduct, Product } from "@/src/data/products";
 import {
   CustomItem,
   getCheckedItems,
@@ -7,8 +7,8 @@ import {
   removeListData,
   setCheckedItems,
   setCustomItems,
-} from '@/src/services/shopping-list-store';
-import { useCallback, useEffect, useState } from 'react';
+} from "@/src/services/shopping-list-store";
+import { useCallback, useEffect, useState } from "react";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -81,16 +81,16 @@ export function useShoppingLists() {
         const name =
           bl.nameList && bl.nameList.trim().length > 0
             ? bl.nameList.trim()
-            : 'Liste sans nom';
+            : "Liste sans nom";
 
         // Use backend createdAt for date display
         const date = bl.createdAt
-          ? new Date(bl.createdAt).toLocaleDateString('fr-FR', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
+          ? new Date(bl.createdAt).toLocaleDateString("fr-FR", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
             })
-          : '';
+          : "";
 
         result.push({
           idList: bl.idList,
@@ -115,27 +115,25 @@ export function useShoppingLists() {
       const merged = await buildLists(Array.isArray(data) ? data : []);
       setLists(merged);
     } catch {
-      setError('Impossible de charger les listes.');
+      setError("Impossible de charger les listes.");
     } finally {
       setLoading(false);
     }
   }, [buildLists]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   // ── Create ─────────────────────────────────────────────────────────────────
 
   const createList = useCallback(
-    async (
-      name: string,
-      productIds?: string[],
-      customItems?: CustomItem[],
-    ) => {
+    async (name: string, productIds?: string[], customItems?: CustomItem[]) => {
       const exists = lists.some(
         (l) => l.name.toLowerCase() === name.trim().toLowerCase(),
       );
       if (exists) {
-        throw new Error('Une liste avec ce nom existe déjà.');
+        throw new Error("Une liste avec ce nom existe déjà.");
       }
 
       // Send nameList directly to backend — no more local meta storage
@@ -228,7 +226,7 @@ export function useShoppingLists() {
           l.name.toLowerCase() === newName.trim().toLowerCase(),
       );
       if (exists) {
-        throw new Error('Une liste avec ce nom existe déjà.');
+        throw new Error("Une liste avec ce nom existe déjà.");
       }
 
       // Persist name to backend
@@ -242,6 +240,24 @@ export function useShoppingLists() {
       );
     },
     [lists],
+  );
+
+  const removeCustomItem = useCallback(
+    async (idList: string, itemKey: string) => {
+      const current = await getCustomItems(idList);
+
+      await setCustomItems(
+        idList,
+        current.filter((ci) => ci.key !== itemKey),
+      );
+
+      const checked = await getCheckedItems(idList);
+      checked.delete(itemKey);
+      await setCheckedItems(idList, checked);
+
+      await refresh();
+    },
+    [refresh],
   );
 
   // ── Replace all products in list ──────────────────────────────────────────
@@ -287,7 +303,9 @@ export function useShoppingLists() {
       const baseName = source.name;
       let copyName = `${baseName} (copie)`;
       let counter = 2;
-      while (lists.some((l) => l.name.toLowerCase() === copyName.toLowerCase())) {
+      while (
+        lists.some((l) => l.name.toLowerCase() === copyName.toLowerCase())
+      ) {
         copyName = `${baseName} (copie ${counter})`;
         counter++;
       }
@@ -315,5 +333,6 @@ export function useShoppingLists() {
     renameList,
     replaceProductsInList,
     removeProductFromList,
+    removeCustomItem,
   };
 }

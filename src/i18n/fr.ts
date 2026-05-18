@@ -428,4 +428,14 @@ export default {
   "receipt.transaction": "Transaction",
   "receipt.date": "Date",
   "receipt.time": "Heure",
+  "shopping_list.title": "Liste d'achats",
+  "shopping_list.loading": "Chargement…",
+  "shopping_list.empty": "Aucun produit",
+  "shopping_list.completed": "Tous les articles ajoutés !",
+  "shopping_list.header": "Ma liste de courses",
+
+  "shopping_list.remaining": "{{count}} restant",
+  "shopping_list.remaining_plural": "{{count}} restants",
+  "shopping_list.complete": "✓ Complet",
+  "shopping_list.done": "Tous les articles ajoutés !",
 };
