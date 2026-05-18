@@ -13,6 +13,7 @@ import { io, Socket } from "socket.io-client";
 import { CaddieSession, clearPanierId, loadPanierId, savePanierId } from "../api/client";
 import { paniersApi } from "../api/paniers";
 import { productsApi } from "../api/products";
+import { useDeviceType } from "../hooks/useDeviceType";
 
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -41,6 +42,8 @@ interface CartContextType {
 
   // Cart items
   cart: CartItem[];
+  // in CartContextType interface
+  resetCart: () => Promise<void>;
   addToCart: (product: Product, weight?: number, qty?: number) => void;
   incrementItem: (productId: string) => void;
   decrementItem: (productId: string) => void;
@@ -92,7 +95,7 @@ interface CvScanResult {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-import WeightScaleModal from "../components/cart/WeightScaleModal";
+
 
 interface CartProviderProps {
   children: ReactNode;
@@ -105,6 +108,7 @@ export function CartProvider({
   initialSession,
   idCaddie,
 }: CartProviderProps) {
+  const { isTablet } = useDeviceType();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isInitializing, setIsInitializing] = useState(!initialSession);
   const [pendingWeightedProduct, setPendingWeightedProduct] =
@@ -323,7 +327,7 @@ export function CartProvider({
 
   const addToCart = useCallback(
     async (product: Product, weight?: number, qty: number = 1) => {
-      if (product.category === "FRUITS_LEGUMES" && weight === undefined) {
+      if (product.category === "FRUITS_LEGUMES" && weight === undefined && isTablet) {
         setPendingWeightedProduct(product);
         return;
       }
@@ -622,6 +626,13 @@ export function CartProvider({
     }
   }, [panierId, caddieSession?.idCaddie]);
 
+  // implementation — just wipe local state and SecureStore, no backend calls
+  const resetCart = useCallback(async () => {
+    setCart([]);
+    setPanierId(null);
+    setCaddieSession(null);
+    await clearPanierId();
+  }, []);
   // ─── Totals ──────────────────────────────────────────────────────────────────
 
   const totalItems = useMemo(
@@ -651,6 +662,7 @@ export function CartProvider({
         cart,
         panierId,
         caddieSession,
+        resetCart,
         isInitializing,
         addToCart,
         incrementItem,
@@ -704,12 +716,6 @@ export function CartProvider({
       }}
     >
       {children}
-      <WeightScaleModal
-        product={pendingWeightedProduct}
-        idCaddie={caddieSession?.idCaddie ?? "cmoa8urxy000434wjtitwr3mj"}
-        onConfirm={confirmWeight}
-        onClose={() => setPendingWeightedProduct(null)}
-      />
     </CartContext.Provider>
   );
 }

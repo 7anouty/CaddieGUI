@@ -1,5 +1,6 @@
 import PreferencesPopup from "@/src/components/PreferencesPopup";
-import { CartProvider } from "@/src/context/CartContext";
+import WeightScaleModal from "@/src/components/cart/WeightScaleModal";
+import { CartProvider, useCart } from "@/src/context/CartContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Stack, useRouter } from "expo-router";
 import { useEffect } from "react";
@@ -8,6 +9,18 @@ import { io } from "socket.io-client";
 
 const CART_ID = "cmoa8urxy000434wjtitwr3mj";
 const WS_URL = "https://hanouty-api-docs-ahsv.onrender.com/walkout";
+
+function CartWeightModalRenderer() {
+  const { pendingWeightedProduct, setPendingWeightedProduct, confirmWeight, caddieSession } = useCart();
+  return (
+    <WeightScaleModal
+      product={pendingWeightedProduct}
+      idCaddie={caddieSession?.idCaddie ?? CART_ID}
+      onConfirm={confirmWeight}
+      onClose={() => setPendingWeightedProduct(null)}
+    />
+  );
+}
 
 export default function CartLayout() {
   const router = useRouter();
@@ -101,6 +114,7 @@ export default function CartLayout() {
             options={{ presentation: "modal" }}
           />
         </Stack>
+        <CartWeightModalRenderer />
       </View>
     </CartProvider>
   );

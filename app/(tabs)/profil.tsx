@@ -110,7 +110,7 @@ export default function ProfilScreen() {
   // refreshFidelite now calls refreshClient() which re-fetches GET /users/me,
   // so this value is always fresh when the wallet tab is opened.
   const walletBalance = authWalletBalance ?? 0;
-  const { addToCart } = useCart();
+  const { addToCart, resetCart } = useCart();
   const { theme, isDark } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -346,6 +346,7 @@ export default function ProfilScreen() {
         style: "destructive",
         onPress: async () => {
           try {
+            await resetCart();
             await signOut();
             router.replace("/(auth)/login" as any);
           } catch (err) {
