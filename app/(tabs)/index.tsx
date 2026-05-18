@@ -241,7 +241,7 @@ function HomeSkeletonScreen() {
 export default function HomeScreen() {
   const router = useRouter();
   const { client, isAuthenticated, isLoading: authLoading, points: displayPoints } = useAuth();
-  const { addToCart } = useCart();
+  const { addToCart, isInitializing: cartLoading } = useCart();
   const { theme, isDark } = useTheme();
   const { purchases, isLoading: historyLoading } = usePurchaseHistory();
 
@@ -435,7 +435,7 @@ export default function HomeScreen() {
     }
   };
 
-  if (authLoading) return <HomeSkeletonScreen />;
+  if (authLoading || cartLoading) return <HomeSkeletonScreen />;
 
   return (
     <SafeAreaView

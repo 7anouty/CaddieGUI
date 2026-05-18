@@ -69,17 +69,10 @@ function AuthLoadingSkeleton() {
 
 // ── Auth gate: decides what to render based on auth state ────────────────────
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isLoading, isAuthenticated, role } = useAuth();
-  const { isTablet } = useDeviceType();
+  const { isLoading } = useAuth();
 
   if (isLoading) {
     return <AuthLoadingSkeleton />;
-  }
-
-  if (isAuthenticated) {
-    if (role === "employe") return <Redirect href="/(cashier)" />;
-    if (isTablet) return <Redirect href="/(cart)" />;
-    return <Redirect href="/(tabs)" />;
   }
 
   return <>{children}</>;
