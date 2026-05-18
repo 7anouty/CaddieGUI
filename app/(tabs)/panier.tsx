@@ -2,10 +2,10 @@ import { fideliteApi } from "@/src/api/fidelite";
 import { paniersApi } from "@/src/api/paniers";
 import { paymentsApi } from "@/src/api/payments";
 import Header from "@/src/components/Header";
-import RecommendationCarousel from "@/src/components/cart/RecommendationCarousel";
 import { useAuth } from "@/src/context/AuthContext";
 import { CartItem, useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { formatDA } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -37,7 +37,7 @@ export default function PanierScreen() {
     const { cart, panierId, totalItems, totalPrice, incrementItem, decrementItem, removeItem, clearCart } = useCart();
     const { points: clientPoints } = useAuth();
     const router = useRouter();
-
+    const { isTablet } = useDeviceType();
     // ── QR modal ──────────────────────────────────────────────────────────────
     const [qrModal, setQrModal] = React.useState(false);
     const [qrToken, setQrToken] = React.useState<string | null>(null);
@@ -51,7 +51,7 @@ export default function PanierScreen() {
 
     // ── Discount (cart-style) ─────────────────────────────────────────────────
     const [showDiscounts, setShowDiscounts] = React.useState(false);
-    const [appliedDiscount, setAppliedDiscount] = React.useState(0); // percent
+    const [appliedDiscount, setAppliedDiscount] = React.useState(0);
     const [loadingDiscount, setLoadingDiscount] = React.useState<number | null>(null);
 
     const availablePoints = clientPoints ?? 0;
@@ -118,14 +118,23 @@ export default function PanierScreen() {
 
     // ── QR generation ─────────────────────────────────────────────────────────
     const handleGenerateQr = async () => {
-        if (!panierId) return;
         setQrLoading(true);
         setQrModal(true);
         try {
-            const res = await paniersApi.getQrToken(panierId) as any;
-            const token = res?.data?.token ?? res?.token ?? null;
+            const paniersRes = await paniersApi.getMine() as any;
+            const paniers = paniersRes?.data?.data ?? paniersRes?.data ?? [];
+            const active = paniers.find((p: any) => p.status === "ACTIVE");
+            const activePanierId = active?.idPanier ?? panierId;
+
+            if (!activePanierId) {
+                setQrToken(null);
+                return;
+            }
+
+            const res = await paniersApi.getQrToken(activePanierId) as any;
+            const token = res?.data?.data?.token ?? res?.data?.token ?? res?.token ?? null;
             setQrToken(token);
-            if (token) startPollingForCheckout(panierId);
+            if (token) startPollingForCheckout(activePanierId);
         } catch {
             setQrToken(null);
         } finally {
@@ -140,9 +149,12 @@ export default function PanierScreen() {
         setQrToken(null);
     };
 
+    // ── CHANGE: QR flow only runs on phone (isTablet === false) ──────────────
     const handleProceedToCheckout = () => {
         if (cart.length === 0) return;
-        handleGenerateQr();
+        if (!isTablet) {
+            handleGenerateQr();
+        }
     };
 
     // ── Render item ───────────────────────────────────────────────────────────
@@ -228,10 +240,7 @@ export default function PanierScreen() {
                         keyExtractor={(item, index) => item.product?.id ?? item.offre?.idOffre ?? `item-${index}`}
                         contentContainerStyle={[styles.listContent, { paddingBottom: 180 }]}
                         ListFooterComponent={
-                            /* ── Discount card (cart-style) ── */
                             <View style={[styles.discountCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-
-                                {/* Toggle row */}
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={() => setShowDiscounts(p => !p)}
@@ -262,7 +271,6 @@ export default function PanierScreen() {
                                     </View>
                                 </TouchableOpacity>
 
-                                {/* Tier pills */}
                                 {showDiscounts && (
                                     <View style={styles.tiersRow}>
                                         {DISCOUNT_TIERS.map((d) => {
@@ -332,8 +340,6 @@ export default function PanierScreen() {
                             )}
                         </TouchableOpacity>
                     </View>
-
-                    <RecommendationCarousel bottomOffset={170} />
                 </>
             )}
 

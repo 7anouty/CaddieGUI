@@ -3,7 +3,7 @@ import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
 import Header from "@/src/components/Header";
 import HeroCard from "@/src/components/HeroCard";
 import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
-import { SkeletonCarousel, SkeletonRow } from "@/src/components/SkeletonLoader";
+import { Skeleton, SkeletonCarousel, SkeletonRow } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
@@ -180,10 +180,68 @@ function RecommendationCard({
   );
 }
 
+// ── Full-screen skeleton for (tabs)/index while auth restores ────────────────
+function HomeSkeletonScreen() {
+  const { theme } = useTheme();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
+      <StatusBar />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
+        {/* Header */}
+        <View style={{ paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Skeleton width={110} height={22} borderRadius={8} />
+          <Skeleton width={40} height={40} borderRadius={20} />
+        </View>
+
+        {/* Hero card */}
+        <View style={{ paddingHorizontal: 16, marginBottom: 24 }}>
+          <Skeleton width="100%" height={150} borderRadius={28} />
+        </View>
+
+        {/* Section title */}
+        <View style={{ paddingHorizontal: 20, marginBottom: 14 }}>
+          <Skeleton width={180} height={18} borderRadius={8} />
+        </View>
+
+        {/* Carousel */}
+        <View style={{ paddingLeft: 20, flexDirection: "row", gap: 14, marginBottom: 28 }}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={{ gap: 10 }}>
+              <Skeleton width={140} height={110} borderRadius={20} />
+              <Skeleton width={100} height={12} borderRadius={6} />
+              <Skeleton width={60} height={12} borderRadius={6} />
+              <Skeleton width={80} height={28} borderRadius={10} />
+            </View>
+          ))}
+        </View>
+
+        {/* Section title */}
+        <View style={{ paddingHorizontal: 20, marginBottom: 14 }}>
+          <Skeleton width={150} height={18} borderRadius={8} />
+        </View>
+
+        {/* List rows */}
+        <View style={{ paddingHorizontal: 16, gap: 12 }}>
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 18, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border }}>
+              <Skeleton width={52} height={52} borderRadius={14} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Skeleton width="65%" height={13} borderRadius={6} />
+                <Skeleton width="40%" height={11} borderRadius={5} />
+              </View>
+              <Skeleton width={64} height={18} borderRadius={8} />
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
-  const { client, isAuthenticated, points: displayPoints } = useAuth();
-  const { addToCart } = useCart();
+  const { client, isAuthenticated, isLoading: authLoading, points: displayPoints } = useAuth();
+  const { addToCart, isInitializing: cartLoading } = useCart();
   const { theme, isDark } = useTheme();
   const { purchases, isLoading: historyLoading } = usePurchaseHistory();
 
@@ -376,6 +434,8 @@ export default function HomeScreen() {
       console.log("Erreur", "Impossible de trouver ce produit");
     }
   };
+
+  if (authLoading || cartLoading) return <HomeSkeletonScreen />;
 
   return (
     <SafeAreaView

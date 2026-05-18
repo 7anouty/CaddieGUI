@@ -106,11 +106,74 @@ export default function ProfilScreen() {
   };
 
   const displayPoints = livePoints ?? authPoints ?? 0;
+
+  // ── Loyalty Tier Details ──
+  const {
+    tierName,
+    tierColor,
+    nextTierName,
+    nextPointsNeeded,
+    pointsRange,
+    tierPerks,
+  } = React.useMemo(() => {
+    if (displayPoints >= 5000) {
+      return {
+        tierName: "Platine",
+        tierColor: "#6366F1",
+        nextTierName: "",
+        nextPointsNeeded: 0,
+        pointsRange: 1,
+        tierPerks: [
+          "Livraison gratuite prioritaire",
+          "Points doublés sur l'épicerie",
+          "Support 24/7 dédié",
+          "Cadeau d'anniversaire VIP",
+        ],
+      };
+    } else if (displayPoints >= 2500) {
+      return {
+        tierName: "Or",
+        tierColor: "#F59E0B",
+        nextTierName: "Platine",
+        nextPointsNeeded: 5000 - displayPoints,
+        pointsRange: 2500,
+        tierPerks: [
+          "Livraison gratuite standard",
+          "10% de réduction sur les fruits",
+          "Support client prioritaire",
+        ],
+      };
+    } else if (displayPoints >= 1000) {
+      return {
+        tierName: "Argent",
+        tierColor: "#94A3B8",
+        nextTierName: "Or",
+        nextPointsNeeded: 2500 - displayPoints,
+        pointsRange: 1500,
+        tierPerks: [
+          "5% de réduction sur les boissons",
+          "Accès prioritaire aux nouveautés",
+        ],
+      };
+    } else {
+      return {
+        tierName: "Bronze",
+        tierColor: "#B45309",
+        nextTierName: "Argent",
+        nextPointsNeeded: 1000 - displayPoints,
+        pointsRange: 1000,
+        tierPerks: [
+          "Cumul de points de fidélité",
+          "Accès aux coupons de réduction",
+        ],
+      };
+    }
+  }, [displayPoints]);
   // authWalletBalance reads client?.solde from AuthContext.
   // refreshFidelite now calls refreshClient() which re-fetches GET /users/me,
   // so this value is always fresh when the wallet tab is opened.
   const walletBalance = authWalletBalance ?? 0;
-  const { addToCart } = useCart();
+  const { addToCart, resetCart } = useCart();
   const { theme, isDark } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -346,6 +409,7 @@ export default function ProfilScreen() {
         style: "destructive",
         onPress: async () => {
           try {
+            await resetCart();
             await signOut();
             router.replace("/(auth)/login" as any);
           } catch (err) {
@@ -768,6 +832,162 @@ export default function ProfilScreen() {
                     exclusifs.
                   </Text>
 
+                </View>
+
+                {/* Statut & Avantages */}
+                <View
+                  style={{
+                    backgroundColor: theme.card,
+                    borderRadius: 24,
+                    padding: 24,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginBottom: 16,
+                    }}
+                  >
+                    <View>
+                      <Text
+                        style={{
+                          color: theme.muted,
+                          fontSize: 11,
+                          fontWeight: "800",
+                          letterSpacing: 1,
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        VOTRE CLUB STATUT
+                      </Text>
+                      <Text
+                        style={{
+                          color: tierColor,
+                          fontSize: 22,
+                          fontWeight: "900",
+                          marginTop: 4,
+                        }}
+                      >
+                        Club {tierName}
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        backgroundColor: tierColor + "15",
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: tierColor,
+                          fontWeight: "900",
+                          fontSize: 12,
+                        }}
+                      >
+                        Niveau {displayPoints >= 5000 ? 4 : displayPoints >= 2500 ? 3 : displayPoints >= 1000 ? 2 : 1}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Progress bar to next tier */}
+                  {nextPointsNeeded > 0 && (
+                    <View style={{ marginBottom: 20 }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          justifyContent: "space-between",
+                          marginBottom: 8,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: theme.muted,
+                            fontSize: 12,
+                            fontWeight: "700",
+                          }}
+                        >
+                          Objectif Club {nextTierName}
+                        </Text>
+                        <Text
+                          style={{
+                            color: theme.ink,
+                            fontSize: 12,
+                            fontWeight: "800",
+                          }}
+                        >
+                          Plus que {nextPointsNeeded} pts
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          height: 8,
+                          backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)",
+                          borderRadius: 4,
+                          overflow: "hidden",
+                        }}
+                      >
+                        <View
+                          style={{
+                            height: "100%",
+                            width: `${Math.max(0, Math.min(100, (1 - nextPointsNeeded / pointsRange) * 100))}%`,
+                            backgroundColor: tierColor,
+                            borderRadius: 4,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  )}
+
+                  <Text
+                    style={{
+                      color: theme.ink,
+                      fontSize: 14,
+                      fontWeight: "900",
+                      marginBottom: 12,
+                    }}
+                  >
+                    Vos privilèges exclusifs :
+                  </Text>
+                  <View style={{ gap: 10 }}>
+                    {tierPerks.map((perk, idx) => (
+                      <View
+                        key={idx}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 12,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 24,
+                            height: 24,
+                            borderRadius: 12,
+                            backgroundColor: tierColor + "10",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <Feather name="check" size={12} color={tierColor} />
+                        </View>
+                        <Text
+                          style={{
+                            color: theme.ink,
+                            fontSize: 13,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {perk}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
 
                 {/* Historique */}
