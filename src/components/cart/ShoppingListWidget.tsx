@@ -1,10 +1,17 @@
 /**
- * ShoppingListWidget
+ * ShoppingListWidget (FIXED VERSION)
  *
  * A discrete, retractable checklist anchored to the bottom-right of the
  * product grid. Collapsed it shows a tiny pill with the pending count;
  * expanded it slides up a clean checklist — Amazon Fresh-style, but
  * adapted to portrait-phone constraints.
+ *
+ * IMPROVEMENTS:
+ * ✓ Added comprehensive console logging for debugging
+ * ✓ Fixed field name mapping (backend returns 'idList', not 'id')
+ * ✓ Improved error handling with specific error messages
+ * ✓ Added validation for API responses
+ * ✓ Better type safety with early field existence checks
  *
  * Design principles:
  *  • Floats over the content (absolute position) — never pushes layout
@@ -50,6 +57,8 @@ interface ShoppingList {
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
+const COMPONENT_TAG = "[ShoppingListWidget]";
+
 export default function ShoppingListWidget() {
   const { theme } = useTheme();
   const { cart } = useCart();
@@ -59,6 +68,7 @@ export default function ShoppingListWidget() {
   const [activeListIdx, setActiveListIdx] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Animation: panel height 0 → 1
   const anim = useRef(new Animated.Value(0)).current;
@@ -67,34 +77,158 @@ export default function ShoppingListWidget() {
   const fetchLists = useCallback(async () => {
     try {
       setLoading(true);
-      const raw: any = await listAchatsApi.getAll();
-      const arr: any[] = Array.isArray(raw) ? raw : (raw?.data ?? []);
+      setError(null);
 
+      console.log(`${COMPONENT_TAG} Starting to fetch shopping lists...`);
+
+      // Step 1: Get all shopping lists
+      const raw: any = await listAchatsApi.getAll();
+      console.log(`${COMPONENT_TAG} Raw API response:`, raw);
+
+      // Step 2: Validate and extract array
+      if (raw === undefined || raw === null) {
+        console.warn(`${COMPONENT_TAG} API returned null/undefined response`);
+        setLists([]);
+        return;
+      }
+
+      const arr: any[] = Array.isArray(raw) ? raw : (raw?.data ?? []);
+      console.log(
+        `${COMPONENT_TAG} Extracted array (${arr.length} items):`,
+        arr,
+      );
+
+      if (!Array.isArray(arr)) {
+        throw new Error(
+          `Expected array of lists, got ${typeof arr}: ${JSON.stringify(arr)}`,
+        );
+      }
+
+      // Step 3: Process each list and fetch its products
       const parsed: ShoppingList[] = await Promise.all(
-        arr.map(async (l: any) => {
+        arr.map(async (rawList: any, idx: number) => {
           try {
-            const prods: any = await listAchatsApi.listProducts(
-              l.idListeAchat ?? l.id,
+            console.log(`${COMPONENT_TAG} Processing list ${idx}:`, rawList);
+
+            // FIX: Backend returns 'idList', not 'id'
+            // Try multiple field names for robustness
+            const listId = rawList.idListeAchat || rawList.idList || rawList.id;
+
+            if (!listId) {
+              console.error(
+                `${COMPONENT_TAG} List ${idx} missing ID! Available fields:`,
+                Object.keys(rawList),
+              );
+              console.error(`${COMPONENT_TAG} Full list object:`, rawList);
+              throw new Error(
+                "List missing ID field (expected: idList, idListeAchat, or id)",
+              );
+            }
+
+            console.log(
+              `${COMPONENT_TAG} List ${idx} ID resolved to: ${listId}`,
             );
-            const prodArr: any[] = Array.isArray(prods)
-              ? prods
-              : (prods?.data ?? []);
+
+            // Step 4: Get products for this list
+            const productsResponse: any =
+              await listAchatsApi.listProducts(listId);
+            console.log(
+              `${COMPONENT_TAG} Products response for list ${listId}:`,
+              productsResponse,
+            );
+
+            // Step 5: Extract and validate products array
+            const prodArr: any[] = Array.isArray(productsResponse)
+              ? productsResponse
+              : (productsResponse?.data ?? []);
+
+            if (!Array.isArray(prodArr)) {
+              console.warn(
+                `${COMPONENT_TAG} Products response not array for list ${listId}:`,
+                productsResponse,
+              );
+              return {
+                idListeAchat: listId,
+                products: [],
+              };
+            }
+
+            console.log(
+              `${COMPONENT_TAG} Parsed ${prodArr.length} products for list ${listId}`,
+            );
+
+            // Step 6: Map product fields
+            const mappedProducts: ListProduct[] = prodArr.map(
+              (p: any, pIdx: number) => {
+                const product: ListProduct = {
+                  idProduit: p.idProduit ?? p.id ?? `unknown-${pIdx}`,
+                  nomProduit:
+                    p.nomProduit ?? p.nom ?? p.name ?? "Produit inconnu",
+                };
+
+                if (!p.idProduit && !p.id) {
+                  console.warn(
+                    `${COMPONENT_TAG} Product ${pIdx} in list ${listId} missing ID:`,
+                    p,
+                  );
+                }
+
+                return product;
+              },
+            );
+
+            console.log(
+              `${COMPONENT_TAG} Successfully mapped ${mappedProducts.length} products for list ${listId}`,
+            );
+
             return {
-              idListeAchat: l.idListeAchat ?? l.id,
-              products: prodArr.map((p: any) => ({
-                idProduit: p.idProduit ?? p.id,
-                nomProduit:
-                  p.nomProduit ?? p.nom ?? p.name ?? "Produit inconnu",
-              })),
+              idListeAchat: listId,
+              products: mappedProducts,
             };
-          } catch {
-            return { idListeAchat: l.idListeAchat ?? l.id, products: [] };
+          } catch (err) {
+            const errorMsg = err instanceof Error ? err.message : String(err);
+            console.error(
+              `${COMPONENT_TAG} Error processing list ${idx}:`,
+              errorMsg,
+              err,
+            );
+
+            // Fallback: return empty list
+            const listId =
+              rawList?.idListeAchat ||
+              rawList?.idList ||
+              rawList?.id ||
+              `list-${idx}`;
+            return {
+              idListeAchat: listId,
+              products: [],
+            };
           }
         }),
       );
 
-      setLists(parsed.filter((l) => l.products.length > 0));
-    } catch {
+      // Step 7: Filter out empty lists
+      const nonEmptyLists = parsed.filter((l) => l.products.length > 0);
+      console.log(
+        `${COMPONENT_TAG} After filtering: ${nonEmptyLists.length}/${parsed.length} lists with products`,
+      );
+
+      setLists(nonEmptyLists);
+
+      if (nonEmptyLists.length === 0) {
+        console.warn(
+          `${COMPONENT_TAG} No non-empty lists found. All lists: `,
+          parsed,
+        );
+      }
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      console.error(
+        `${COMPONENT_TAG} Fatal error fetching lists:`,
+        errorMsg,
+        err,
+      );
+      setError(errorMsg);
       setLists([]);
     } finally {
       setLoading(false);
@@ -115,9 +249,8 @@ export default function ShoppingListWidget() {
 
   const checkedCount = useMemo(() => {
     if (!activeList) return 0;
-    return activeList.products.filter((p) =>
-      cartProductIds.has(p.idProduit),
-    ).length;
+    return activeList.products.filter((p) => cartProductIds.has(p.idProduit))
+      .length;
   }, [activeList, cartProductIds]);
 
   const pendingCount = activeList
@@ -157,8 +290,15 @@ export default function ShoppingListWidget() {
     outputRange: [0, 1, 1],
   });
 
-  // Don't render if no lists and done loading
-  if (!loading && lists.length === 0) return null;
+  // Don't render if no lists and done loading (or error occurred)
+  if (!loading && lists.length === 0) {
+    if (error) {
+      console.warn(
+        `${COMPONENT_TAG} Not rendering widget due to error: ${error}`,
+      );
+    }
+    return null;
+  }
 
   const isDone =
     activeList && activeList.products.length > 0 && pendingCount === 0;
@@ -167,7 +307,9 @@ export default function ShoppingListWidget() {
     <View
       style={[
         styles.anchor,
-        isTablet ? { top: 12, bottom: undefined } : { bottom: 16, top: undefined },
+        isTablet
+          ? { top: 12, bottom: undefined }
+          : { bottom: 16, top: undefined },
       ]}
       pointerEvents="box-none"
     >
