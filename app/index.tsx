@@ -1,6 +1,7 @@
 import "@/globals.css";
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import LanguageSwitcher from "@/src/components/LanguageSwitcher";
+import { Skeleton } from "@/src/components/SkeletonLoader";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
@@ -9,7 +10,7 @@ import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
-import { usePathname, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -125,9 +126,8 @@ const PremiumButton = ({
 
 export default function IndexScreen() {
   const router = useRouter();
-  const pathname = usePathname();
   const { theme, isDark } = useTheme();
-  const { client, isLoading, role, qrLogin } = useAuth();
+  const { isLoading, isAuthenticated, role, qrLogin } = useAuth();
   const { isTablet } = useDeviceType();
   const { t } = useTranslation();
   useOrientationLock(isTablet);
@@ -140,6 +140,18 @@ export default function IndexScreen() {
   } | null>(null);
 
   const QR_MAX_AGE_MS = 5 * 60 * 1000;
+
+  // Route when auth finishes restoring and user is authenticated
+  useEffect(() => {
+    if (isLoading || !isAuthenticated) return;
+    if (role === "employe") {
+      router.replace("/(cashier)" as any);
+    } else if (isTablet) {
+      router.replace("/(cart)" as any);
+    } else {
+      router.replace("/(tabs)" as any);
+    }
+  }, [isLoading, isAuthenticated, role, isTablet]);
 
   useEffect(() => {
     if (isTablet && !permission?.granted) {
@@ -227,17 +239,36 @@ export default function IndexScreen() {
     ]).start();
   }, []);
 
-  useEffect(() => {
-    if (pathname === "/" && !isLoading && client) {
-      if (role === "employe") {
-        router.replace("/(cashier)" as any);
-      } else if (isTablet) {
-        router.replace("/(cart)" as any);
-      } else {
-        router.replace("/(tabs)" as any);
-      }
-    }
-  }, [isLoading, client, role, isTablet, pathname]);
+  // Show skeleton while auth token is being restored from SecureStore
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.screen, paddingTop: 80, paddingHorizontal: 24, gap: 22 }}>
+        <Skeleton width={160} height={32} borderRadius={10} />
+        <Skeleton width="100%" height={150} borderRadius={28} />
+        <Skeleton width={180} height={18} borderRadius={8} />
+        <View style={{ flexDirection: "row", gap: 14 }}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={{ gap: 10 }}>
+              <Skeleton width={140} height={110} borderRadius={20} />
+              <Skeleton width={100} height={12} borderRadius={6} />
+              <Skeleton width={60} height={12} borderRadius={6} />
+            </View>
+          ))}
+        </View>
+        <Skeleton width={150} height={18} borderRadius={8} />
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 18, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border }}>
+            <Skeleton width={52} height={52} borderRadius={14} />
+            <View style={{ flex: 1, gap: 8 }}>
+              <Skeleton width="65%" height={13} borderRadius={6} />
+              <Skeleton width="40%" height={11} borderRadius={5} />
+            </View>
+            <Skeleton width={64} height={18} borderRadius={8} />
+          </View>
+        ))}
+      </View>
+    );
+  }
 
   const renderContent = () => (
     <View style={{ width: "100%", maxWidth: isTablet ? 480 : 420 }}>
