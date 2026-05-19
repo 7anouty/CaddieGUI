@@ -185,7 +185,12 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
-    console.debug(`[API] ← ${response.status} ${response.config.url}`);
+    const url = response.config.url || '';
+    // Suppress logs for noisy polling endpoints
+    const isPolling = url.includes('/fidelite/me') || url.includes('/users/me');
+    if (!isPolling) {
+      console.debug(`[API] ← ${response.status} ${url}`);
+    }
     const data = response.data;
     if (data?.success === true) return data.data;
     return data;

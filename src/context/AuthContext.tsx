@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -215,7 +216,7 @@ export function AuthProvider({
     try {
       // 1. Call IoT endpoint to validate QR and get the token
       const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
-      const data =  res;
+      const data = res;
 
       const token = data.token;
       if (!token) throw new Error("No token returned from QR login");
@@ -520,13 +521,13 @@ export function AuthProvider({
   // TOGGLE FAVORITE
   // ─────────────────────────────────────────────
 
-  const refreshClient = async () => {
+  const refreshClient = useCallback(async () => {
     try {
       const refreshed = await usersApi.getMe();
       const user = refreshed.data ?? refreshed;
       if (user) setClient(user);
     } catch { /* non-fatal */ }
-  };
+  }, []);
 
   const toggleFavorite = (product: { id: any }) => {
     if (!client) return;
