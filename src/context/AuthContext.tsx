@@ -37,6 +37,7 @@ type UserDTO = {
 };
 
 type AuthContextType = {
+  user: any | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   role: Role | null;
@@ -297,7 +298,7 @@ export function AuthProvider({
             recommendations,
           );
 
-          if (recommendations?.productIds?.length) {
+          if (recommendations?.scores.productIds?.length) {
             setInitialRecommendations(recommendations);
 
             console.debug(
@@ -647,6 +648,7 @@ export function AuthProvider({
         isAuthenticated,
         role,
         userId,
+        user: utilisateur,
         initialRecommendations,
 
         signIn,
