@@ -141,15 +141,22 @@ export default function IndexScreen() {
 
   const QR_MAX_AGE_MS = 5 * 60 * 1000;
 
+  const initialRedirectDone = useRef(false);
+
   // Route when auth finishes restoring and user is authenticated
   useEffect(() => {
-    if (isLoading || !isAuthenticated) return;
-    if (role === "employe") {
-      router.replace("/(cashier)" as any);
-    } else if (isTablet) {
-      router.replace("/(cart)" as any);
-    } else {
-      router.replace("/(tabs)" as any);
+    if (isLoading) return;
+    if (!initialRedirectDone.current) {
+      initialRedirectDone.current = true;
+      if (isAuthenticated) {
+        if (role === "employe") {
+          router.replace("/(cashier)" as any);
+        } else if (isTablet) {
+          router.replace("/(cart)" as any);
+        } else {
+          router.replace("/(tabs)" as any);
+        }
+      }
     }
   }, [isLoading, isAuthenticated, role, isTablet]);
 
@@ -192,7 +199,13 @@ export default function IndexScreen() {
     Vibration.vibrate(100);
 
     try {
-      await qrLogin(data, "cmoa8urxy000434wjtitwr3mj");
+      const res = await qrLogin(data, "cmoa8urxy000434wjtitwr3mj");
+
+      if (res && !res.error && (res as any).user) {
+        const u = (res as any).user;
+        const name = u.prenom && u.nom ? `${u.prenom} ${u.nom}` : u.username || "Client";
+        setConnectedUser({ name, id: u.idUtilisateur });
+      }
 
       // optional UX only (NOT auth logic)
       setTimeout(() => {

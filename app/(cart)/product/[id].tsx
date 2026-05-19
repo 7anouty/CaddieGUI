@@ -56,18 +56,30 @@ function RelatedProductCard({
       <View
         style={{
           height: 80,
-          backgroundColor: theme.brandSoft,
+          backgroundColor: product.image ? "transparent" : theme.brandSoft,
           alignItems: "center",
           justifyContent: "center",
+          padding: product.image ? 8 : 0,
         }}
       >
-        <Feather
-          name={
-            typeof product.icon === "string" ? (product.icon as any) : "package"
-          }
-          size={32}
-          color={theme.brand}
-        />
+        {product.image ? (
+          <Image
+            source={{ uri: product.image }}
+            style={{
+              width: "100%",
+              height: "100%",
+              resizeMode: "contain",
+            }}
+          />
+        ) : (
+          <Feather
+            name={
+              typeof product.icon === "string" ? (product.icon as any) : "package"
+            }
+            size={32}
+            color={theme.brand}
+          />
+        )}
       </View>
       <View style={{ padding: 8 }}>
         <Text
@@ -239,55 +251,85 @@ export default function ProductDetailScreen() {
   const userRating = product ? (userRatings[product.id] ?? client?.avis?.[product.id] ?? 0) : 0;
 
   useEffect(() => {
-    if (!id || role !== 'CLIENT') return;
+    if (!id) return;
     let cancelled = false;
+    setRelatedLoading(true);
+
     (async () => {
       try {
-        let recs: any[];
-        try {
-          recs = await recommandationsApi.getMine() as any[];
-        } catch (err: any) {
-          if (err?.response?.status === 403 || err?.response?.status === 401) {
-            if (!cancelled) setRelatedLoading(false);
-            return;
-          }
-          throw err;
-        }
-        const recsArray = Array.isArray(recs) ? recs : (recs as any)?.data ?? [];
-        const allProducts: Product[] = [];
-        for (const rec of recsArray.slice(0, 3)) {
-          const recId = rec.idRecommandation ?? rec.id;
-          if (!recId) continue;
+        const isClient = role?.toLowerCase() === "client";
+        let resolvedProducts: Product[] = [];
+
+        if (isClient) {
           try {
-            const products = await recommandationsApi.listProducts(recId);
-            const mapped = (Array.isArray(products) ? products : [])
-              .map((p: any) => {
-                const prod = p.produit ?? p;
-                if (!prod) return null;
-                return mapBackendProduct(prod);
-              })
-              .filter((p): p is Product => p !== null)
-              .filter((p: Product) => String(p.id) !== String(id));
-            allProducts.push(...mapped);
-          } catch {
+            const recs: any = await recommandationsApi.getMine();
+            const recsArray = Array.isArray(recs) ? recs : (recs as any)?.data ?? [];
+            const allProducts: Product[] = [];
+
+            for (const rec of recsArray.slice(0, 3)) {
+              const recId = rec.idRecommandation ?? rec.id;
+              if (!recId) continue;
+              try {
+                const products = await recommandationsApi.listProducts(recId);
+                const mapped = (Array.isArray(products) ? products : [])
+                  .map((p: any) => {
+                    const prod = p.produit ?? p;
+                    if (!prod) return null;
+                    return mapBackendProduct(prod);
+                  })
+                  .filter((p): p is Product => p !== null)
+                  .filter((p: Product) => String(p.id) !== String(id));
+                allProducts.push(...mapped);
+              } catch (e) {
+                console.debug("Failed to fetch products for rec ID:", recId, e);
+              }
+            }
+
+            const seen = new Set<string>();
+            resolvedProducts = allProducts.filter((p) => {
+              if (seen.has(p.id)) return false;
+              seen.add(p.id);
+              return true;
+            });
+          } catch (err) {
+            console.debug("Failed to fetch personalized recommendations:", err);
           }
         }
-        const seen = new Set<string>();
-        const unique = allProducts.filter((p) => {
-          if (seen.has(p.id)) return false;
-          seen.add(p.id);
-          return true;
-        });
-        if (!cancelled) setRelatedProducts(unique.slice(0, 8));
-      } catch {
+
+        // Fallback: If not a client, or if personalized recommendations are empty,
+        // fetch similar products from the same category or general catalog.
+        if (resolvedProducts.length === 0) {
+          try {
+            const categoryToFetch = product?.category;
+            const raw = await productsApi.getAll(
+              categoryToFetch && categoryToFetch !== "all" ? { categorie: categoryToFetch } : undefined
+            );
+            const mapped = (Array.isArray(raw) ? raw : [])
+              .map((p: any) => mapBackendProduct(p))
+              .filter((p: Product) => String(p.id) !== String(id));
+
+            resolvedProducts = mapped;
+          } catch (err) {
+            console.warn("Failed to fetch fallback products:", err);
+          }
+        }
+
+        if (!cancelled) {
+          setRelatedProducts(resolvedProducts.slice(0, 8));
+        }
+      } catch (err) {
+        console.error("Error in recommendations effect:", err);
       } finally {
-        if (!cancelled) setRelatedLoading(false);
+        if (!cancelled) {
+          setRelatedLoading(false);
+        }
       }
     })();
+
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, role, product?.category]);
 
   function calculateUpdatedRating(
     currentAverage: number,

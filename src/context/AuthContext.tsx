@@ -17,9 +17,9 @@ import {
   setTokensMemoryOnly,
 } from "../api/client";
 import { productsApi } from "../api/products";
+import { recommandationsApi } from "../api/recommandations";
 import { usersApi } from "../api/users";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
-import { recommandationsApi } from "../api/recommandations";
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -219,13 +219,9 @@ export function AuthProvider({
   const qrLogin = async (qrCode: string, cartDeviceId: string) => {
     try {
       const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
-<<<<<<< HEAD
-      const data = res;
-=======
->>>>>>> 2247ed3798401710c1f7accc56dadf2a2381c077
 
       // Some APIs return axios response, others already unwrap data
-      const payload = res?.data ?? res;
+      const payload = (res as any)?.data ?? res;
 
       const token = payload.token;
 
@@ -321,7 +317,7 @@ export function AuthProvider({
 
       walkoutSocket.connect(token);
 
-      return { role: resolvedRole };
+      return { role: resolvedRole, user };
     } catch (err: any) {
       console.error("[Auth] QR login error:", err);
 
@@ -342,12 +338,7 @@ export function AuthProvider({
       const token = payload.accessToken;
       const refresh = payload.refreshToken ?? null;
 
-      if (isTablet) {
-        setTokensMemoryOnly(token, refresh);
-      } else {
-        setAuthToken(token);
-        setRefreshToken(refresh);
-      }
+      
 
       const resolvedRole: Role =
         user.role === "EMPLOYE" || user.role === "GERANT"
@@ -356,7 +347,12 @@ export function AuthProvider({
 
       setUserId(user.idUtilisateur);
       setRole(resolvedRole);
-
+      if (isTablet || resolvedRole === "employe") {
+        setTokensMemoryOnly(token, refresh);
+      } else {
+        setAuthToken(token);
+        setRefreshToken(refresh);
+      }
       const recommendations = payload.recommendations;
       if (recommendations?.productIds?.length) {
         console.debug(
@@ -588,15 +584,8 @@ export function AuthProvider({
       const refreshed = await usersApi.getMe();
       const user = refreshed.data ?? refreshed;
       if (user) setClient(user);
-<<<<<<< HEAD
     } catch { /* non-fatal */ }
   }, []);
-=======
-    } catch {
-      /* non-fatal */
-    }
-  };
->>>>>>> 2247ed3798401710c1f7accc56dadf2a2381c077
 
   const toggleFavorite = (product: { id: any }) => {
     if (!client) return;
