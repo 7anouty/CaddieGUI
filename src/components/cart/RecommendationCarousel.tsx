@@ -26,7 +26,6 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "@/src/context/AuthContext";
-
 const DISPLAY_DURATION = 5000;
 const PROGRESS_INTERVAL = 50;
 const MAX_RECOMMENDATIONS = 5;
@@ -64,7 +63,7 @@ export default function RecommendationCarousel({
 
   const idPanier = idPanierProp ?? panierIdFromContext ?? undefined;
   const router = useRouter();
-  const { initialRecommendations } = useAuth();
+  const { user, initialRecommendations } = useAuth();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -96,7 +95,15 @@ export default function RecommendationCarousel({
   const loadingRef = useRef(false);
   const firstLoadDoneRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    console.debug("[RecommendationCarousel] Auth changed -> resetting");
 
+    firstLoadDoneRef.current = false;
+    requestIdRef.current += 1;
+
+    setProducts([]);
+    setCurrentIndex(0);
+  }, [user?.idUtilisateur, idPanier]);
   useEffect(() => {
     if (isInitializing) return;
 
@@ -171,24 +178,32 @@ export default function RecommendationCarousel({
             const panierIds =
               result?.productIds ?? result?.data?.productIds ?? [];
 
-            if (panierIds.length > 0) {
-              const allRaw: any[] = await productsApi.getAll();
+            if (requestId === requestIdRef.current) {
+              if (panierIds.length > 0) {
+                const allRaw: any[] = await productsApi.getAll();
 
-              const allMapped = (Array.isArray(allRaw) ? allRaw : []).map(
-                (p: any) => mapBackendProduct(p),
-              );
+                const allMapped = (Array.isArray(allRaw) ? allRaw : []).map(
+                  (p: any) => mapBackendProduct(p),
+                );
 
-              const resolved = dedupeProducts(
-                panierIds
-                  .map((id: string) => allMapped.find((p) => p.id === id))
-                  .filter(Boolean) as Product[],
-              );
-              if (requestId === requestIdRef.current) {
+                const resolved = dedupeProducts(
+                  panierIds
+                    .map((id: string) => allMapped.find((p) => p.id === id))
+                    .filter(Boolean) as Product[],
+                );
+
                 console.log(
                   "[RecommendationCarousel] Applying recommendations request:",
                   requestId,
                 );
+
                 setProducts(resolved.slice(0, MAX_RECOMMENDATIONS));
+              } else {
+                console.log(
+                  "[RecommendationCarousel] Empty recommendations -> clearing",
+                );
+
+                setProducts([]);
               }
             }
           } catch (err) {
