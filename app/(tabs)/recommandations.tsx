@@ -1,4 +1,4 @@
-import { productsApi } from "@/src/api/products";
+import { productsApi, Product, StockStatus, mapBackendProduct } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import { SkeletonRow } from "@/src/components/SkeletonLoader";
@@ -20,7 +20,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Product, StockStatus, mapBackendProduct } from "../../src/data/products";
 
 const { width } = Dimensions.get("window");
 

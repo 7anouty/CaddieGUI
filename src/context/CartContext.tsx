@@ -99,8 +99,6 @@ interface CvScanResult {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-
-
 interface CartProviderProps {
   children: ReactNode;
   initialSession?: CaddieSession | null;
@@ -327,7 +325,11 @@ export function CartProvider({
 
   const addToCart = useCallback(
     async (product: Product, weight?: number, qty: number = 1) => {
-      if (product.category === "FRUITS_LEGUMES" && weight === undefined && isTablet) {
+      if (
+        product.category === "FRUITS_LEGUMES" &&
+        weight === undefined &&
+        isTablet
+      ) {
         setPendingWeightedProduct(product);
         return;
       }
@@ -436,10 +438,13 @@ export function CartProvider({
         // ── Case 1: QR caddie session provided as prop ───────────────────
         if (initialSession?.idPanier) {
           const id = initialSession.idPanier;
+          if (!id) return;
+
+          await hydrateCart(id);
+
           setPanierId(id);
           setCaddieSession(initialSession);
           await savePanierId(id);
-          await hydrateCart(id);
           return;
         }
 

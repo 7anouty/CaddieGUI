@@ -18,6 +18,7 @@ import {
 import { productsApi } from "../api/products";
 import { usersApi } from "../api/users";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
+import { recommandationsApi } from "../api/recommandations";
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -39,6 +40,7 @@ type AuthContextType = {
   isAuthenticated: boolean;
   role: Role | null;
   userId: string | null;
+  initialRecommendations: any;
 
   signIn: (
     username: string,
@@ -103,6 +105,8 @@ export function AuthProvider({
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [role, setRole] = useState<Role | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [initialRecommendations, setInitialRecommendations] =
+    useState<any>(null);
 
   // cached user (VERY IMPORTANT for your UI refresh issue)
   const [client, setClient] = useState<any>(null);
@@ -158,8 +162,8 @@ export function AuthProvider({
             ...(user.client ?? {}),
             preferences: mapBack(
               user.client?.preferencesAlimentaires ??
-              user.preferencesAlimentaires ??
-              [],
+                user.preferencesAlimentaires ??
+                [],
             ),
             allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
           };
@@ -213,22 +217,26 @@ export function AuthProvider({
 
   const qrLogin = async (qrCode: string, cartDeviceId: string) => {
     try {
-      // 1. Call IoT endpoint to validate QR and get the token
       const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
-      const data =  res;
 
-      const token = data.token;
-      if (!token) throw new Error("No token returned from QR login");
+      // Some APIs return axios response, others already unwrap data
+      const payload = res?.data ?? res;
 
-      // 2. Set token in memory only — the axios interceptor reads from the
-      // in-memory variable, so getMe() below will be authenticated without
-      // ever touching SecureStore. Nothing persists across restarts.
+      const token = payload.token;
+
+      if (!token) {
+        throw new Error("No token returned from QR login");
+      }
+
+      // QR login uses memory-only auth
       setTokensMemoryOnly(token, null);
 
-      // 3. Fetch full user profile
+      // Fetch authenticated user
       const me = await authApi.getMe();
-      const meResponse = me.data ?? me;
-      const user = meResponse.utilisateur;
+
+      const mePayload = me?.data?.data ?? me?.data ?? me;
+
+      const user = mePayload?.utilisateur ?? mePayload?.user ?? mePayload;
 
       const resolvedRole: Role =
         user.role === "EMPLOYE" || user.role === "GERANT"
@@ -248,6 +256,7 @@ export function AuthProvider({
         SANS_COLORANT: "Sans colorant",
         SANS_AROME: "Sans arôme",
       };
+
       const mapBack = (arr: string[]) =>
         (arr || []).map((val) => reverseMapping[val] || val);
 
@@ -256,8 +265,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-          user.preferencesAlimentaires ??
-          [],
+            user.preferencesAlimentaires ??
+            [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -267,14 +276,52 @@ export function AuthProvider({
       setEmploye(user.employe ?? null);
       setUserId(user.idUtilisateur);
       setRole(resolvedRole);
+
+      // ✅ LOAD RECOMMENDATIONS FOR QR LOGIN
+      if (resolvedRole === "client" && user.client?.idClient) {
+        try {
+          console.debug(
+            "[QR Login] Triggering recommendations for:",
+            user.client.idClient,
+          );
+
+          const recs = await recommandationsApi.triggerOnLogin(
+            user.client.idClient,
+          );
+
+          const recommendations = recs?.data?.data ?? recs?.data ?? recs;
+
+          console.debug(
+            "[QR Login] Recommendations response:",
+            recommendations,
+          );
+
+          if (recommendations?.productIds?.length) {
+            setInitialRecommendations(recommendations);
+
+            console.debug(
+              "[QR Login] ✅ Loaded",
+              recommendations.productIds.length,
+              "recommendations",
+            );
+          } else {
+            console.warn("[QR Login] No recommendation productIds found");
+          }
+        } catch (recErr) {
+          console.warn("[QR Login] Failed to fetch recommendations:", recErr);
+        }
+      }
+
       setIsAuthenticated(true);
+
       walkoutSocket.connect(token);
 
       return { role: resolvedRole };
     } catch (err: any) {
       console.error("[Auth] QR login error:", err);
-      // Clear in-memory token so a failed scan doesn't leave stale state
+
       setTokensMemoryOnly(null, null);
+
       return {
         error: err?.response?.data?.message ?? "QR Login failed",
       };
@@ -284,20 +331,15 @@ export function AuthProvider({
   const signIn = async (username: string, password: string) => {
     try {
       const res = await authApi.login(username, password);
+      const payload = res.data?.data ?? res.data ?? res;
 
-      const data = res.data ?? res;
-
-      const user = data.user;
-      const token = data.accessToken;
-      const refresh = data.refreshToken ?? null;
+      const user = payload.user;
+      const token = payload.accessToken;
+      const refresh = payload.refreshToken ?? null;
 
       if (isTablet) {
-        // Tablet/kiosk: keep tokens in memory only so the session
-        // resets on next app launch without persisting to SecureStore.
         setTokensMemoryOnly(token, refresh);
       } else {
-        // Normal device: persist both tokens so auto-refresh works
-        // across restarts and the user stays logged in.
         setAuthToken(token);
         setRefreshToken(refresh);
       }
@@ -309,6 +351,19 @@ export function AuthProvider({
 
       setUserId(user.idUtilisateur);
       setRole(resolvedRole);
+
+      const recommendations = payload.recommendations;
+      if (recommendations?.productIds?.length) {
+        console.debug(
+          "[Auth] ✅ Recommendations from login response:",
+          recommendations.productIds.length,
+          "products",
+        );
+        setInitialRecommendations(recommendations);
+      } else {
+        console.warn("[Auth] No recommendations in login response");
+      }
+
       setIsAuthenticated(true);
 
       setUtilisateur(user);
@@ -326,6 +381,7 @@ export function AuthProvider({
         SANS_COLORANT: "Sans colorant",
         SANS_AROME: "Sans arôme",
       };
+
       const mapBack = (arr: string[]) =>
         (arr || []).map((val) => reverseMapping[val] || val);
 
@@ -334,14 +390,16 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-          user.preferencesAlimentaires ??
-          [],
+            user.preferencesAlimentaires ??
+            [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
+
       setClient(mergedClient);
       setEmploye(user.employe ?? null);
       walkoutSocket.connect(token);
+
       return { role: resolvedRole };
     } catch (err: any) {
       return {
@@ -429,8 +487,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-          user.preferencesAlimentaires ??
-          [],
+            user.preferencesAlimentaires ??
+            [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -502,8 +560,8 @@ export function AuthProvider({
         ...(user.client ?? {}),
         preferences: mapBack(
           user.client?.preferencesAlimentaires ??
-          user.preferencesAlimentaires ??
-          [],
+            user.preferencesAlimentaires ??
+            [],
         ),
         allergies: mapBack(user.client?.allergies ?? user.allergies ?? []),
       };
@@ -525,7 +583,9 @@ export function AuthProvider({
       const refreshed = await usersApi.getMe();
       const user = refreshed.data ?? refreshed;
       if (user) setClient(user);
-    } catch { /* non-fatal */ }
+    } catch {
+      /* non-fatal */
+    }
   };
 
   const toggleFavorite = (product: { id: any }) => {
@@ -541,16 +601,20 @@ export function AuthProvider({
     setClient((prev: any) => ({
       ...prev,
       favoris: isFav
-        ? currentFavoris.filter((f: any) => String(f.idProduit ?? f.id) !== productId)
+        ? currentFavoris.filter(
+            (f: any) => String(f.idProduit ?? f.id) !== productId,
+          )
         : [...currentFavoris, { idProduit: productId }],
     }));
 
     // Sync to backend in background
-    (isFav ? usersApi.removeFavori(productId) : usersApi.addFavori(productId))
-      .catch(() => {
-        // Rollback on failure
-        setClient((prev: any) => ({ ...prev, favoris: currentFavoris }));
-      });
+    (isFav
+      ? usersApi.removeFavori(productId)
+      : usersApi.addFavori(productId)
+    ).catch(() => {
+      // Rollback on failure
+      setClient((prev: any) => ({ ...prev, favoris: currentFavoris }));
+    });
   };
 
   // ─────────────────────────────────────────────
@@ -584,6 +648,7 @@ export function AuthProvider({
         isAuthenticated,
         role,
         userId,
+        initialRecommendations,
 
         signIn,
         signUp,
