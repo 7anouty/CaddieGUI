@@ -8,10 +8,10 @@ export const listAchatsApi = {
   getById: (id: string) =>
     api.get(`/list-achats/${id}`),
 
-  create: (data: { productIds?: string[] }) =>
+  create: (data: { nameList?:string; productIds?: string[]; createdAt?: string, updatedAt?: string }) =>
     api.post('/list-achats', data),
 
-  update: (id: string, data: { productIds?: string[] }) =>
+  update: (id: string, data: { nameList?:string; productIds?: string[]; createdAt?: string, updatedAt?: string }) =>
     api.patch(`/list-achats/${id}`, data),
 
   remove: (id: string) =>

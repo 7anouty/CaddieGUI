@@ -12,12 +12,14 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
 import Svg, {
   Circle,
   Defs,
   Stop,
   LinearGradient as SvgGradient,
   Line as SvgLine,
+  Text as SvgText,
 } from "react-native-svg";
 
 type EntreePoints = {
@@ -60,7 +62,7 @@ const HISTORIQUE_POINTS: EntreePoints[] = [
   },
 ];
 
-const RING_SIZE = 180;
+const RING_SIZE = 200;
 const STROKE = 14;
 const RADIUS = (RING_SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -83,17 +85,34 @@ export default function CartProfileScreen() {
     `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase() ||
     utilisateur?.username?.[0]?.toUpperCase() ||
     "?";
-  const displayName = `${utilisateur?.prenom ?? client?.prenom ?? ""} ${utilisateur?.nom ?? client?.nom ?? ""
-    }`.trim();
-  const MAX_RING_PTS = 5000;
-  const thresholds = [2000, 4000, 5000];
+  const displayName = `${utilisateur?.prenom ?? client?.prenom ?? ""} ${
+    utilisateur?.nom ?? client?.nom ?? ""
+  }`.trim();
+  const MAX_RING_PTS = 70000;
   const CENTER = RING_SIZE / 2;
 
-  const nextTier = thresholds.find((t) => displayPoints < t) || 5000;
+  const checkpoints = [
+    { pts: 10000, reward: "5%" },
+    { pts: 20000, reward: "10%" },
+    { pts: 40000, reward: "20%" },
+    { pts: 60000, reward: "30%" },
+  ];
+
+  const nextTier = checkpoints.find((c) => displayPoints < c.pts)?.pts || 70000;
+
+  const manquants = Math.max(nextTier - displayPoints, 0);
   const progressRatio = Math.min(displayPoints / MAX_RING_PTS, 1);
   const strokeDashoffset = CIRCUMFERENCE * (1 - progressRatio);
-  const manquants = Math.max(nextTier - displayPoints, 0);
+  const getLabelCoords = (pts: number, offset = 58) => {
+    const angle = (pts / MAX_RING_PTS) * 360 - 90;
+    const rad = (angle * Math.PI) / 180;
 
+    return {
+      x: CENTER + (RADIUS + offset) * Math.cos(rad),
+      y: CENTER + (RADIUS + offset) * Math.sin(rad),
+      rotation: angle + 90,
+    };
+  };
   const getMarkerCoords = (pts: number) => {
     const angle = (pts / MAX_RING_PTS) * 360 - 90;
     const rad = (angle * Math.PI) / 180;
@@ -106,10 +125,6 @@ export default function CartProfileScreen() {
       y2: CENTER + R_OUT * Math.sin(rad),
     };
   };
-
-  const l2000 = getMarkerCoords(2000);
-  const l4000 = getMarkerCoords(4000);
-  const l5000 = getMarkerCoords(5000);
 
   const handleSignOut = () =>
     Alert.alert("Déconnexion", "Voulez-vous vous déconnecter ?", [
@@ -228,7 +243,8 @@ export default function CartProfileScreen() {
                 }}
               >
                 {displayName}
-              </Text>)}
+              </Text>
+            )}
             <View
               style={{
                 flexDirection: "row",
@@ -299,7 +315,11 @@ export default function CartProfileScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  <Feather name={row.icone as any} size={18} color={theme.brand} />
+                  <Feather
+                    name={row.icone as any}
+                    size={18}
+                    color={theme.brand}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -534,7 +554,7 @@ export default function CartProfileScreen() {
                 }}
               />
 
-              <Svg width={RING_SIZE} height={RING_SIZE}>
+              <Svg width={RING_SIZE + 20} height={RING_SIZE + 20}>
                 <Defs>
                   <SvgGradient
                     id="ringGradientDesktop"
@@ -569,30 +589,39 @@ export default function CartProfileScreen() {
                   fill="none"
                   transform={`rotate(-90 ${CENTER} ${CENTER})`}
                 />
-                <SvgLine
-                  {...l2000}
-                  stroke={
-                    displayPoints >= 2000 ? "#94A3B8" : "rgba(148,163,184,0.3)"
-                  }
-                  strokeWidth={3}
-                  strokeLinecap="round"
-                />
-                <SvgLine
-                  {...l4000}
-                  stroke={
-                    displayPoints >= 4000 ? "#F59E0B" : "rgba(245,158,11,0.3)"
-                  }
-                  strokeWidth={3}
-                  strokeLinecap="round"
-                />
-                <SvgLine
-                  {...l5000}
-                  stroke={
-                    displayPoints >= 5000 ? "#10B981" : "rgba(16,185,129,0.3)"
-                  }
-                  strokeWidth={3}
-                  strokeLinecap="round"
-                />
+                {checkpoints.map((c) => {
+                  const pos = getLabelCoords(c.pts, 22);
+
+                  const isUnlocked = displayPoints >= c.pts;
+
+                  return (
+                    <React.Fragment key={c.pts}>
+                      {/* small tick */}
+                      <SvgLine
+                        {...getMarkerCoords(c.pts)}
+                        stroke={isUnlocked ? theme.brand : theme.accent}
+                        strokeWidth={3}
+                        strokeLinecap="round"
+                      />
+
+                      {/* label */}
+                      <SvgText
+                        x={pos.x}
+                        y={pos.y}
+                        fill={
+                          displayPoints >= c.pts ? theme.brand : theme.muted
+                        }
+                        fontSize={10}
+                        fontWeight="700"
+                        textAnchor="middle"
+                        alignmentBaseline="middle"
+                        transform={`rotate(${pos.rotation}, ${pos.x}, ${pos.y})`}
+                      >
+                        {`${c.reward}`}
+                      </SvgText>
+                    </React.Fragment>
+                  );
+                })}
               </Svg>
 
               <View style={{ position: "absolute", alignItems: "center" }}>
@@ -644,8 +673,8 @@ export default function CartProfileScreen() {
                 >
                   {manquants > 0
                     ? t("loyalty.keepGoing", {
-                      count: manquants.toLocaleString("fr-FR"),
-                    })
+                        count: manquants.toLocaleString("fr-FR"),
+                      })
                     : t("loyalty.congrats")}
                 </Text>
               </View>
@@ -669,12 +698,20 @@ export default function CartProfileScreen() {
                 marginBottom: 12,
               }}
             >
-              <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "900" }}>
+              <Text
+                style={{ color: theme.ink, fontSize: 16, fontWeight: "900" }}
+              >
                 Historique
               </Text>
 
               <TouchableOpacity onPress={() => router.push("/history" as any)}>
-                <Text style={{ color: theme.brand, fontWeight: "800", fontSize: 12 }}>
+                <Text
+                  style={{
+                    color: theme.brand,
+                    fontWeight: "800",
+                    fontSize: 12,
+                  }}
+                >
                   Voir tout
                 </Text>
               </TouchableOpacity>
@@ -692,7 +729,7 @@ export default function CartProfileScreen() {
                   key={p.idPanier}
                   onPress={() =>
                     router.push({
-                      pathname: "/history",
+                      pathname: "./history",
                       params: { id: p.idPanier },
                     })
                   }
@@ -718,7 +755,9 @@ export default function CartProfileScreen() {
                     </Text>
                   </View>
 
-                  <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
+                  <Text
+                    style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}
+                  >
                     {formatDate(p.date)} • {p.itemCount} articles
                   </Text>
                 </TouchableOpacity>

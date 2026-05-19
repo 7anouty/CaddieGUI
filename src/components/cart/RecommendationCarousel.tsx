@@ -25,22 +25,16 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "@/src/context/AuthContext";
 
 const DISPLAY_DURATION = 5000;
 const PROGRESS_INTERVAL = 50;
-const RECOMMENDED_IDS = [5, 16, 29, 39, 95];
 const MAX_RECOMMENDATIONS = 5;
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-type BackendRecommendation = {
-  idRec: string;
-  produits?: any[];
-};
 
 interface RecommendationCarouselProps {
   recommendedIds?: number[];
   bottomOffset?: number;
-  /** Pass the active panier id so the carousel can trigger fresh AI recs on cart changes */
   idPanier?: string;
 }
 
@@ -54,18 +48,23 @@ const dedupeProducts = (items: Product[]) => {
 };
 
 export default function RecommendationCarousel({
-  recommendedIds = RECOMMENDED_IDS,
   bottomOffset = 12,
   idPanier: idPanierProp,
 }: RecommendationCarouselProps) {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
-  const { addToCart, cart, getQuantity } = useCart();
-  const { panierId: panierIdFromContext } = useCart();
+  const requestIdRef = useRef(0);
+  const {
+    addToCart,
+    cart,
+    getQuantity,
+    panierId: panierIdFromContext,
+    isInitializing,
+  } = useCart();
 
-  // Prop takes priority; fall back to context
   const idPanier = idPanierProp ?? panierIdFromContext ?? undefined;
   const router = useRouter();
+  const { initialRecommendations } = useAuth();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -75,7 +74,6 @@ export default function RecommendationCarousel({
   const progress = useRef(new Animated.Value(0)).current;
   const progressVal = useRef(0);
   const progressAnim = useRef<ReturnType<typeof setInterval> | null>(null);
-
   const expandAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -93,63 +91,128 @@ export default function RecommendationCarousel({
     [cart],
   );
 
+  const hasFetchedRef = useRef(false);
+
+  const loadingRef = useRef(false);
+  const firstLoadDoneRef = useRef(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
-    let cancelled = false;
+    if (isInitializing) return;
 
-    const loadRecommendedProducts = async () => {
-      let resultProducts: Product[] = [];
+    if (!idPanier && !initialRecommendations) {
+      return;
+    }
 
-      if (idPanier) {
-        const result = await recommandationsApi.triggerForPanier(idPanier);
+    if (loadingRef.current) {
+      return;
+    }
 
-        const productIds = result?.productIds ?? result?.data?.productIds ?? [];
+    // =========================================================
+    // debounce cart changes
+    // =========================================================
 
-        if (productIds.length) {
-          const allData = await productsApi.getAll();
-          const all = allData.map(mapBackendProduct);
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
 
-          resultProducts = dedupeProducts(
-            productIds
-              .map((id) => all.find((p) => p.id === id))
-              .filter(Boolean) as Product[],
-          );
+    debounceRef.current = setTimeout(async () => {
+      loadingRef.current = true;
+      const requestId = ++requestIdRef.current;
+      try {
+        let productIds: string[] = [];
 
-          if (resultProducts.length) {
-            setProducts(resultProducts.slice(0, MAX_RECOMMENDATIONS));
-            return; // HARD STOP
+        // =====================================================
+        // 1. FIRST LOAD -> use login recommendations instantly
+        // =====================================================
+
+        if (!firstLoadDoneRef.current && initialRecommendations) {
+          console.debug("[RecommendationCarousel] Using login recommendations");
+
+          const recData: any = initialRecommendations;
+
+          productIds = recData?.productIds ?? recData?.data?.productIds ?? [];
+
+          // render immediately
+          if (productIds.length > 0) {
+            const allRaw: any[] = await productsApi.getAll();
+
+            const allMapped = (Array.isArray(allRaw) ? allRaw : []).map(
+              (p: any) => mapBackendProduct(p),
+            );
+
+            const resolved = dedupeProducts(
+              productIds
+                .map((id) => allMapped.find((p) => p.id === id))
+                .filter(Boolean) as Product[],
+            );
+            if (requestId === requestIdRef.current) {
+              setProducts(resolved.slice(0, MAX_RECOMMENDATIONS));
+            }
           }
         }
+
+        firstLoadDoneRef.current = true;
+
+        // =====================================================
+        // 2. THEN refresh using panier trigger
+        // =====================================================
+
+        if (idPanier) {
+          try {
+            console.debug(
+              "[RecommendationCarousel] Refreshing from panier trigger:",
+              idPanier,
+            );
+
+            const result: any =
+              await recommandationsApi.triggerForPanier(idPanier);
+
+            const panierIds =
+              result?.productIds ?? result?.data?.productIds ?? [];
+
+            if (panierIds.length > 0) {
+              const allRaw: any[] = await productsApi.getAll();
+
+              const allMapped = (Array.isArray(allRaw) ? allRaw : []).map(
+                (p: any) => mapBackendProduct(p),
+              );
+
+              const resolved = dedupeProducts(
+                panierIds
+                  .map((id: string) => allMapped.find((p) => p.id === id))
+                  .filter(Boolean) as Product[],
+              );
+              if (requestId === requestIdRef.current) {
+                console.log(
+                  "[RecommendationCarousel] Applying recommendations request:",
+                  requestId,
+                );
+                setProducts(resolved.slice(0, MAX_RECOMMENDATIONS));
+              }
+            }
+          } catch (err) {
+            console.warn(
+              "[RecommendationCarousel] panier trigger failed:",
+              err,
+            );
+          }
+        }
+      } catch (err) {
+        console.warn("[RecommendationCarousel] load failed:", err);
+      } finally {
+        loadingRef.current = false;
       }
-
-      const res = await recommandationsApi.getMine();
-      const recs = Array.isArray(res?.data) ? res.data : [];
-
-      const mineProducts = dedupeProducts(
-        recs.flatMap((r) => (r.produits ?? []).map(mapBackendProduct)),
-      );
-
-      if (mineProducts.length) {
-        setProducts(mineProducts.slice(0, MAX_RECOMMENDATIONS));
-        return;
-      }
-
-      const fallback = await productsApi.getAll();
-      setProducts(fallback.map(mapBackendProduct).slice(0, 5));
-    };
-
-    loadRecommendedProducts();
-
+    }, 700);
     return () => {
-      cancelled = true;
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
     };
-    // FIX #3: cartSignature already causes re-runs; idPanier added so a late-arriving
-    // panier id also triggers the correct fetch path.
-  }, [cartSignature, idPanier, recommendedIds]);
+  }, [isInitializing, idPanier, initialRecommendations, cartSignature]);
 
   useEffect(() => {
-    if (currentIndex >= products.length) {
-      setCurrentIndex(0);
-    }
+    if (currentIndex >= products.length) setCurrentIndex(0);
   }, [currentIndex, products.length]);
 
   const goToIndex = useCallback(
@@ -191,7 +254,6 @@ export default function RecommendationCarousel({
       progress.setValue(0);
       return;
     }
-
     progressAnim.current = setInterval(() => {
       if (isPaused) return;
       progressVal.current += PROGRESS_INTERVAL / DISPLAY_DURATION;
@@ -216,21 +278,21 @@ export default function RecommendationCarousel({
 
   const panResponder = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) =>
-        Math.abs(gesture.dx) > 10 && Math.abs(gesture.dy) < 30,
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 10 && Math.abs(g.dy) < 30,
       onPanResponderGrant: () => setIsPaused(true),
       onPanResponderMove: Animated.event([null, { dx: panX }], {
         useNativeDriver: false,
       }),
-      onPanResponderRelease: (_, gesture) => {
+      onPanResponderRelease: (_, g) => {
         setIsPaused(false);
-        if (gesture.dx < -40) {
+        if (g.dx < -40) {
           setCurrentIndex((prev) => {
             const next = (prev + 1) % products.length;
             goToIndex(next, "left");
             return prev;
           });
-        } else if (gesture.dx > 40) {
+        } else if (g.dx > 40) {
           setCurrentIndex((prev) => {
             const next = (prev - 1 + products.length) % products.length;
             goToIndex(next, "right");
@@ -262,12 +324,10 @@ export default function RecommendationCarousel({
     inputRange: [0, 1],
     outputRange: [56, 148],
   });
-
   const contentOpacity = expandAnim.interpolate({
     inputRange: [0, 0.6, 1],
     outputRange: [0, 0, 1],
   });
-
   const chevronRotate = expandAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ["180deg", "0deg"],
@@ -457,10 +517,7 @@ export default function RecommendationCarousel({
                 {product.image ? (
                   <Image
                     source={{ uri: product.image }}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                    }}
+                    style={{ width: "100%", height: "100%" }}
                     resizeMode="cover"
                   />
                 ) : (
@@ -503,7 +560,11 @@ export default function RecommendationCarousel({
 
             <View style={{ alignItems: "flex-end", gap: 6 }}>
               <Text
-                style={{ color: theme.brand, fontSize: 16, fontWeight: "900" }}
+                style={{
+                  color: theme.brand,
+                  fontSize: 16,
+                  fontWeight: "900",
+                }}
               >
                 {formatDA(product.price)}
               </Text>
@@ -523,7 +584,11 @@ export default function RecommendationCarousel({
                 >
                   <Feather name="plus" size={12} color={C.white} />
                   <Text
-                    style={{ color: C.white, fontSize: 12, fontWeight: "800" }}
+                    style={{
+                      color: C.white,
+                      fontSize: 12,
+                      fontWeight: "800",
+                    }}
                   >
                     {t("cart.add")}
                   </Text>

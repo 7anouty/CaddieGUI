@@ -25,6 +25,7 @@ import { listAchatsApi } from "@/src/api/list-achats";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
+import { ShoppingList, useShoppingLists } from "@/src/hooks/useShoppingLists";
 import { Feather } from "@expo/vector-icons";
 import React, {
   useCallback,
@@ -33,6 +34,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Animated,
   Dimensions,
@@ -44,17 +46,6 @@ import {
 } from "react-native";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-
-interface ListProduct {
-  idProduit: string;
-  nomProduit: string;
-}
-
-interface ShoppingList {
-  idListeAchat: string;
-  products: ListProduct[];
-}
-
 // ─── Component ───────────────────────────────────────────────────────────────
 
 const COMPONENT_TAG = "[ShoppingListWidget]";
@@ -63,199 +54,24 @@ export default function ShoppingListWidget() {
   const { theme } = useTheme();
   const { cart } = useCart();
   const { isTablet } = useDeviceType();
-
-  const [lists, setLists] = useState<ShoppingList[]>([]);
+  const { t } = useTranslation();
+  const { lists, loading, toggleItemChecked } = useShoppingLists();
   const [activeListIdx, setActiveListIdx] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Animation: panel height 0 → 1
   const anim = useRef(new Animated.Value(0)).current;
 
   // ── Fetch shopping lists ──────────────────────────────────────────────────
-  const fetchLists = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      console.log(`${COMPONENT_TAG} Starting to fetch shopping lists...`);
-
-      // Step 1: Get all shopping lists
-      const raw: any = await listAchatsApi.getAll();
-      console.log(`${COMPONENT_TAG} Raw API response:`, raw);
-
-      // Step 2: Validate and extract array
-      if (raw === undefined || raw === null) {
-        console.warn(`${COMPONENT_TAG} API returned null/undefined response`);
-        setLists([]);
-        return;
-      }
-
-      const arr: any[] = Array.isArray(raw) ? raw : (raw?.data ?? []);
-      console.log(
-        `${COMPONENT_TAG} Extracted array (${arr.length} items):`,
-        arr,
-      );
-
-      if (!Array.isArray(arr)) {
-        throw new Error(
-          `Expected array of lists, got ${typeof arr}: ${JSON.stringify(arr)}`,
-        );
-      }
-
-      // Step 3: Process each list and fetch its products
-      const parsed: ShoppingList[] = await Promise.all(
-        arr.map(async (rawList: any, idx: number) => {
-          try {
-            console.log(`${COMPONENT_TAG} Processing list ${idx}:`, rawList);
-
-            // FIX: Backend returns 'idList', not 'id'
-            // Try multiple field names for robustness
-            const listId = rawList.idListeAchat || rawList.idList || rawList.id;
-
-            if (!listId) {
-              console.error(
-                `${COMPONENT_TAG} List ${idx} missing ID! Available fields:`,
-                Object.keys(rawList),
-              );
-              console.error(`${COMPONENT_TAG} Full list object:`, rawList);
-              throw new Error(
-                "List missing ID field (expected: idList, idListeAchat, or id)",
-              );
-            }
-
-            console.log(
-              `${COMPONENT_TAG} List ${idx} ID resolved to: ${listId}`,
-            );
-
-            // Step 4: Get products for this list
-            const productsResponse: any =
-              await listAchatsApi.listProducts(listId);
-            console.log(
-              `${COMPONENT_TAG} Products response for list ${listId}:`,
-              productsResponse,
-            );
-
-            // Step 5: Extract and validate products array
-            const prodArr: any[] = Array.isArray(productsResponse)
-              ? productsResponse
-              : (productsResponse?.data ?? []);
-
-            if (!Array.isArray(prodArr)) {
-              console.warn(
-                `${COMPONENT_TAG} Products response not array for list ${listId}:`,
-                productsResponse,
-              );
-              return {
-                idListeAchat: listId,
-                products: [],
-              };
-            }
-
-            console.log(
-              `${COMPONENT_TAG} Parsed ${prodArr.length} products for list ${listId}`,
-            );
-
-            // Step 6: Map product fields
-            const mappedProducts: ListProduct[] = prodArr.map(
-              (p: any, pIdx: number) => {
-                const product: ListProduct = {
-                  idProduit: p.idProduit ?? p.id ?? `unknown-${pIdx}`,
-                  nomProduit:
-                    p.nomProduit ?? p.nom ?? p.name ?? "Produit inconnu",
-                };
-
-                if (!p.idProduit && !p.id) {
-                  console.warn(
-                    `${COMPONENT_TAG} Product ${pIdx} in list ${listId} missing ID:`,
-                    p,
-                  );
-                }
-
-                return product;
-              },
-            );
-
-            console.log(
-              `${COMPONENT_TAG} Successfully mapped ${mappedProducts.length} products for list ${listId}`,
-            );
-
-            return {
-              idListeAchat: listId,
-              products: mappedProducts,
-            };
-          } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : String(err);
-            console.error(
-              `${COMPONENT_TAG} Error processing list ${idx}:`,
-              errorMsg,
-              err,
-            );
-
-            // Fallback: return empty list
-            const listId =
-              rawList?.idListeAchat ||
-              rawList?.idList ||
-              rawList?.id ||
-              `list-${idx}`;
-            return {
-              idListeAchat: listId,
-              products: [],
-            };
-          }
-        }),
-      );
-
-      // Step 7: Filter out empty lists
-      const nonEmptyLists = parsed.filter((l) => l.products.length > 0);
-      console.log(
-        `${COMPONENT_TAG} After filtering: ${nonEmptyLists.length}/${parsed.length} lists with products`,
-      );
-
-      setLists(nonEmptyLists);
-
-      if (nonEmptyLists.length === 0) {
-        console.warn(
-          `${COMPONENT_TAG} No non-empty lists found. All lists: `,
-          parsed,
-        );
-      }
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      console.error(
-        `${COMPONENT_TAG} Fatal error fetching lists:`,
-        errorMsg,
-        err,
-      );
-      setError(errorMsg);
-      setLists([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchLists();
-  }, [fetchLists]);
-
-  // ── Derive which items are in cart ────────────────────────────────────────
-  const cartProductIds = useMemo(
-    () => new Set(cart.map((i) => i.product?.id).filter(Boolean) as string[]),
-    [cart],
-  );
 
   const activeList = lists[activeListIdx] ?? null;
 
   const checkedCount = useMemo(() => {
     if (!activeList) return 0;
-    return activeList.products.filter((p) => cartProductIds.has(p.idProduit))
-      .length;
-  }, [activeList, cartProductIds]);
+    return activeList.items.filter((p) => p.checked).length;
+  }, [activeList, cart]);
 
-  const pendingCount = activeList
-    ? activeList.products.length - checkedCount
-    : 0;
+  const pendingCount = activeList ? activeList.items.length - checkedCount : 0;
 
   // ── Toggle expand / collapse ──────────────────────────────────────────────
   const toggle = () => {
@@ -292,16 +108,11 @@ export default function ShoppingListWidget() {
 
   // Don't render if no lists and done loading (or error occurred)
   if (!loading && lists.length === 0) {
-    if (error) {
-      console.warn(
-        `${COMPONENT_TAG} Not rendering widget due to error: ${error}`,
-      );
-    }
     return null;
   }
 
   const isDone =
-    activeList && activeList.products.length > 0 && pendingCount === 0;
+    activeList && activeList.items.length > 0 && pendingCount === 0;
 
   return (
     <View
@@ -350,7 +161,7 @@ export default function ShoppingListWidget() {
           size={14}
           color={isDone ? theme.brand : theme.ink}
         />
-        {!expanded && activeList && activeList.products.length > 0 && (
+        {!expanded && activeList && activeList.items.length > 0 && (
           <Text
             style={[
               styles.pillText,
@@ -358,8 +169,8 @@ export default function ShoppingListWidget() {
             ]}
           >
             {pendingCount > 0
-              ? `${pendingCount} restant${pendingCount > 1 ? "s" : ""}`
-              : "✓ Complet"}
+              ? t("shopping_list.remaining_plural", { count: pendingCount })
+              : t("shopping_list.remaining", { count: pendingCount })}
           </Text>
         )}
         <Feather
@@ -398,14 +209,14 @@ export default function ShoppingListWidget() {
           <View style={styles.panelHeaderLeft}>
             <Feather name="check-square" size={14} color={theme.brand} />
             <Text style={[styles.panelTitle, { color: theme.ink }]}>
-              Liste d'achats
+              {t("shopping_list.header")}
             </Text>
             {activeList && (
               <View
                 style={[styles.countBadge, { backgroundColor: theme.brand }]}
               >
                 <Text style={styles.countBadgeText}>
-                  {checkedCount}/{activeList.products.length}
+                  {checkedCount}/{activeList.items.length}
                 </Text>
               </View>
             )}
@@ -421,7 +232,7 @@ export default function ShoppingListWidget() {
           <View style={[styles.tabsRow, { borderBottomColor: theme.border }]}>
             {lists.map((l, idx) => (
               <TouchableOpacity
-                key={l.idListeAchat}
+                key={l.idList}
                 onPress={() => setActiveListIdx(idx)}
                 style={[
                   styles.tab,
@@ -436,7 +247,7 @@ export default function ShoppingListWidget() {
                     },
                   ]}
                 >
-                  Liste {idx + 1}
+                  {l.name}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -445,15 +256,16 @@ export default function ShoppingListWidget() {
 
         {/* Checklist items */}
         <FlatList
-          data={activeList?.products ?? []}
-          keyExtractor={(p) => p.idProduit}
+          data={activeList?.items ?? []}
+          keyExtractor={(p) => p.key}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => {
-            const checked = cartProductIds.has(item.idProduit);
+            const checked = item.checked;
             return (
               <View style={styles.row}>
-                <View
+                <TouchableOpacity
+                  onPress={() => toggleItemChecked(activeList.idList, item.key)}
                   style={[
                     styles.checkbox,
                     {
@@ -463,7 +275,7 @@ export default function ShoppingListWidget() {
                   ]}
                 >
                   {checked && <Feather name="check" size={10} color="#fff" />}
-                </View>
+                </TouchableOpacity>
                 <Text
                   style={[
                     styles.itemText,
@@ -474,14 +286,14 @@ export default function ShoppingListWidget() {
                   ]}
                   numberOfLines={1}
                 >
-                  {item.nomProduit}
+                  {item.name}
                 </Text>
               </View>
             );
           }}
           ListEmptyComponent={
             <Text style={[styles.emptyText, { color: theme.muted }]}>
-              {loading ? "Chargement…" : "Aucun produit"}
+              {loading ? t("shopping_list.loading") : t("shopping_list.empty")}
             </Text>
           }
         />
@@ -499,7 +311,7 @@ export default function ShoppingListWidget() {
           >
             <Feather name="check-circle" size={13} color={theme.brand} />
             <Text style={[styles.doneText, { color: theme.brand }]}>
-              Tous les articles ajoutés !
+              {t("shopping_list.done")}
             </Text>
           </View>
         )}
