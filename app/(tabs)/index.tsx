@@ -13,7 +13,7 @@ import { useShoppingLists } from "@/src/hooks/useShoppingLists";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -272,20 +272,9 @@ export default function HomeScreen() {
   const [showNewList, setShowNewList] = useState(false);
   const [newListName, setNewListName] = useState("");
 
-  // QR payload with rotating timestamp for security
-  const [qrTimestamp, setQrTimestamp] = useState(() => Date.now());
+  const qrPayload = `7ANOUTY:USER:${client.idUtilisateur}:${Date.now()}`;
 
-  const qrPayload = client?.idUtilisateur
-    ? JSON.stringify({
-      userId: client.idUtilisateur,
-      type: "7anouti-auth",
-      ts: qrTimestamp,
-    })
-    : "";
-
-  const refreshQr = useCallback(() => {
-    setQrTimestamp(Date.now());
-  }, []);
+  
 
   // ── Smart mock recommendation strip ─────────────────────────────────────
   //

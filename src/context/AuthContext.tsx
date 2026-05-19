@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -16,9 +17,9 @@ import {
   setTokensMemoryOnly,
 } from "../api/client";
 import { productsApi } from "../api/products";
+import { recommandationsApi } from "../api/recommandations";
 import { usersApi } from "../api/users";
 import { walkoutSocket } from "../services/socket/walkoutSocket";
-import { recommandationsApi } from "../api/recommandations";
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -221,7 +222,7 @@ export function AuthProvider({
       const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
 
       // Some APIs return axios response, others already unwrap data
-      const payload = res?.data ?? res;
+      const payload = (res as any)?.data ?? res;
 
       const token = payload.token;
 
@@ -317,7 +318,7 @@ export function AuthProvider({
 
       walkoutSocket.connect(token);
 
-      return { role: resolvedRole };
+      return { role: resolvedRole, user };
     } catch (err: any) {
       console.error("[Auth] QR login error:", err);
 
@@ -338,12 +339,7 @@ export function AuthProvider({
       const token = payload.accessToken;
       const refresh = payload.refreshToken ?? null;
 
-      if (isTablet) {
-        setTokensMemoryOnly(token, refresh);
-      } else {
-        setAuthToken(token);
-        setRefreshToken(refresh);
-      }
+      
 
       const resolvedRole: Role =
         user.role === "EMPLOYE" || user.role === "GERANT"
@@ -352,7 +348,12 @@ export function AuthProvider({
 
       setUserId(user.idUtilisateur);
       setRole(resolvedRole);
-
+      if (isTablet || resolvedRole === "employe") {
+        setTokensMemoryOnly(token, refresh);
+      } else {
+        setAuthToken(token);
+        setRefreshToken(refresh);
+      }
       const recommendations = payload.recommendations;
       if (recommendations?.productIds?.length) {
         console.debug(
@@ -579,15 +580,13 @@ export function AuthProvider({
   // TOGGLE FAVORITE
   // ─────────────────────────────────────────────
 
-  const refreshClient = async () => {
+  const refreshClient = useCallback(async () => {
     try {
       const refreshed = await usersApi.getMe();
       const user = refreshed.data ?? refreshed;
       if (user) setClient(user);
-    } catch {
-      /* non-fatal */
-    }
-  };
+    } catch { /* non-fatal */ }
+  }, []);
 
   const toggleFavorite = (product: { id: any }) => {
     if (!client) return;

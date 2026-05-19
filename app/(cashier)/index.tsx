@@ -2,6 +2,7 @@ import { Client, MethodeDePaiement, Utilisateur } from "@/interfaces/interfaces"
 import { paniersApi } from "@/src/api/paniers";
 import { productsApi } from "@/src/api/products";
 import { usersApi } from "@/src/api/users";
+import ManualBarcodeInput from "@/src/components/cashier/ManualBarcodeInput";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { buildPurchaseRecord } from "@/src/utils/cashier";
@@ -20,7 +21,6 @@ import {
   ScrollView,
   StatusBar,
   Text,
-  TextInput,
   TouchableOpacity,
   Vibration,
   View,
@@ -87,10 +87,8 @@ export default function CashierScreen() {
   const [lastScannedClient, setLastScannedClient] = useState<Utilisateur | null>(null);
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [manualIdInput, setManualIdInput] = useState("");
-  const [barcodeInput, setBarcodeInput] = useState("");
   const [discountApplied, setDiscountApplied] = useState(0);
 
-  const barcodeRef = useRef<TextInput>(null);
   const params = useLocalSearchParams<{ selectedClient?: string; panier?: string }>();
 
   useEffect(() => {
@@ -258,7 +256,6 @@ export default function CashierScreen() {
           setItems([]);
           setClient(null);
           setManualIdInput("");
-          setBarcodeInput("");
           setTorchEnabled(false);
           setPanierId(null);
           setFromSmartCart(false);
@@ -281,40 +278,6 @@ export default function CashierScreen() {
         },
       },
     ]);
-  };
-
-  const addByBarcode = async () => {
-    const code = barcodeInput.trim();
-    if (!code) return;
-    try {
-      const res = await productsApi.getByBarcode(code);
-      const productData = res.data ?? res;
-
-      const product = {
-        id: productData.idProduit,
-        name: productData.nomProduit,
-        price: productData.prixP,
-      };
-
-      setItems((prev) => {
-        const existing = prev.find((i) => i.productId === product.id);
-        if (existing) {
-          return prev.map((i) =>
-            i.productId === product.id ? { ...i, qty: i.qty + multiplier } : i,
-          );
-        }
-        return [
-          ...prev,
-          { productId: product.id, name: product.name, unitPrice: product.price, qty: multiplier },
-        ];
-      });
-      setBarcodeInput("");
-      setMultiplier(1);
-      barcodeRef.current?.focus();
-    } catch {
-      Alert.alert(t("cashier.productNotFound"), t("cashier.productNotFoundDesc", { code }));
-      setBarcodeInput("");
-    }
   };
 
   const incrementItem = (id: string) =>
@@ -650,45 +613,31 @@ export default function CashierScreen() {
             </View>
 
             {/* Manual barcode input */}
-            <View style={{ gap: 12 }}>
-              <Text style={{ color: POS.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>
-                {t("cashier.articleId")}
-              </Text>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <TextInput
-                  ref={barcodeRef}
-                  value={barcodeInput}
-                  onChangeText={setBarcodeInput}
-                  placeholder={t("cashier.manualScan")}
-                  placeholderTextColor={POS.textMuted + "80"}
-                  onSubmitEditing={addByBarcode}
-                  style={{
-                    flex: 1,
-                    height: 50,
-                    backgroundColor: POS.surfaceElevated,
-                    borderRadius: 14,
-                    paddingHorizontal: 16,
-                    color: POS.textMain,
-                    fontWeight: "700",
-                    borderWidth: 1,
-                    borderColor: POS.border,
-                  }}
-                />
-                <TouchableOpacity
-                  onPress={addByBarcode}
-                  style={{
-                    width: 50,
-                    height: 50,
-                    borderRadius: 14,
-                    backgroundColor: POS.brand,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Feather name="plus" size={22} color="#FFF" />
-                </TouchableOpacity>
-              </View>
-            </View>
+            <ManualBarcodeInput
+              multiplier={multiplier}
+              onMultiplierReset={() => setMultiplier(1)}
+              onProductFound={(product) => {
+                setItems((prev) => {
+                  const existing = prev.find((i) => i.productId === product.id);
+                  if (existing) {
+                    return prev.map((i) =>
+                      i.productId === product.id
+                        ? { ...i, qty: i.qty + multiplier }
+                        : i,
+                    );
+                  }
+                  return [
+                    ...prev,
+                    {
+                      productId: product.id,
+                      name: product.name,
+                      unitPrice: product.price,
+                      qty: multiplier,
+                    },
+                  ];
+                });
+              }}
+            />
 
             {/* Quantity multiplier */}
             <View style={{ gap: 12 }}>

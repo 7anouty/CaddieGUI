@@ -4,7 +4,6 @@
 # dependencies
 node_modules/
 7anouty-backend-main/
-app/(cart)
 # Expo
 .expo/
 .vscode/

@@ -1,22 +1,23 @@
+import { productsApi } from "@/src/api/products";
+import CartAIAssistant from "@/src/components/cart/CartAIAssistant";
 import CartHeader from "@/src/components/cart/CartHeader";
 import CartSummaryPanel from "@/src/components/cart/CartSummaryPanel";
 import CategorySidebar from "@/src/components/cart/CategorySidebar";
+import CvScanPopup from "@/src/components/cart/CvScanPopup";
 import ProductCard from "@/src/components/cart/ProductCard";
 import RecommendationCarousel from "@/src/components/cart/RecommendationCarousel";
-import CartAIAssistant from "@/src/components/cart/CartAIAssistant";
-import ShoppingListWidget from "@/src/components/cart/ShoppingListWidget";
 import SearchOverlay from "@/src/components/cart/SearchOverlay";
+import ShoppingListWidget from "@/src/components/cart/ShoppingListWidget";
 import OffersBanner from "@/src/components/OffersBanner";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
-import { useTranslation } from "react-i18next";
-import { productsApi } from "@/src/api/products";
 import { CATEGORIES, Product, mapBackendProduct } from "@/src/data/products";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Dimensions,
   FlatList,
@@ -43,6 +44,8 @@ export default function CartScreen() {
     totalPrice,
     cartOpen,
     panierId,
+    lastCvProduct,
+    clearLastCvProduct,
   } = useCart();
   const router = useRouter();
   const [activeCategory, setActiveCategory] = useState("all");
@@ -279,7 +282,7 @@ export default function CartScreen() {
                       {activeCategory === "all"
                         ? t("cart.allProducts")
                         : (CATEGORIES.find((c) => c.id === activeCategory)
-                            ?.label ?? "Produits")}
+                          ?.label ?? "Produits")}
                     </Text>
                   </View>
 
@@ -320,6 +323,12 @@ export default function CartScreen() {
       />
 
       {!cartOpen && <CartAIAssistant />}
+
+      <CvScanPopup
+        product={lastCvProduct}
+        onDismiss={clearLastCvProduct}
+        theme={theme}
+      />
     </SafeAreaView>
   );
 }

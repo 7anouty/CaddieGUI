@@ -69,6 +69,10 @@ interface CartContextType {
   // UI state
   cartOpen: boolean;
   setCartOpen: (v: boolean) => void;
+
+  // CV popup — last product added by computer vision
+  lastCvProduct: { name: string; image?: string; price: number } | null;
+  clearLastCvProduct: () => void;
 }
 
 // Shape of the product:detected WebSocket event payload from NestJS
@@ -116,6 +120,8 @@ export function CartProvider({
   const [pendingWeightedProduct, setPendingWeightedProduct] =
     useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(true);
+  const [lastCvProduct, setLastCvProduct] = useState<{ name: string; image?: string; price: number } | null>(null);
+  const clearLastCvProduct = useCallback(() => setLastCvProduct(null), []);
   const [caddieSession, setCaddieSession] = useState<CaddieSession | null>(
     initialSession ?? null,
   );
@@ -164,6 +170,11 @@ export function CartProvider({
     });
 
     setCartOpen(true);
+    setLastCvProduct({
+      name: mappedProduct.name,
+      image: mappedProduct.image,
+      price: mappedProduct.price,
+    });
     console.log(`✅ ${mappedProduct.name} added`, "success");
 
     if (allergenAlert?.hasAllergen && allergenAlert.allergens?.length) {
@@ -343,10 +354,10 @@ export function CartProvider({
           return prev.map((i) =>
             i.product?.id === product.id
               ? {
-                  ...i,
-                  qty: weight ? i.qty : i.qty + qty,
-                  weight: weight ? (i.weight ?? 0) + weight : i.weight,
-                }
+                ...i,
+                qty: weight ? i.qty : i.qty + qty,
+                weight: weight ? (i.weight ?? 0) + weight : i.weight,
+              }
               : i,
           );
         }
@@ -691,6 +702,8 @@ export function CartProvider({
         confirmWeight,
         cartOpen,
         setCartOpen,
+        lastCvProduct,
+        clearLastCvProduct,
         addOfferToCart: async (offer: any) => {
           if (!panierId) return;
           setCart((prev) => {

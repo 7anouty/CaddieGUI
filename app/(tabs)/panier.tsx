@@ -118,23 +118,17 @@ export default function PanierScreen() {
 
     // ── QR generation ─────────────────────────────────────────────────────────
     const handleGenerateQr = async () => {
+        if (!panierId) {
+            Alert.alert("Erreur", "Aucun panier actif.");
+            return;
+        }
         setQrLoading(true);
         setQrModal(true);
         try {
-            const paniersRes = await paniersApi.getMine() as any;
-            const paniers = paniersRes?.data?.data ?? paniersRes?.data ?? [];
-            const active = paniers.find((p: any) => p.status === "ACTIVE");
-            const activePanierId = active?.idPanier ?? panierId;
-
-            if (!activePanierId) {
-                setQrToken(null);
-                return;
-            }
-
-            const res = await paniersApi.getQrToken(activePanierId) as any;
-            const token = res?.data?.data?.token ?? res?.data?.token ?? res?.token ?? null;
+            const res = await paniersApi.getQrToken(panierId) as any;
+            const token = res?.data?.data?.token ?? res?.data?.token ?? null;
             setQrToken(token);
-            if (token) startPollingForCheckout(activePanierId);
+            if (token) startPollingForCheckout(panierId);
         } catch {
             setQrToken(null);
         } finally {

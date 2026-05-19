@@ -55,8 +55,10 @@ export default function ProfilScreen() {
 
   // ── Live points & wallet balance (refreshed from backend) ─────────────────
   const [livePoints, setLivePoints] = React.useState<number | null>(null);
+  const refreshClientRef = React.useRef(refreshClient);
+  refreshClientRef.current = refreshClient;
+
   const refreshFidelite = React.useCallback(async () => {
-    // Run both calls in parallel — fidelite/me for points, users/me for solde.
     await Promise.allSettled([
       (async () => {
         try {
@@ -64,17 +66,15 @@ export default function ProfilScreen() {
           if (typeof summary?.totalPoints === "number") setLivePoints(summary.totalPoints);
         } catch { /* keep cached */ }
       })(),
-      // Refresh client in AuthContext — this updates client.solde which
-      // authWalletBalance reads from, so walletBalance shows the real value.
-      refreshClient(),
+      refreshClientRef.current(), // use the ref
     ]);
-  }, [refreshClient]);
+  }, []);
 
   const [tab, setTab] = useState<Tab>("infos");
 
   React.useEffect(() => {
     refreshFidelite();
-  }, [refreshFidelite]);
+  }, []);
 
   React.useEffect(() => {
     // Refresh wallet balance from auth/me when the wallet tab is opened
@@ -84,14 +84,14 @@ export default function ProfilScreen() {
       // A full auth refresh would require re-calling authApi.getMe — do it lazily.
       refreshFidelite();
     }
-  }, [tab, refreshFidelite]);
+  }, [tab]);
 
   const topUpWallet = async (amount: number) => {
     try {
       // The axios interceptor already unwraps response.data.data → response.data,
       // so res is already the payload object: { checkoutUrl, checkoutId, montant }
       const res: any = await paymentsApi.walletTopUp(amount);
-      const checkoutUrl: string | undefined = res?.checkoutUrl ?? res?.data?.checkoutUrl;
+      const checkoutUrl: string = res?.checkoutUrl ?? res?.data?.checkoutUrl;
       if (checkoutUrl) {
         await Linking.openURL(checkoutUrl);
       } else {
@@ -835,160 +835,7 @@ export default function ProfilScreen() {
                 </View>
 
                 {/* Statut & Avantages */}
-                <View
-                  style={{
-                    backgroundColor: theme.card,
-                    borderRadius: 24,
-                    padding: 24,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      marginBottom: 16,
-                    }}
-                  >
-                    <View>
-                      <Text
-                        style={{
-                          color: theme.muted,
-                          fontSize: 11,
-                          fontWeight: "800",
-                          letterSpacing: 1,
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        VOTRE CLUB STATUT
-                      </Text>
-                      <Text
-                        style={{
-                          color: tierColor,
-                          fontSize: 22,
-                          fontWeight: "900",
-                          marginTop: 4,
-                        }}
-                      >
-                        Club {tierName}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        backgroundColor: tierColor + "15",
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 12,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: tierColor,
-                          fontWeight: "900",
-                          fontSize: 12,
-                        }}
-                      >
-                        Niveau {displayPoints >= 5000 ? 4 : displayPoints >= 2500 ? 3 : displayPoints >= 1000 ? 2 : 1}
-                      </Text>
-                    </View>
-                  </View>
 
-                  {/* Progress bar to next tier */}
-                  {nextPointsNeeded > 0 && (
-                    <View style={{ marginBottom: 20 }}>
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          justifyContent: "space-between",
-                          marginBottom: 8,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: theme.muted,
-                            fontSize: 12,
-                            fontWeight: "700",
-                          }}
-                        >
-                          Objectif Club {nextTierName}
-                        </Text>
-                        <Text
-                          style={{
-                            color: theme.ink,
-                            fontSize: 12,
-                            fontWeight: "800",
-                          }}
-                        >
-                          Plus que {nextPointsNeeded} pts
-                        </Text>
-                      </View>
-                      <View
-                        style={{
-                          height: 8,
-                          backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)",
-                          borderRadius: 4,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <View
-                          style={{
-                            height: "100%",
-                            width: `${Math.max(0, Math.min(100, (1 - nextPointsNeeded / pointsRange) * 100))}%`,
-                            backgroundColor: tierColor,
-                            borderRadius: 4,
-                          }}
-                        />
-                      </View>
-                    </View>
-                  )}
-
-                  <Text
-                    style={{
-                      color: theme.ink,
-                      fontSize: 14,
-                      fontWeight: "900",
-                      marginBottom: 12,
-                    }}
-                  >
-                    Vos privilèges exclusifs :
-                  </Text>
-                  <View style={{ gap: 10 }}>
-                    {tierPerks.map((perk, idx) => (
-                      <View
-                        key={idx}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 24,
-                            height: 24,
-                            borderRadius: 12,
-                            backgroundColor: tierColor + "10",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Feather name="check" size={12} color={tierColor} />
-                        </View>
-                        <Text
-                          style={{
-                            color: theme.ink,
-                            fontSize: 13,
-                            fontWeight: "600",
-                          }}
-                        >
-                          {perk}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
 
                 {/* Historique */}
                 <View
