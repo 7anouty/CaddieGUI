@@ -1,5 +1,4 @@
 import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
-import { checkProductAllergens } from "@/src/utils/allergens";
 import { recommandationsApi } from "@/src/api/recommandations";
 import { RatingStars } from "@/src/components/RatingStars";
 import {
@@ -10,6 +9,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
+import { checkProductAllergens } from "@/src/utils/allergens";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -1405,23 +1405,28 @@ export default function ProductDetailScreen() {
                   flexWrap: "wrap",
                 }}
               >
-                    <Text
-                      style={{
-                        color: theme.brand,
-                        fontSize: 12,
-                        fontWeight: "800",
-                      }}
-                    >
-                      {t("product.placement")}: {product.location}
-                    </Text>
-                  </View>
-                )}
-                      }}
-                    >
-                      {product.weight}
-                    </Text>
-                  </View>
-                )}
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    backgroundColor: theme.brandSoft,
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    gap: 6,
+                  }}
+                >
+                  <Feather name="map-pin" size={14} color={theme.brand} />
+                  <Text
+                    style={{
+                      color: theme.brand,
+                      fontSize: 12,
+                      fontWeight: "800",
+                    }}
+                  >
+                    {t("product.placement")}: {product.location}
+                  </Text>
+                </View>
               </View>
             )}
 

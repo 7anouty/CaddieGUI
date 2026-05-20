@@ -551,8 +551,8 @@ export default function CartProfileScreen() {
           >
             <View
               style={{
-                width: RING_SIZE + 40,
-                height: RING_SIZE + 40,
+                width: RING_SIZE,
+                height: RING_SIZE,
                 alignItems: "center",
                 justifyContent: "center",
                 position: "relative",
@@ -561,6 +561,8 @@ export default function CartProfileScreen() {
               <View
                 style={{
                   position: "absolute",
+                  left: 10,
+                  top: 10,
                   width: RING_SIZE - 20,
                   height: RING_SIZE - 20,
                   borderRadius: (RING_SIZE - 20) / 2,
@@ -570,7 +572,7 @@ export default function CartProfileScreen() {
                 }}
               />
 
-              <Svg width={RING_SIZE + 20} height={RING_SIZE + 20}>
+              <Svg width={RING_SIZE + 20} height={RING_SIZE + 20} style={{ position: "absolute", left: -10, top: -10 }}>
                 <Defs>
                   <SvgGradient
                     id="ringGradientDesktop"
