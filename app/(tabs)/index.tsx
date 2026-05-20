@@ -272,7 +272,7 @@ export default function HomeScreen() {
   const [showNewList, setShowNewList] = useState(false);
   const [newListName, setNewListName] = useState("");
 
-  const qrPayload = `7ANOUTY:USER:${client.idUtilisateur}:${Date.now()}`;
+  const qrPayload = client ? `7ANOUTY:USER:${client.idUtilisateur}:${Date.now()}` : null;
 
   
 

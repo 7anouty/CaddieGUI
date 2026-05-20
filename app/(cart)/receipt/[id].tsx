@@ -1,12 +1,13 @@
 import { recusApi } from "@/src/api/recus";
 import { useTheme } from "@/src/context/ThemeContext";
-import { useTranslation } from "react-i18next";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
+  Dimensions,
   Linking,
   ScrollView,
   StatusBar,
@@ -34,6 +35,7 @@ type Receipt = {
 export default function ReceiptDetailScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
+  const isTablet = Dimensions.get("window").width >= 768;
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
@@ -297,8 +299,8 @@ export default function ReceiptDetailScreen() {
             </View>
           </ScrollView>
 
-          {/* PDF download button */}
-          <View style={{ padding: 20 }}>
+          {/* PDF download button — phone only */}
+          {!isTablet && <View style={{ padding: 20 }}>
             <TouchableOpacity
               activeOpacity={0.9}
               onPress={handleDownloadPdf}
@@ -322,7 +324,7 @@ export default function ReceiptDetailScreen() {
                 Telecharger PDF
               </Text>
             </TouchableOpacity>
-          </View>
+          </View>}
         </>
       )}
     </SafeAreaView>

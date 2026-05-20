@@ -70,6 +70,11 @@ interface CartContextType {
   setPendingWeightedProduct: (product: Product | null) => void;
   confirmWeight: (weight: number) => void;
 
+  // Manual mode — set when client adds a product manually via UI
+  // Disables CV socket subscription and blocks auto-walkout navigation
+  manualMode: boolean;
+  setManualMode: (v: boolean) => void;
+
   // UI state
   cartOpen: boolean;
   setCartOpen: (v: boolean) => void;
@@ -123,6 +128,7 @@ export function CartProvider({
   const [isInitializing, setIsInitializing] = useState(!initialSession);
   const [pendingWeightedProduct, setPendingWeightedProduct] =
     useState<Product | null>(null);
+  const [manualMode, setManualMode] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
   const [lastCvProduct, setLastCvProduct] = useState<{ name: string; image?: string; price: number } | null>(null);
   const clearLastCvProduct = useCallback(() => setLastCvProduct(null), []);
@@ -175,10 +181,10 @@ export function CartProvider({
 
     setCartOpen(true);
     setLastCvProduct({
-      name: mappedProduct.name,
-      image: mappedProduct.image,
-      price: mappedProduct.price,
-    });
+    name: mappedProduct.name,
+    image: mappedProduct.image ?? undefined,
+    price: mappedProduct.price,
+  });
     console.log(`✅ ${mappedProduct.name} added`, "success");
 
     if (allergenAlert?.hasAllergen && allergenAlert.allergens?.length) {
@@ -194,6 +200,67 @@ export function CartProvider({
   // We initialize the socket once panierId is known. This replaces the socket
   // logic that was previously in _layout.tsx, and adds the product:detected
   // listener for CV scanning.
+
+  // ─── Hydrate cart ────────────────────────────────────────────────────────────
+
+  const hydrateCart = useCallback(async (id: string) => {
+    try {
+      console.debug("[Cart] Hydrating cart from panier:", id);
+      const rawItems = await paniersApi.getItems(id);
+      const items: any[] = Array.isArray(rawItems)
+        ? rawItems
+        : ((rawItems as any)?.data ?? []);
+
+      const mapped: (CartItem | null)[] = await Promise.all(
+        items.map(async (item: any) => {
+          if (item.type === "PRODUIT") {
+            try {
+              const rawProduct = await productsApi.getById(item.data.idProduit);
+              return {
+                product: mapBackendProduct(rawProduct),
+                qty: item.data.qte,
+                weight: item.data.poids ?? undefined,
+              };
+            } catch (e) {
+              console.warn(
+                `[Cart] Could not fetch details for product ${item.data.idProduit}`,
+                e,
+              );
+              return {
+                product: {
+                  id: item.data.idProduit,
+                  name: item.data.nomProduit,
+                  price: item.data.prixUnitaire,
+                  image: item.data.imageP,
+                  category: "UNKNOWN",
+                  icon: "package",
+                } as any,
+                qty: item.data.qte,
+                weight: item.data.poids ?? undefined,
+              };
+            }
+          }
+          if (item.type === "OFFRE") {
+            return {
+              offre: {
+                idOffre: item.data.idOffre,
+                titre: item.data.titre,
+                image: item.data.image,
+                prixTotal: item.data.prixTotal,
+              },
+              qty: item.data.qte,
+            };
+          }
+          return null;
+        }),
+      );
+
+      setCart(mapped.filter((i): i is CartItem => i !== null));
+      console.debug("[Cart] Hydrated", mapped.length, "items");
+    } catch (err) {
+      console.error("[Cart] Failed to hydrate cart:", err);
+    }
+  }, []);
 
   // ─── Active panier verification ─────────────────────────────────────────────
   //
@@ -294,12 +361,15 @@ export function CartProvider({
       }
 
       // Subscribe to panier room for CV product:detected events
-      socket.emit("cv.subscribe", { idPanier: panierId });
+      if (!manualMode) {
+        socket.emit("cv.subscribe", { idPanier: panierId });
+      }
     });
 
     // ── CV product detected by camera ──────────────────────────────────────
     socket.on("product:detected", (data: CvScanResult) => {
       console.log("[WS] product:detected", data);
+      if (manualMode) return;
       addScannedProduct(data);
     });
 
@@ -328,69 +398,7 @@ export function CartProvider({
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [panierId, caddieSession?.idCaddie, addScannedProduct]);
-
-  // ─── Hydrate cart ────────────────────────────────────────────────────────────
-
-  const hydrateCart = useCallback(async (id: string) => {
-    try {
-      console.debug("[Cart] Hydrating cart from panier:", id);
-      const rawItems = await paniersApi.getItems(id);
-      const items: any[] = Array.isArray(rawItems)
-        ? rawItems
-        : ((rawItems as any)?.data ?? []);
-
-      const mapped: (CartItem | null)[] = await Promise.all(
-        items.map(async (item: any) => {
-          if (item.type === "PRODUIT") {
-            try {
-              // Fetch full product details to ensure image and category are correct
-              const rawProduct = await productsApi.getById(item.data.idProduit);
-              return {
-                product: mapBackendProduct(rawProduct),
-                qty: item.data.qte,
-                weight: item.data.poids ?? undefined,
-              };
-            } catch (e) {
-              console.warn(
-                `[Cart] Could not fetch details for product ${item.data.idProduit}`,
-                e,
-              );
-              return {
-                product: {
-                  id: item.data.idProduit,
-                  name: item.data.nomProduit,
-                  price: item.data.prixUnitaire,
-                  image: item.data.imageP,
-                  category: "UNKNOWN",
-                  icon: "package",
-                } as any,
-                qty: item.data.qte,
-                weight: item.data.poids ?? undefined,
-              };
-            }
-          }
-          if (item.type === "OFFRE") {
-            return {
-              offre: {
-                idOffre: item.data.idOffre,
-                titre: item.data.titre,
-                image: item.data.image,
-                prixTotal: item.data.prixTotal,
-              },
-              qty: item.data.qte,
-            };
-          }
-          return null;
-        }),
-      );
-
-      setCart(mapped.filter((i): i is CartItem => i !== null));
-      console.debug("[Cart] Hydrated", mapped.length, "items");
-    } catch (err) {
-      console.error("[Cart] Failed to hydrate cart:", err);
-    }
-  }, []);
+  }, [panierId, caddieSession?.idCaddie, addScannedProduct, manualMode]);
 
   // ─── Sync item to backend ────────────────────────────────────────────────────
 
@@ -786,6 +794,8 @@ export function CartProvider({
         pendingWeightedProduct,
         setPendingWeightedProduct,
         confirmWeight,
+        manualMode,
+        setManualMode,
         cartOpen,
         setCartOpen,
         lastCvProduct,

@@ -136,7 +136,9 @@ export default function BarcodeScanner({
     <View style={styles.container}>
       <CameraView
         style={StyleSheet.absoluteFillObject}
-        facing={isTablet ? "front" : "back"}
+        facing="back"
+        //        facing={isTablet ? "front" : "back"}
+
         mirror={true}
         barcodeScannerSettings={{
           barcodeTypes: [

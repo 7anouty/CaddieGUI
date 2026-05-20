@@ -2,6 +2,7 @@ import { Client, MethodeDePaiement, Utilisateur } from "@/interfaces/interfaces"
 import { paniersApi } from "@/src/api/paniers";
 import { productsApi } from "@/src/api/products";
 import { usersApi } from "@/src/api/users";
+import CashierSearchOverlay from "@/src/components/cashier/CashierSearchOverlay";
 import ManualBarcodeInput from "@/src/components/cashier/ManualBarcodeInput";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
@@ -88,6 +89,7 @@ export default function CashierScreen() {
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [manualIdInput, setManualIdInput] = useState("");
   const [discountApplied, setDiscountApplied] = useState(0);
+  const [searchVisible, setSearchVisible] = useState(false);
 
   const params = useLocalSearchParams<{ selectedClient?: string; panier?: string }>();
 
@@ -214,7 +216,7 @@ export default function CashierScreen() {
         Alert.alert(t("cashier.productNotFound"), t("cashier.productNotFoundDesc", { code }));
       }
     },
-    [multiplier],  // ← removed `client` and `identifyClient` from deps
+    [multiplier],
   );
 
   const handleManualLookup = async () => {
@@ -354,7 +356,6 @@ export default function CashierScreen() {
         CLIENT
       </Text>
 
-      {/* Primary: scan QR → goes to scan-client modal */}
       <TouchableOpacity
         onPress={() => router.push("/(cashier)/scan-client" as any)}
         style={{
@@ -372,7 +373,6 @@ export default function CashierScreen() {
         </View>
       </TouchableOpacity>
 
-      {/* Secondary: anonymous label */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 16, backgroundColor: POS.surfaceElevated, borderWidth: 1, borderColor: POS.border }}>
         <Feather name="user-x" size={14} color={POS.textMuted} />
         <Text style={{ color: POS.textMuted, fontSize: 12, fontWeight: "700" }}>Vente anonyme — sans compte</Text>
@@ -515,7 +515,7 @@ export default function CashierScreen() {
               </View>
             </View>
 
-            {/* Client section — scan panel OR identified badge */}
+            {/* Client section */}
             {client ? renderClientBadge() : renderClientPanel()}
 
             {/* Product scanner */}
@@ -638,6 +638,43 @@ export default function CashierScreen() {
                 });
               }}
             />
+
+            {/* Product name search */}
+            <TouchableOpacity
+              onPress={() => setSearchVisible(true)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 14,
+                padding: 18,
+                borderRadius: 20,
+                backgroundColor: POS.surfaceElevated,
+                borderWidth: 1,
+                borderColor: POS.border,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 11,
+                  backgroundColor: POS.brandSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="search" size={18} color={POS.brand} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: POS.textMain, fontWeight: "800", fontSize: 15 }}>
+                  Recherche par nom
+                </Text>
+                <Text style={{ color: POS.textMuted, fontSize: 12, fontWeight: "600" }}>
+                  Trouver un produit sans code-barres
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={POS.textMuted} />
+            </TouchableOpacity>
 
             {/* Quantity multiplier */}
             <View style={{ gap: 12 }}>
@@ -964,9 +1001,6 @@ export default function CashierScreen() {
         </View>
       </View>
 
-
-
-
       {/* ── VALIDATION MODAL ── */}
       <Modal transparent visible={validationModalVisible} animationType="slide">
         <View
@@ -1171,6 +1205,27 @@ export default function CashierScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* ── SEARCH OVERLAY ── */}
+      <CashierSearchOverlay
+        visible={searchVisible}
+        onClose={() => setSearchVisible(false)}
+        multiplier={multiplier}
+        onProductFound={(product) => {
+          setItems((prev) => {
+            const existing = prev.find((i) => i.productId === product.id);
+            if (existing)
+              return prev.map((i) =>
+                i.productId === product.id ? { ...i, qty: i.qty + multiplier } : i,
+              );
+            return [
+              ...prev,
+              { productId: product.id, name: product.name, unitPrice: product.price, qty: multiplier },
+            ];
+          });
+          setMultiplier(1);
+        }}
+      />
     </SafeAreaView>
   );
 }

@@ -32,7 +32,7 @@ export default function SearchOverlay({
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
-  const { addToCart: onAddProduct, getQuantity } = useCart();
+ const { addToCart: onAddProduct, getQuantity, setManualMode } = useCart();
   const [query, setQuery] = useState("");
   const inputRef = useRef<TextInput>(null);
   const router = useRouter();
@@ -298,7 +298,10 @@ export default function SearchOverlay({
                       </View>
                     </View>
                     <TouchableOpacity
-                      onPress={() => onAddProduct(product)}
+                     onPress={() => {
+  setManualMode(true);
+  onAddProduct({ ...product, icon: product.icon ?? "package", ratingCount: product.ratingCount ?? 0 });
+}}
                       activeOpacity={0.8}
                       style={{
                         backgroundColor:
