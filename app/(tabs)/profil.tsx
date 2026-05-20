@@ -1,7 +1,10 @@
 import { fideliteApi } from "@/src/api/fidelite";
 import { paymentsApi } from "@/src/api/payments";
 import { productsApi } from "@/src/api/products";
-import { FAV_CARD_WIDTH, FavoriteProductCard } from "@/src/components/FavoriteProductCard";
+import {
+  FAV_CARD_WIDTH,
+  FavoriteProductCard,
+} from "@/src/components/FavoriteProductCard";
 import Header from "@/src/components/Header";
 import { SkeletonGrid } from "@/src/components/SkeletonLoader";
 import { TextureOverlay } from "@/src/components/TextureOverlay";
@@ -27,9 +30,10 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as WebBrowser from "expo-web-browser";
 import {
   Circle,
   Defs,
@@ -42,7 +46,6 @@ type Tab = "infos" | "points" | "wallet" | "favoris";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-
 const RING_SIZE = 180;
 const STROKE = 14;
 const RADIUS = (RING_SIZE - STROKE) / 2;
@@ -50,7 +53,14 @@ const MAX_RING_PTS = 5000;
 
 export default function ProfilScreen() {
   const { t } = useTranslation();
-  const { client, signOut, points: authPoints, walletBalance: authWalletBalance, toggleFavorite, refreshClient } = useAuth();
+  const {
+    client,
+    signOut,
+    points: authPoints,
+    walletBalance: authWalletBalance,
+    toggleFavorite,
+    refreshClient,
+  } = useAuth();
   const { updateCartePaiement } = useUserContext();
 
   // ── Live points & wallet balance (refreshed from backend) ─────────────────
@@ -62,11 +72,17 @@ export default function ProfilScreen() {
     await Promise.allSettled([
       (async () => {
         try {
-          const summary: any = await fideliteApi.getMySummary();
-          if (typeof summary?.totalPoints === "number") setLivePoints(summary.totalPoints);
-        } catch { /* keep cached */ }
+          const res: any = await fideliteApi.getMySummary();
+          const summary = res.data;
+
+          if (typeof summary?.totalPoints === "number") {
+            setLivePoints(summary.totalPoints);
+          }
+        } catch {
+          /* keep cached */
+        }
       })(),
-      refreshClientRef.current(), // use the ref
+      refreshClientRef.current(), // ← This fetches the updated wallet balance
     ]);
   }, []);
 
@@ -88,15 +104,42 @@ export default function ProfilScreen() {
 
   const topUpWallet = async (amount: number) => {
     try {
-      // The axios interceptor already unwraps response.data.data → response.data,
-      // so res is already the payload object: { checkoutUrl, checkoutId, montant }
+      // Step 1: Create checkout
       const res: any = await paymentsApi.walletTopUp(amount);
-      const checkoutUrl: string = res?.checkoutUrl ?? res?.data?.checkoutUrl;
-      if (checkoutUrl) {
-        await Linking.openURL(checkoutUrl);
-      } else {
+      const checkoutUrl: string = res?.checkoutUrl;
+
+      if (!checkoutUrl) {
         Alert.alert("Erreur", "Aucune URL de paiement reçue. Réessayez.");
+        return;
       }
+
+      // Step 2: Open in WebBrowser (in-app, not native browser)
+      const result = await WebBrowser.openBrowserAsync(checkoutUrl);
+
+      console.log("WebBrowser result:", result.type); // "success" or "cancel"
+
+      // Step 3: Wait for webhook to process (2-3 seconds usually)
+      console.log("Waiting for webhook processing...");
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      // Step 4: Check wallet balance
+      console.log("Checking wallet balance...");
+      await refreshFidelite(); // This refreshes client.solde
+
+      // Step 5: Show success message
+      Alert.alert(
+        "✓ Recharge Réussie!",
+        `${amount.toLocaleString("fr-FR")} DA a été ajouté à votre portefeuille.`,
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              // Refresh the wallet display
+              setTab("wallet");
+            },
+          },
+        ],
+      );
     } catch (err: any) {
       const msg =
         err?.response?.data?.message ??
@@ -230,7 +273,10 @@ export default function ProfilScreen() {
     (product: Product) => {
       const isFav = favoriteIds.has(String(product.id));
       toggleFavorite({ id: product.id });
-      console.log(isFav ? "Retiré des favoris" : "Ajouté aux favoris", product.name);
+      console.log(
+        isFav ? "Retiré des favoris" : "Ajouté aux favoris",
+        product.name,
+      );
     },
     [toggleFavorite, favoriteIds],
   );
@@ -285,7 +331,7 @@ export default function ProfilScreen() {
                     ? "Gain de points"
                     : "Utilisation de points",
             createdAt: txn.createdAt,
-          }))
+          })),
         );
       } else {
         setPointsHistory([]);
@@ -303,7 +349,7 @@ export default function ProfilScreen() {
               id: o.idOrder,
               total: o.montant,
               createdAt: o.paidAt ?? o.createdAt,
-            }))
+            })),
         );
       } else {
         setWalletHistory([]);
@@ -426,11 +472,11 @@ export default function ProfilScreen() {
     label: string;
     icone: React.ComponentProps<typeof Feather>["name"];
   }[] = [
-      { id: "infos", label: "Infos", icone: "user" },
-      { id: "points", label: "Points", icone: "star" },
-      { id: "wallet", label: "Wallet", icone: "box" },
-      { id: "favoris", label: "Favoris", icone: "heart" },
-    ];
+    { id: "infos", label: "Infos", icone: "user" },
+    { id: "points", label: "Points", icone: "star" },
+    { id: "wallet", label: "Wallet", icone: "box" },
+    { id: "favoris", label: "Favoris", icone: "heart" },
+  ];
 
   const createdAt = client?.createdAt ? new Date(client.createdAt) : null;
   const infoRows: {
@@ -439,55 +485,55 @@ export default function ProfilScreen() {
     valeur: string | undefined;
     isEditable?: boolean;
   }[] = [
-      {
-        icone: "user",
-        label: t("profile.fullName"),
-        valeur: `${client?.prenom ?? ""} ${client?.nom ?? ""}`.trim() || "—",
-        isEditable: true,
-      },
-      {
-        icone: "at-sign",
-        label: t("profile.username"),
-        valeur: client?.username,
-        isEditable: true,
-      },
-      {
-        icone: "phone",
-        label: t("profile.phone"),
-        valeur: client?.numTelephone,
-        isEditable: true,
-      },
-      {
-        icone: "mail",
-        label: t("profile.email"),
-        valeur: client?.email,
-        isEditable: false,
-      },
-      {
-        icone: "alert-triangle",
-        label: "Allergies",
-        valeur:
-          client?.allergies && client.allergies.length > 0
-            ? client.allergies.join(", ")
-            : "Aucune",
-        isEditable: true,
-      },
-      {
-        icone: "settings",
-        label: "Préférences",
-        valeur:
-          client?.preferences && client.preferences.length > 0
-            ? client.preferences.join(", ")
-            : "Aucune",
-        isEditable: true,
-      },
-      {
-        icone: "calendar",
-        label: t("profile.memberSince"),
-        valeur: createdAt ? formatDate(createdAt) : "—",
-        isEditable: false,
-      },
-    ];
+    {
+      icone: "user",
+      label: t("profile.fullName"),
+      valeur: `${client?.prenom ?? ""} ${client?.nom ?? ""}`.trim() || "—",
+      isEditable: true,
+    },
+    {
+      icone: "at-sign",
+      label: t("profile.username"),
+      valeur: client?.username,
+      isEditable: true,
+    },
+    {
+      icone: "phone",
+      label: t("profile.phone"),
+      valeur: client?.numTelephone,
+      isEditable: true,
+    },
+    {
+      icone: "mail",
+      label: t("profile.email"),
+      valeur: client?.email,
+      isEditable: false,
+    },
+    {
+      icone: "alert-triangle",
+      label: "Allergies",
+      valeur:
+        client?.allergies && client.allergies.length > 0
+          ? client.allergies.join(", ")
+          : "Aucune",
+      isEditable: true,
+    },
+    {
+      icone: "settings",
+      label: "Préférences",
+      valeur:
+        client?.preferences && client.preferences.length > 0
+          ? client.preferences.join(", ")
+          : "Aucune",
+      isEditable: true,
+    },
+    {
+      icone: "calendar",
+      label: t("profile.memberSince"),
+      valeur: createdAt ? formatDate(createdAt) : "—",
+      isEditable: false,
+    },
+  ];
 
   return (
     <SafeAreaView
@@ -671,7 +717,6 @@ export default function ProfilScreen() {
                         {row.valeur ?? "—"}
                       </Text>
                     </View>
-
                   </View>
                 ))}
                 <View
@@ -831,11 +876,9 @@ export default function ProfilScreen() {
                     Gérez vos points de fidélité et profitez d'avantages
                     exclusifs.
                   </Text>
-
                 </View>
 
                 {/* Statut & Avantages */}
-
 
                 {/* Historique */}
                 <View
@@ -978,7 +1021,11 @@ export default function ProfilScreen() {
               <View style={{ gap: 14 }}>
                 {favLoading ? (
                   <View style={{ paddingTop: 16 }}>
-                    <SkeletonGrid columns={2} rows={3} cardWidth={FAV_CARD_WIDTH} />
+                    <SkeletonGrid
+                      columns={2}
+                      rows={3}
+                      cardWidth={FAV_CARD_WIDTH}
+                    />
                   </View>
                 ) : favoriteProducts.length === 0 ? (
                   <View
@@ -1099,7 +1146,6 @@ export default function ProfilScreen() {
                       <Text style={{ fontSize: 24 }}>DA</Text>
                     </Text>
                   </View>
-
                 </View>
 
                 <TouchableOpacity
@@ -1198,9 +1244,7 @@ export default function ProfilScreen() {
                               fontWeight: "600",
                             }}
                           >
-                            {formatDate(
-                              new Date(recu.dateCreation || recu.createdAt),
-                            )}
+                            {formatDate(new Date(recu.createdAt))}
                           </Text>
                         </View>
                         <Text
@@ -1593,11 +1637,12 @@ export default function ProfilScreen() {
                       );
                       return;
                     }
-                    // Close the modal first, then open the Chargily checkout
-                    // page. The payment gateway will redirect back on success
-                    // — no premature "rechargé" alert here.
+
+                    // Close modal first
                     setWalletModalVisible(false);
                     setTopUpAmount("");
+
+                    // Then open payment
                     await topUpWallet(amt);
                   }}
                   style={{

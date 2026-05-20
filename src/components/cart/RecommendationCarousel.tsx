@@ -174,7 +174,7 @@ export default function RecommendationCarousel({
 
             const result: any =
               await recommandationsApi.triggerForPanier(idPanier);
-
+            
             const panierIds =
               result?.productIds ?? result?.data?.productIds ?? [];
 
