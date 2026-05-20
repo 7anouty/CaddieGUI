@@ -96,6 +96,7 @@ interface CvScanResult {
       prixP: number;
       imageP?: string;
       barcode?: string;
+      categorie?: string;
     };
     allergenAlert?: {
       hasAllergen: boolean;
@@ -165,7 +166,7 @@ export function CartProvider({
       nomProduit: product.nomProduit,
       prixP: product.prixP,
       imageP: product.imageP,
-      categorie: "UNKNOWN",
+      categorie: product.categorie ?? "UNKNOWN",
       instock: "EN_STOCK",
     });
 
@@ -422,8 +423,7 @@ export function CartProvider({
     async (product: Product, weight?: number, qty: number = 1) => {
       if (
         product.category === "FRUITS_LEGUMES" &&
-        weight === undefined &&
-        isTablet
+        weight === undefined
       ) {
         setPendingWeightedProduct(product);
         return;
