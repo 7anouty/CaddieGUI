@@ -21,14 +21,12 @@ export default function PreferencesPopup() {
   const [selectedAllergies, setSelectedAllergies] = useState<Alergene[]>([]);
   const [selectedPreferences, setSelectedPreferences] = useState<PreferenceAlimentaire[]>([]);
   useEffect(() => {
-    if (!user) {
+    if (!user || user.role !== "client") {
       setVisible(false);
       return;
     }
-    const status = user.preferencesStatus;
-    if (!status || status === 'wait') {
-      setVisible(true);
-    } else if (isTablet && status === 'skip-phone') {
+    const status = user?.preferencesStatus;
+    if (!status || status === "wait") {
       setVisible(true);
     } else {
       setVisible(false);

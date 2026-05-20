@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { AppState, AppStateStatus } from "react-native";
 import { io, Socket } from "socket.io-client";
 import {
   CaddieSession,
@@ -16,7 +17,7 @@ import {
   loadPanierId,
   savePanierId,
 } from "../api/client";
-import { paniersApi } from "../api/paniers";
+import { extractPaniers, isActivePanier, paniersApi } from "../api/paniers";
 import { productsApi } from "../api/products";
 import { useDeviceType } from "../hooks/useDeviceType";
 
@@ -60,6 +61,9 @@ interface CartContextType {
 
   // CV scan — called by WebSocket when product is detected by camera
   addScannedProduct: (scannedData: CvScanResult) => void;
+
+  // Force a re-check of the active panier (e.g. after returning from another screen)
+  verifyActivePanier: () => Promise<void>;
 
   // Weight handling
   pendingWeightedProduct: Product | null;
@@ -190,6 +194,78 @@ export function CartProvider({
   // We initialize the socket once panierId is known. This replaces the socket
   // logic that was previously in _layout.tsx, and adds the product:detected
   // listener for CV scanning.
+
+  // ─── Active panier verification ─────────────────────────────────────────────
+  //
+  // Called whenever the app comes back to the foreground.
+  // Re-checks GET /paniers to ensure our current panierId is still ACTIVE.
+  // If it has been checked out or abandoned externally (e.g. cashier session),
+  // we resolve a new one and re-hydrate the cart.
+
+  const verifyActivePanier = useCallback(async () => {
+    if (!panierId) return;
+    try {
+      const raw: any = await paniersApi.getMine();
+      const paniers = extractPaniers(raw);
+
+      // Still ACTIVE — nothing to do
+      const stillActive = paniers.find(
+        (p) => p.idPanier === panierId && isActivePanier(p),
+      );
+      if (stillActive) {
+        console.debug("[Cart] Panier still ACTIVE:", panierId);
+        return;
+      }
+
+      // Our panier is gone or no longer ACTIVE
+      console.warn(
+        "[Cart] Current panier is no longer ACTIVE — re-resolving",
+        panierId,
+      );
+      await clearPanierId();
+      setPanierId(null);
+      setCart([]);
+
+      // Check if backend already has another ACTIVE one (e.g. new QR scan)
+      const newActive = paniers.find(isActivePanier);
+      if (newActive?.idPanier) {
+        console.debug("[Cart] Switching to new ACTIVE panier:", newActive.idPanier);
+        await savePanierId(newActive.idPanier);
+        setPanierId(newActive.idPanier);
+        await hydrateCart(newActive.idPanier);
+        return;
+      }
+
+      // No ACTIVE panier at all — create a fresh one
+      const created: any = await paniersApi.create(
+        caddieSession?.idCaddie ? { idCaddie: caddieSession.idCaddie } : {},
+      );
+      const newId =
+        created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
+      if (newId) {
+        console.debug("[Cart] Created fresh panier after stale detection:", newId);
+        await savePanierId(newId);
+        setPanierId(newId);
+      }
+    } catch (err) {
+      console.warn("[Cart] verifyActivePanier error:", err);
+    }
+  }, [panierId, caddieSession?.idCaddie, hydrateCart]);
+
+  // ─── AppState listener — re-verify when app comes to foreground ──────────────
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener(
+      "change",
+      (nextState: AppStateStatus) => {
+        if (nextState === "active") {
+          console.debug("[Cart] App foregrounded — verifying active panier");
+          verifyActivePanier();
+        }
+      },
+    );
+    return () => subscription.remove();
+  }, [verifyActivePanier]);
 
   useEffect(() => {
     if (!panierId) return;
@@ -406,32 +482,41 @@ export function CartProvider({
     // Fast path: an ACTIVE panier is known from SecureStore
     const persisted = await loadPanierId();
     if (persisted) {
-      // Verify it still exists and is ACTIVE on the backend
+      // Verify it still exists and is ACTIVE on the backend via GET /paniers
       try {
-        const p: any = await paniersApi.getById(persisted);
-        if (p?.status === "ACTIVE" && !p?.idOrder && !p?.orderId) {
+        const raw: any = await paniersApi.getMine();
+        const paniers = extractPaniers(raw);
+        const match = paniers.find(
+          (p) => p.idPanier === persisted && isActivePanier(p),
+        );
+        if (match) {
+          console.debug("[Cart] SecureStore panier confirmed ACTIVE:", persisted);
           return persisted;
         }
-        // Stale — fall through to discover/create
+        // Stale or checked-out — fall through
+        console.debug("[Cart] Persisted panier is no longer ACTIVE, re-resolving");
         await clearPanierId();
       } catch {
         await clearPanierId();
       }
     }
 
-    // Discover from backend
-    const mine: any = await paniersApi.getMine();
-    const paniers: any[] = Array.isArray(mine) ? mine : (mine?.data ?? []);
-    const active = paniers.find(
-      (p: any) => p.status === "ACTIVE" && !p.idOrder && !p.orderId,
-    );
-
-    if (active?.idPanier) {
-      await savePanierId(active.idPanier);
-      return active.idPanier;
+    // Discover ACTIVE panier from GET /paniers
+    try {
+      const raw: any = await paniersApi.getMine();
+      const paniers = extractPaniers(raw);
+      const active = paniers.find(isActivePanier);
+      if (active?.idPanier) {
+        console.debug("[Cart] Found ACTIVE panier from backend:", active.idPanier);
+        await savePanierId(active.idPanier);
+        return active.idPanier;
+      }
+    } catch (err) {
+      console.warn("[Cart] GET /paniers failed:", err);
     }
 
-    // Create a new one
+    // No ACTIVE panier — create a fresh one
+    console.debug("[Cart] No ACTIVE panier found — creating new one");
     const created: any = await paniersApi.create(idCaddie ? { idCaddie } : {});
     const newId =
       created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
@@ -697,6 +782,7 @@ export function CartProvider({
         totalPrice,
         clearCart,
         addScannedProduct,
+        verifyActivePanier,
         pendingWeightedProduct,
         setPendingWeightedProduct,
         confirmWeight,

@@ -193,18 +193,6 @@ function ProductCard({
           {product.name}
         </Text>
 
-        {/* Unit */}
-        <Text
-          style={{
-            color: theme.muted,
-            fontSize: isTablet ? 12 : 11,
-            textAlign: "center",
-            marginBottom: 4,
-          }}
-        >
-          {product.unit}
-        </Text>
-
         {/* Rating */}
         <View
           style={{
