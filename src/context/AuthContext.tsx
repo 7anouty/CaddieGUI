@@ -4,19 +4,19 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from "expo-secure-store";
 import {
-    createContext,
-    ReactNode,
-    useCallback,
-    useContext,
-    useEffect,
-    useRef,
-    useState,
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
 } from "react";
 import {
-    loadAuthToken,
-    setAuthToken,
-    setRefreshToken,
-    setTokensMemoryOnly,
+  loadAuthToken,
+  setAuthToken,
+  setRefreshToken,
+  setTokensMemoryOnly,
 } from "../api/client";
 import { productsApi } from "../api/products";
 import { recommandationsApi } from "../api/recommandations";
@@ -49,6 +49,7 @@ type AuthContextType = {
   signIn: (
     username: string,
     password: string,
+    rememberMe?: boolean,
   ) => Promise<{ error?: string; role?: Role }>;
 
   signUp: (data: {
@@ -216,6 +217,31 @@ export function AuthProvider({
   }, []);
 
   // ─────────────────────────────────────────────
+  // PUSH NOTIFICATION REGISTRATION
+  // ─────────────────────────────────────────────
+  const registerForPushNotifications = async () => {
+    try {
+      if (!Device.isDevice) return; // simulator — skip
+      const { status: existing } = await Notifications.getPermissionsAsync();
+      let finalStatus = existing;
+      if (existing !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
+      if (finalStatus !== 'granted') return; // user denied
+      const tokenData = await Notifications.getExpoPushTokenAsync({
+        // projectId is read from app.json extra.eas.projectId automatically
+        // If you haven't set it yet in app.json, pass it explicitly:
+        // projectId: 'YOUR_EAS_PROJECT_ID',
+      });
+      await authApi.savePushToken(tokenData.data);
+    } catch (err) {
+      console.warn('[Push] Failed to register push token:', err);
+      // Never fail the login flow because of this
+    }
+  };
+
+  // ─────────────────────────────────────────────
   // SIGN IN
   // ─────────────────────────────────────────────
 
@@ -319,34 +345,7 @@ export function AuthProvider({
       setIsAuthenticated(true);
 
       walkoutSocket.connect(token);
-      // ─────────────────────────────────────────────
-  // PUSH NOTIFICATION REGISTRATION
-  // ─────────────────────────────────────────────
-  const registerForPushNotifications = async () => {
-    try {
-      if (!Device.isDevice) return; // simulator — skip
-      const { status: existing } = await Notifications.getPermissionsAsync();
-      let finalStatus = existing;
-      if (existing !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-      if (finalStatus !== 'granted') return; // user denied
-      const tokenData = await Notifications.getExpoPushTokenAsync({
-        // projectId is read from app.json extra.eas.projectId automatically
-        // If you haven't set it yet in app.json, pass it explicitly:
-        // projectId: 'YOUR_EAS_PROJECT_ID',
-      });
-      await authApi.savePushToken(tokenData.data);
-    } catch (err) {
-      console.warn('[Push] Failed to register push token:', err);
-      // Never fail the login flow because of this
-    }
-  };
 
-  // ─────────────────────────────────────────────────────────────
-  // PROVIDER VALUE
-  // ───────────────────────────────────────────────────────────
       if (resolvedRole === 'client') {
         registerForPushNotifications().catch(() => {});
       }
@@ -363,9 +362,9 @@ export function AuthProvider({
     }
   };
 
-  const signIn = async (username: string, password: string) => {
+  const signIn = async (username: string, password: string, rememberMe: boolean = false) => {
     try {
-      const res = await authApi.login(username, password);
+      const res = await authApi.login(username, password, rememberMe);
       const payload = res.data?.data ?? res.data ?? res;
 
       const user = payload.user;
@@ -717,8 +716,3 @@ export function AuthProvider({
 // HOOK
 // ─────────────────────────────────────────────────────────────
 
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
-  return ctx;
-}

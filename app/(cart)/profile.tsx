@@ -1,4 +1,5 @@
 import Header from "@/src/components/Header";
+import { paymentsApi } from "@/src/api/payments";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
@@ -6,11 +7,12 @@ import { usePurchaseHistory } from "@/src/hooks/usePurchaseHistory";
 import { C } from "@/src/theme";
 import { formatDA, formatDate } from "@/src/utils/format";
 import { Feather } from "@expo/vector-icons";
+import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, Text, TouchableOpacity, View, Modal, Platform, TextInput, KeyboardAvoidingView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Svg, {
@@ -69,9 +71,41 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function CartProfileScreen() {
   const { t } = useTranslation();
-  const { client, utilisateur, signOut, walletBalance } = useAuth();
+  const { client, utilisateur, signOut, walletBalance, refreshClient } = useAuth();
+
+  const topUpWallet = async (amount: number) => {
+    try {
+      const res: any = await paymentsApi.walletTopUp(amount);
+      const checkoutUrl: string = res?.checkoutUrl;
+
+      if (!checkoutUrl) {
+        Alert.alert("Erreur", "Aucune URL de paiement reçue. Réessayez.");
+        return;
+      }
+
+      await WebBrowser.openBrowserAsync(checkoutUrl);
+
+      // Wait for webhook processing
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      // Check / refresh wallet balance
+      await refreshClient();
+
+      Alert.alert(
+        "✓ Recharge Réussie!",
+        `${amount.toLocaleString("fr-FR")} DA a été ajouté à votre portefeuille.`,
+      );
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ??
+        "Impossible de lancer le rechargement. Vérifiez votre connexion.";
+      Alert.alert("Erreur", msg);
+    }
+  };
 
   const displayPoints = client?.points ?? 0;
+  const [walletModalVisible, setWalletModalVisible] = React.useState(false);
+  const [topUpAmount, setTopUpAmount] = React.useState("");
   const { theme, isDark } = useTheme();
   const { isTablet } = useDeviceType();
   const router = useRouter();
@@ -471,25 +505,7 @@ export default function CartProfileScreen() {
 
             <TouchableOpacity
               onPress={() => {
-                Alert.prompt(
-                  t("wallet.topUp"),
-                  t("wallet.topUpDesc"),
-                  [
-                    { text: t("common.cancel"), style: "cancel" },
-                    {
-                      text: t("wallet.addMoney"),
-                      onPress: async (val: any) => {
-                        const amount = parseInt(val || "0");
-                        if (amount > 0) {
-                          await topUpWallet(amount);
-                        }
-                      },
-                    },
-                  ],
-                  "plain-text",
-                  "",
-                  "number-pad",
-                );
+                setWalletModalVisible(true);
               }}
               style={{
                 backgroundColor: "#059669",
@@ -766,6 +782,199 @@ export default function CartProfileScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Modal Recharge Wallet */}
+      <Modal
+        visible={walletModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setWalletModalVisible(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.6)",
+            justifyContent: "center",
+            padding: 24,
+          }}
+        >
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
+            <View
+              style={{
+                backgroundColor: theme.card,
+                borderRadius: 32,
+                padding: 24,
+                shadowColor: "#000",
+                shadowOpacity: 0.2,
+                shadowRadius: 15,
+                elevation: 10,
+                width: isTablet ? 450 : "100%",
+                alignSelf: "center",
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 24,
+                }}
+              >
+                <Text
+                  style={{
+                    color: theme.ink,
+                    fontSize: 20,
+                    fontWeight: "900",
+                  }}
+                >
+                  Recharger mon Wallet
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setWalletModalVisible(false)}
+                >
+                  <Feather name="x" size={24} color={theme.muted} />
+                </TouchableOpacity>
+              </View>
+
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: 13,
+                  fontWeight: "700",
+                  marginBottom: 16,
+                }}
+              >
+                SÉLECTIONNER UN MONTANT
+              </Text>
+
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: 12,
+                  marginBottom: 24,
+                }}
+              >
+                {["1000", "2000", "5000", "10000"].map((amt) => (
+                  <TouchableOpacity
+                    key={amt}
+                    onPress={() => setTopUpAmount(amt)}
+                    style={{
+                      flex: 1,
+                      minWidth: "45%",
+                      paddingVertical: 14,
+                      borderRadius: 16,
+                      borderWidth: 2,
+                      borderColor:
+                        topUpAmount === amt ? theme.brand : theme.border,
+                      backgroundColor:
+                        topUpAmount === amt ? theme.brandSoft : theme.bg,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: topUpAmount === amt ? theme.brand : theme.ink,
+                        fontSize: 16,
+                        fontWeight: "900",
+                      }}
+                    >
+                      {amt} DA
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: 13,
+                  fontWeight: "700",
+                  marginBottom: 8,
+                }}
+              >
+                MONTANT PERSONNALISÉ
+              </Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  backgroundColor: theme.bg,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  paddingHorizontal: 16,
+                  marginBottom: 32,
+                }}
+              >
+                <Text
+                  style={{
+                    color: theme.muted,
+                    fontSize: 18,
+                    fontWeight: "800",
+                  }}
+                >
+                  DA
+                </Text>
+                <TextInput
+                  style={{
+                    flex: 1,
+                    height: 60,
+                    marginLeft: 12,
+                    color: theme.ink,
+                    fontSize: 20,
+                    fontWeight: "900",
+                  }}
+                  placeholder="0.00"
+                  placeholderTextColor={theme.muted + "80"}
+                  keyboardType="numeric"
+                  value={topUpAmount}
+                  onChangeText={setTopUpAmount}
+                />
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={async () => {
+                  const amt = parseFloat(topUpAmount);
+                  if (isNaN(amt) || amt <= 0) {
+                    Alert.alert(
+                      "Erreur",
+                      "Veuillez entrer un montant valide.",
+                    );
+                    return;
+                  }
+
+                  // Close modal first
+                  setWalletModalVisible(false);
+                  setTopUpAmount("");
+
+                  // Then open payment
+                  await topUpWallet(amt);
+                }}
+                style={{
+                  backgroundColor: theme.brand,
+                  borderRadius: 20,
+                  paddingVertical: 18,
+                  alignItems: "center",
+                  shadowColor: theme.brand,
+                  shadowOpacity: 0.3,
+                  shadowRadius: 10,
+                  elevation: 5,
+                }}
+              >
+                <Text
+                  style={{ color: "white", fontSize: 16, fontWeight: "900" }}
+                >
+                  Confirmer la recharge
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

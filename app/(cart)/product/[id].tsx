@@ -973,30 +973,7 @@ export default function ProductDetailScreen() {
                   </View>
                 )}
 
-                {product.weight && (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      backgroundColor: theme.input,
-                      paddingHorizontal: 16,
-                      paddingVertical: 8,
-                      borderRadius: 12,
-                      gap: 6,
-                    }}
-                  >
-                    <Feather name="anchor" size={14} color={theme.muted} />
-                    <Text
-                      style={{
-                        color: theme.ink,
-                        fontSize: 14,
-                        fontWeight: "800",
-                      }}
-                    >
-                      {product.weight}
-                    </Text>
-                  </View>
-                )}
+
               </View>
             )}
 
@@ -1418,7 +1395,7 @@ export default function ProductDetailScreen() {
               </View>
             )}
 
-            {(product.location || product.weight) && (
+            {product.location && (
               <View
                 style={{
                   flexDirection: "row",
@@ -1428,19 +1405,6 @@ export default function ProductDetailScreen() {
                   flexWrap: "wrap",
                 }}
               >
-                {product.location && (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      backgroundColor: theme.brandSoft,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 10,
-                      gap: 4,
-                    }}
-                  >
-                    <Feather name="map-pin" size={12} color={theme.brand} />
                     <Text
                       style={{
                         color: theme.brand,
@@ -1452,25 +1416,6 @@ export default function ProductDetailScreen() {
                     </Text>
                   </View>
                 )}
-
-                {product.weight && (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      backgroundColor: theme.input,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 10,
-                      gap: 4,
-                    }}
-                  >
-                    <Feather name="anchor" size={12} color={theme.muted} />
-                    <Text
-                      style={{
-                        color: theme.ink,
-                        fontSize: 12,
-                        fontWeight: "800",
                       }}
                     >
                       {product.weight}
