@@ -314,6 +314,7 @@ export default function CashierScreen() {
     setIsCheckingOut(true);
 
     try {
+      // ── PATH A: Smart cart — panier already exists on backend ──────────────
       if (panierId) {
         const checkoutResult = await paniersApi.checkoutPanier(panierId);
         const idRecu: string | undefined =
@@ -335,7 +336,45 @@ export default function CashierScreen() {
         return;
       }
 
+      // ── PATH B: Manual sale — create panier, add items, cashier-checkout ───
+
+      // 1. Create a new panier, optionally linked to the identified client
+      const created: any = await paniersApi.create(
+        client?.idUtilisateur ? { idClient: client.idUtilisateur } : {},
+      );
+      const newPanierId: string =
+        created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
+
+      if (!newPanierId) throw new Error("Impossible de créer le panier.");
+
+      // 2. Add every item to the panier
+      await Promise.all(
+        items.map((item) =>
+          paniersApi.addItem(newPanierId, {
+            idProduit: item.productId,
+            qte: item.qty,
+          }),
+        ),
+      );
+
+      // 3. Cashier checkout — persists the sale and returns a receipt
+      const checkoutResult = await paniersApi.cashierCheckout(newPanierId, {
+  idClient: client?.idUtilisateur ?? "",
+  items: items.map((item) => ({
+    idProduit: item.productId,
+    qte: item.qty,
+    prixUnitaire: item.unitPrice,
+  })),
+});
       const record = buildPurchaseRecord({ items, paymentMethod, fromSmartCart: false });
+      if (checkoutResult?.idRecu) (record as any).id = checkoutResult.idRecu;
+      if (checkoutResult?.pointsEarned) (record as any).pointsGagnes = checkoutResult.pointsEarned;
+      if (checkoutResult?.discountApplied > 0) {
+        (record as any).reduction = checkoutResult.discountApplied;
+        (record as any).total = checkoutResult.finalPrice ?? total;
+        (record as any).sousTotal = checkoutResult.subtotal ?? subtotal;
+      }
+
       router.replace({
         pathname: "/(cashier)/receipt" as any,
         params: { record: JSON.stringify(record), clientName: clientName ?? "Client anonyme" },
