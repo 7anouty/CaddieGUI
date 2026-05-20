@@ -13,12 +13,14 @@
     },
     "android": {
       "permissions": [
-        "BLUETOOTH",
-        "BLUETOOTH_ADMIN",
-        "BLUETOOTH_ADVERTISE",
-        "BLUETOOTH_CONNECT",
-        "ACCESS_FINE_LOCATION"
-      ],
+  "BLUETOOTH",
+  "BLUETOOTH_ADMIN",
+  "BLUETOOTH_ADVERTISE",
+  "BLUETOOTH_CONNECT",
+  "ACCESS_FINE_LOCATION",
+  "RECEIVE_BOOT_COMPLETED",
+  "android.permission.POST_NOTIFICATIONS"
+],
       "backgroundColor": "#00000000",
       "fullScreenIntent": true,
       "adaptiveIcon": {
@@ -36,7 +38,7 @@
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": ".assets/images/7anouty-dev-logo.png"
     },
     "plugins": [
       "expo-router",
@@ -52,7 +54,14 @@
           }
         }
       ],
-      "react-native-ble-plx"
+      "react-native-ble-plx",
+      [
+        "expo-notifications",
+    {
+      "icon": "./assets/icons/app.png",
+      "color": "#ffffff",
+      "androidMode": "default"
+    }]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -28,7 +28,6 @@ export type Alergene =
   | "Lactose"
   | "Sucre"
   | "Noix"
-  | "Soja"
   | "Poisson";
 
 export type Composant =

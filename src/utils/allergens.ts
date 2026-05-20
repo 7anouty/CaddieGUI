@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+
 // Backend Composants enum values and their display labels
 export const COMPOSANT_LABELS: Record<string, string> = {
   EAU: "Eau",
@@ -34,6 +36,80 @@ export function checkAllergens(
 
   if (matching.length > 0) {
     return { status: "warning", matchingIngredients: matching };
+  }
+
+  return { status: "safe", matchingIngredients: [] };
+}
+
+// Checks product using raw ingredientKeys for fully language-agnostic robust matching
+export function checkProductAllergens(
+  product: any,
+  userAllergies: string[],
+): AllergenCheckResult {
+  if (!product) {
+    return { status: "safe", matchingIngredients: [] };
+  }
+
+  if (!userAllergies || !userAllergies.length) {
+    return { status: "safe", matchingIngredients: [] };
+  }
+
+  // Normalize user allergies to backend uppercase keys
+  const userAllergyKeys = userAllergies.map((a) => {
+    const upper = a.toUpperCase();
+    if (upper === "LACTOSE") return "LAIT"; // Lactose is stored/mapped as LAIT in backend
+    return upper;
+  });
+
+  // 1. Direct check using raw ingredient keys (completely language-agnostic!)
+  const productIngredientKeys = (product.ingredientKeys || []).map((k: string) => k.toUpperCase());
+
+  if (productIngredientKeys.length > 0) {
+    const matchingKeys = productIngredientKeys.filter((k: string) =>
+      userAllergyKeys.includes(k),
+    );
+
+    if (matchingKeys.length > 0) {
+      return {
+        status: "warning",
+        matchingIngredients: matchingKeys,
+      };
+    }
+    return { status: "safe", matchingIngredients: [] };
+  }
+
+  // 2. Fallback check using translated ingredients list (in case raw keys are empty)
+  const productIngredients = product.ingredients || [];
+  if (!productIngredients.length) {
+    return { status: "unknown", matchingIngredients: [] };
+  }
+
+  const matching = productIngredients.filter((ingredient: string) => {
+    const normIng = ingredient.toUpperCase();
+    return userAllergyKeys.some((allergyKey) => {
+      // Direct key match
+      if (normIng === allergyKey) return true;
+      // Multi-lingual translations check
+      const translationKeys = ["en", "fr", "ar"].map((lng) =>
+        i18n.t(`ingredients.${allergyKey}`, { lng })?.toUpperCase()
+      );
+      return translationKeys.includes(normIng);
+    });
+  });
+
+  if (matching.length > 0) {
+    return {
+      status: "warning",
+      matchingIngredients: matching.map((m) => {
+        // Find corresponding backend key for display purposes
+        return userAllergyKeys.find((allergyKey) => {
+          const translationKeys = ["en", "fr", "ar"].map((lng) =>
+            i18n.t(`ingredients.${allergyKey}`, { lng })?.toUpperCase()
+          );
+          return normIng === allergyKey || translationKeys.includes(m.toUpperCase());
+        }) || m;
+      }),
+    };
   }
 
   return { status: "safe", matchingIngredients: [] };

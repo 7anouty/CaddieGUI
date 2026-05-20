@@ -283,6 +283,7 @@ export default {
 
   "product.add_to_cart": "Add to Cart",
   "product.in_cart": "IN CART",
+  "product.placement": "Aisle",
 
   "product.toast_added_to_cart": "Added to cart",
   "product.toast_thanks_review": "Thank you for your review!",

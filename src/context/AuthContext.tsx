@@ -1,20 +1,22 @@
 import { authApi } from "@/src/api/auth";
 import { iotApi } from "@/src/api/iot";
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
 import * as SecureStore from "expo-secure-store";
 import {
-  createContext,
-  ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
+    createContext,
+    ReactNode,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
 } from "react";
 import {
-  loadAuthToken,
-  setAuthToken,
-  setRefreshToken,
-  setTokensMemoryOnly,
+    loadAuthToken,
+    setAuthToken,
+    setRefreshToken,
+    setTokensMemoryOnly,
 } from "../api/client";
 import { productsApi } from "../api/products";
 import { recommandationsApi } from "../api/recommandations";
@@ -147,7 +149,7 @@ export function AuthProvider({
             LAIT: "Lactose",
             SUCRE: "Sucre",
             NOIX: "Noix",
-            SOJA: "Soja",
+        
             POISSON: "Poisson",
             BIO: "Bio",
             VEGETARIEN: "Végétarien",
@@ -250,7 +252,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-        SOJA: "Soja",
+     
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",
@@ -317,6 +319,37 @@ export function AuthProvider({
       setIsAuthenticated(true);
 
       walkoutSocket.connect(token);
+      // ─────────────────────────────────────────────
+  // PUSH NOTIFICATION REGISTRATION
+  // ─────────────────────────────────────────────
+  const registerForPushNotifications = async () => {
+    try {
+      if (!Device.isDevice) return; // simulator — skip
+      const { status: existing } = await Notifications.getPermissionsAsync();
+      let finalStatus = existing;
+      if (existing !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
+      if (finalStatus !== 'granted') return; // user denied
+      const tokenData = await Notifications.getExpoPushTokenAsync({
+        // projectId is read from app.json extra.eas.projectId automatically
+        // If you haven't set it yet in app.json, pass it explicitly:
+        // projectId: 'YOUR_EAS_PROJECT_ID',
+      });
+      await authApi.savePushToken(tokenData.data);
+    } catch (err) {
+      console.warn('[Push] Failed to register push token:', err);
+      // Never fail the login flow because of this
+    }
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // PROVIDER VALUE
+  // ───────────────────────────────────────────────────────────
+      if (resolvedRole === 'client') {
+        registerForPushNotifications().catch(() => {});
+      }
 
       return { role: resolvedRole, user };
     } catch (err: any) {
@@ -375,7 +408,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-        SOJA: "Soja",
+    
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",
@@ -401,6 +434,10 @@ export function AuthProvider({
       setClient(mergedClient);
       setEmploye(user.employe ?? null);
       walkoutSocket.connect(token);
+
+       if (resolvedRole === 'client') {
+        registerForPushNotifications().catch(() => {});
+      }
 
       return { role: resolvedRole };
     } catch (err: any) {
@@ -473,7 +510,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-        SOJA: "Soja",
+      
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",
@@ -515,7 +552,7 @@ export function AuthProvider({
         Lactose: "LAIT",
         Sucre: "SUCRE",
         Noix: "NOIX",
-        Soja: "SOJA",
+      
         Poisson: "POISSON",
         Bio: "BIO",
         Végétarien: "VEGETARIEN",
@@ -546,7 +583,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-        SOJA: "Soja",
+    
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",

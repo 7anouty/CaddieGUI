@@ -24,7 +24,7 @@ const FIELDS: Field[] = [
   { key: 'numTelephone', label: 'Téléphone', icone: 'phone', placeholder: '0555123456', keyboardType: 'phone-pad' },
 ];
 
-const ALLERGIES: Alergene[] = ['Gluten', 'Lactose', 'Sucre', 'Noix', 'Soja', 'Poisson'];
+const ALLERGIES: Alergene[] = ['Gluten', 'Lactose', 'Sucre', 'Noix', 'Poisson'];
 const PREFERENCES: PreferenceAlimentaire[] = ['Bio', 'V\u00e9g\u00e9tarien', 'Sans colorant', 'Sans ar\u00f4me', 'Vegan'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^0[567][0-9]{8}$/;
@@ -43,7 +43,6 @@ const ALLERGY_LABELS: Record<string, Alergene> = {
   LACTOSE: 'Lactose',
   SUCRE: 'Sucre',
   NOIX: 'Noix',
-  SOJA: 'Soja',
   POISSON: 'Poisson',
 };
 

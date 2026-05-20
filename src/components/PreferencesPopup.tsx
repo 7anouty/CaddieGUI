@@ -10,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { Dimensions, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const ALLERGIES: Alergene[] = ['Gluten', 'Lactose', 'Sucre', 'Noix', 'Soja', 'Poisson'];
+const ALLERGIES: Alergene[] = ['Gluten', 'Lactose', 'Sucre', 'Noix', 'Poisson'];
 const PREFERENCES: PreferenceAlimentaire[] = ['Bio', 'Vegetarien', 'Vegan', 'Sans Colorant', 'Sans Arome'];
 
 export default function PreferencesPopup() {

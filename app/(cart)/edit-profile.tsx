@@ -35,7 +35,6 @@ const ALLERGIES: Alergene[] = [
   "Lactose",
   "Sucre",
   "Noix",
-  "Soja",
   "Poisson",
 ];
 
@@ -52,7 +51,6 @@ const allergyMap: Record<Alergene, string> = {
   Lactose: "LAIT",
   Sucre: "SUCRE",
   Noix: "NOIX",
-  Soja: "SOJA",
   Poisson: "POISSON",
 };
 
@@ -78,7 +76,6 @@ const ALLERGY_LABELS: Record<string, Alergene> = {
   LACTOSE: "Lactose",
   SUCRE: "Sucre",
   NOIX: "Noix",
-  SOJA: "Soja",
   POISSON: "Poisson",
 };
 

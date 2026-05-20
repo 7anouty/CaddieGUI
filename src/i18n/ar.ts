@@ -277,6 +277,7 @@ export default {
 
   "product.add_to_cart": "أضف إلى السلة",
   "product.in_cart": "في السلة",
+  "product.placement": "الرف",
 
   "product.toast_added_to_cart": "تمت الإضافة إلى السلة",
   "product.toast_thanks_review": "شكراً لتقييمك!",

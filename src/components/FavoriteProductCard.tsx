@@ -3,6 +3,9 @@ import { Product } from "@/src/data/products";
 import { Feather, FontAwesome } from "@expo/vector-icons";
 import React from "react";
 import { Dimensions, Image, Text, TouchableOpacity, View } from "react-native";
+import { useAuth } from "@/src/context/AuthContext";
+import { checkProductAllergens } from "@/src/utils/allergens";
+import { useTranslation } from "react-i18next";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const COLUMN_COUNT = 2;
@@ -27,6 +30,12 @@ export function FavoriteProductCard({
     theme,
     isDark,
 }: FavoriteProductCardProps) {
+    const { client } = useAuth();
+    const { t } = useTranslation();
+    const userAllergies = client?.allergies || [];
+    const allergenResult = checkProductAllergens(product, userAllergies);
+    const hasAllergenWarning = allergenResult.status === "warning";
+
     return (
         <TextureOverlay
             style={{
@@ -73,7 +82,7 @@ export function FavoriteProductCard({
                                 typeof product.icon === "string"
                                     ? (product.icon as any)
                                     : "package"
-                            }
+                             }
                             size={48}
                             color={theme.brand}
                         />
@@ -113,6 +122,59 @@ export function FavoriteProductCard({
                     <Text style={{ color: theme.muted, fontSize: 11, marginTop: 2 }}>
                         {product.unit}
                     </Text>
+
+                    {/* Placement Info */}
+                    {product.location && (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 4,
+                                marginTop: 6,
+                            }}
+                        >
+                            <Feather name="map-pin" size={10} color={theme.muted} />
+                            <Text
+                                style={{
+                                    fontSize: 9,
+                                    color: theme.muted,
+                                    fontWeight: "700",
+                                }}
+                            >
+                                {t("product.placement")}: {product.location}
+                            </Text>
+                        </View>
+                    )}
+
+                    {/* Allergen Alert */}
+                    {hasAllergenWarning && (
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                backgroundColor: theme.dangerSoft,
+                                borderRadius: 6,
+                                paddingHorizontal: 6,
+                                paddingVertical: 3,
+                                gap: 4,
+                                marginTop: 6,
+                                alignSelf: "stretch",
+                            }}
+                        >
+                            <FontAwesome name="exclamation-triangle" size={10} color={theme.danger} />
+                            <Text
+                                style={{
+                                    fontSize: 9,
+                                    color: theme.danger,
+                                    fontWeight: "800",
+                                    flex: 1,
+                                }}
+                                numberOfLines={1}
+                            >
+                                {t("scanner.alert")}: {allergenResult.matchingIngredients.map(key => t(`ingredients.${key.toUpperCase()}`, { defaultValue: key })).join(", ")}
+                            </Text>
+                        </View>
+                    )}
 
                     <View
                         style={{

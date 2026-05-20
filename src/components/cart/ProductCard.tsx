@@ -1,6 +1,7 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { CATEGORIES, Product } from "@/src/data/products";
+import { checkProductAllergens } from "@/src/utils/allergens";
 import { formatDA } from "@/src/utils/format";
 import { C } from "@/src/theme";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
@@ -43,6 +44,10 @@ function ProductCard({
   const { client, toggleFavorite } = useAuth();
   const router = useRouter();
   const { isTablet } = useDeviceType();
+
+  const userAllergies = client?.allergies || [];
+  const allergenResult = checkProductAllergens(product, userAllergies);
+  const hasAllergenWarning = allergenResult.status === "warning";
 
   const isFavorite = client?.favoris?.some(
     (f: any) => String(f.idProduit ?? f.id) === String(product.id),
@@ -241,6 +246,62 @@ function ProductCard({
             ({product.nombreAvis || 0})
           </Text>
         </View>
+
+        {/* Placement Info */}
+        {product.location && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
+              marginBottom: 6,
+            }}
+          >
+            <Ionicons name="location-outline" size={12} color={theme.muted} />
+            <Text
+              style={{
+                fontSize: 10,
+                color: theme.muted,
+                fontWeight: "700",
+              }}
+            >
+              {t("product.placement")}: {product.location}
+            </Text>
+          </View>
+        )}
+
+        {/* Allergen Alert */}
+        {hasAllergenWarning && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: theme.dangerSoft,
+              borderRadius: 8,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              gap: 4,
+              marginBottom: 8,
+              alignSelf: "center",
+              maxWidth: "90%",
+            }}
+          >
+            <Ionicons name="warning" size={11} color={theme.danger} />
+            <Text
+              style={{
+                fontSize: 9,
+                color: theme.danger,
+                fontWeight: "800",
+                textAlign: "center",
+              }}
+              numberOfLines={1}
+            >
+              {t("scanner.alert")}: {allergenResult.matchingIngredients.map(key => t(`ingredients.${key.toUpperCase()}`, { defaultValue: key })).join(", ")}
+            </Text>
+          </View>
+        )}
 
         {/* Price */}
         <View

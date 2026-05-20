@@ -111,6 +111,7 @@ export type Product = {
   glucides?: number;
   lipides?: number;
   ingredients: string[];
+  ingredientKeys?: string[];
   preferences?: string[];
   rating: number;
   nombreAvis: number;
@@ -175,6 +176,9 @@ export function mapBackendProduct(raw: any): Product {
         const key = i?.toUpperCase?.();
         return i18n.t(`ingredients.${key}`) || i;
       })
+      : [],
+    ingredientKeys: Array.isArray(raw.ingredients)
+      ? raw.ingredients.filter(Boolean).map((i: string) => i.toUpperCase())
       : [],
     preferences: raw.labelsAlimentaires ?? [],
     rating: Number(raw.noteGenerale ?? 0),

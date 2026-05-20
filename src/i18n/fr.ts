@@ -393,6 +393,7 @@ export default {
 
   "product.add_to_cart": "Ajouter au panier",
   "product.in_cart": "DANS LE PANIER",
+  "product.placement": "Rayon",
 
   "product.toast_added_to_cart": "Ajouté au panier",
   "product.toast_thanks_review": "Merci pour votre avis !",

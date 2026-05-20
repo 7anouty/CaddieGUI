@@ -1,4 +1,4 @@
-import api, { API_URL } from './client';
+import api from './client';
 
 export const authApi = {
   login: (username: string, password: string, rememberMe?: boolean) =>
@@ -21,4 +21,7 @@ export const authApi = {
     api.post('/auth/refresh', { refreshToken }),
 
   logout: () => api.post('/auth/logout'),
+
+  savePushToken: (token: string) =>
+    api.patch('/auth/push-token', { expoPushToken: token }),
 };

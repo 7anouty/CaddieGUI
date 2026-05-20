@@ -10,9 +10,18 @@ import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { useOrientationLock } from "@/src/hooks/useOrientationLock";
 import "@/src/i18n";
 import * as NavigationBar from "expo-navigation-bar";
-import { Redirect, Stack } from "expo-router";
+import * as Notifications from 'expo-notifications';
+import { Stack, useRouter } from "expo-router";
 import React, { useEffect } from "react";
 import { Platform, View } from "react-native";
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 if (Platform.OS === "android") {
   NavigationBar.setPositionAsync("absolute").then(() => {
@@ -82,6 +91,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 function AppProviders({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, userId, role } = useAuth();
   const { isTablet } = useDeviceType();
+  const router = useRouter();
 
   useEffect(() => {
     const initAuth = async () => {
@@ -89,6 +99,21 @@ function AppProviders({ children }: { children: React.ReactNode }) {
       if (token) setAuthToken(token);
     };
     initAuth();
+  }, []);
+
+  // Handle notification taps — navigate to the offre
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const offreId = response.notification.request.content.data?.offreId;
+        if (offreId) {
+          router.push('/(tabs)/offre' as any);
+        } else {
+          router.push('/(tabs)/offre' as any);
+        }
+      }
+    );
+    return () => subscription.remove();
   }, []);
 
   return (

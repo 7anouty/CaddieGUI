@@ -1,4 +1,5 @@
 import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
+import { checkProductAllergens } from "@/src/utils/allergens";
 import { recommandationsApi } from "@/src/api/recommandations";
 import { RatingStars } from "@/src/components/RatingStars";
 import {
@@ -39,6 +40,12 @@ function RelatedProductCard({
   onAddToCart: () => void;
   theme: any;
 }) {
+  const { client } = useAuth();
+  const { t } = useTranslation();
+  const userAllergies = client?.allergies || [];
+  const allergenResult = checkProductAllergens(product, userAllergies);
+  const hasAllergenWarning = allergenResult.status === "warning";
+
   return (
     <TouchableOpacity
       activeOpacity={0.9}
@@ -88,6 +95,47 @@ function RelatedProductCard({
         >
           {product.name}
         </Text>
+
+        {/* Placement Info */}
+        {product.location && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2 }}>
+            <Feather name="map-pin" size={8} color={theme.muted} />
+            <Text style={{ color: theme.muted, fontSize: 8, fontWeight: "700" }}>
+              {product.location}
+            </Text>
+          </View>
+        )}
+
+        {/* Allergen Alert */}
+        {hasAllergenWarning && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: theme.dangerSoft,
+              borderRadius: 4,
+              paddingHorizontal: 4,
+              paddingVertical: 1,
+              gap: 2,
+              marginTop: 3,
+              alignSelf: "flex-start",
+              maxWidth: "100%",
+            }}
+          >
+            <Feather name="alert-triangle" size={8} color={theme.danger} />
+            <Text
+              style={{
+                fontSize: 7,
+                color: theme.danger,
+                fontWeight: "900",
+              }}
+              numberOfLines={1}
+            >
+              {allergenResult.matchingIngredients.map(key => t(`ingredients.${key.toUpperCase()}`, { defaultValue: key })).join(", ")}
+            </Text>
+          </View>
+        )}
+
         <View
           style={{
             flexDirection: "row",
@@ -202,6 +250,10 @@ export default function ProductDetailScreen() {
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
   const { client, role, toggleFavorite, rateProduct: authRateProduct, userRatings } = useAuth();
+
+  const userAllergies = client?.allergies || [];
+  const allergenResult = checkProductAllergens(product, userAllergies);
+  const hasAllergenWarning = allergenResult.status === "warning";
 
   // ── Optimistic Favorite State ──────────────────────────────────────────────
   const [optimisticFavorite, setOptimisticFavorite] = useState<boolean | null>(null);
@@ -835,6 +887,119 @@ export default function ProductDetailScreen() {
               </View>
             </View>
 
+            {hasAllergenWarning && (
+              <View
+                style={{
+                  backgroundColor: theme.dangerSoft,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: theme.danger,
+                  padding: 20,
+                  marginBottom: 24,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 16,
+                }}
+              >
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: "rgba(239, 68, 68, 0.15)",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                >
+                  <Feather name="alert-triangle" size={24} color={theme.danger} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: theme.danger,
+                      fontSize: 16,
+                      fontWeight: "900",
+                      marginBottom: 4,
+                    }}
+                  >
+                    {t("scanner.allergenWarning")}
+                  </Text>
+                  <Text
+                    style={{
+                      color: theme.ink,
+                      fontSize: 14,
+                      fontWeight: "600",
+                      lineHeight: 20,
+                    }}
+                  >
+                    {t("cart.containsAllergens", { allergens: allergenResult.matchingIngredients.map(key => t(`ingredients.${key.toUpperCase()}`, { defaultValue: key })).join(", ") })}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {(product.location || product.weight) && (
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: 12,
+                  marginBottom: 24,
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                {product.location && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: theme.brandSoft,
+                      paddingHorizontal: 16,
+                      paddingVertical: 8,
+                      borderRadius: 12,
+                      gap: 6,
+                    }}
+                  >
+                    <Feather name="map-pin" size={14} color={theme.brand} />
+                    <Text
+                      style={{
+                        color: theme.brand,
+                        fontSize: 14,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {t("product.placement")}: {product.location}
+                    </Text>
+                  </View>
+                )}
+
+                {product.weight && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: theme.input,
+                      paddingHorizontal: 16,
+                      paddingVertical: 8,
+                      borderRadius: 12,
+                      gap: 6,
+                    }}
+                  >
+                    <Feather name="anchor" size={14} color={theme.muted} />
+                    <Text
+                      style={{
+                        color: theme.ink,
+                        fontSize: 14,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {product.weight}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
             <Text
               style={{
                 color: theme.muted,
@@ -1201,6 +1366,119 @@ export default function ProductDetailScreen() {
                 }}
               />
             </View>
+
+            {hasAllergenWarning && (
+              <View
+                style={{
+                  backgroundColor: theme.dangerSoft,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: theme.danger,
+                  padding: 16,
+                  marginTop: 20,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                }}
+              >
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: "rgba(239, 68, 68, 0.15)",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                >
+                  <Feather name="alert-triangle" size={20} color={theme.danger} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: theme.danger,
+                      fontSize: 14,
+                      fontWeight: "900",
+                      marginBottom: 2,
+                    }}
+                  >
+                    {t("scanner.allergenWarning")}
+                  </Text>
+                  <Text
+                    style={{
+                      color: theme.ink,
+                      fontSize: 12,
+                      fontWeight: "600",
+                      lineHeight: 18,
+                    }}
+                  >
+                    {t("cart.containsAllergens", { allergens: allergenResult.matchingIngredients.map(key => t(`ingredients.${key.toUpperCase()}`, { defaultValue: key })).join(", ") })}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {(product.location || product.weight) && (
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: 8,
+                  marginTop: 16,
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                {product.location && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: theme.brandSoft,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                      gap: 4,
+                    }}
+                  >
+                    <Feather name="map-pin" size={12} color={theme.brand} />
+                    <Text
+                      style={{
+                        color: theme.brand,
+                        fontSize: 12,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {t("product.placement")}: {product.location}
+                    </Text>
+                  </View>
+                )}
+
+                {product.weight && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: theme.input,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                      gap: 4,
+                    }}
+                  >
+                    <Feather name="anchor" size={12} color={theme.muted} />
+                    <Text
+                      style={{
+                        color: theme.ink,
+                        fontSize: 12,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {product.weight}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
 
             <Text
               style={{

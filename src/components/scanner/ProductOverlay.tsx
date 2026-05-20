@@ -89,16 +89,8 @@ export default function ProductOverlay({
     const isWarning = allergenStatus === "warning";
     const isSafe = allergenStatus === "safe";
 
-    // Labels for display
-    const COMPOSANT_LABELS: Record<string, string> = {
-        EAU: "Eau",
-        SUCRE: "Sucre",
-        AROME: "Arome",
-        COLORANT: "Colorant",
-    };
-
     const displayAllergens = matchingAllergens.map(
-        (a) => COMPOSANT_LABELS[a] || a,
+        (a) => t(`ingredients.${a.toUpperCase()}`, { defaultValue: a }),
     );
 
     return (

@@ -9,7 +9,7 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { UserCtx } from "@/src/context/UserContext";
 import { mapBackendProduct, Product } from "@/src/data/products";
 import { C } from "@/src/theme";
-import { checkAllergens } from "@/src/utils/allergens";
+import { checkProductAllergens } from "@/src/utils/allergens";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
@@ -76,22 +76,9 @@ export default function ScannerScreen() {
 
                 // Check allergens
                 const userAllergies = userCtx?.client?.allergies ?? [];
-                const allergiesStr = userAllergies.map((a) => String(a));
-                const ingredientsStr = (product.ingredients ?? []).map((i) =>
-                    String(i),
-                );
-
-                if (ingredientsStr.length === 0) {
-                    setAllergenStatus("unknown");
-                    setMatchingAllergens([]);
-                } else if (allergiesStr.length === 0) {
-                    setAllergenStatus("safe");
-                    setMatchingAllergens([]);
-                } else {
-                    const result = checkAllergens(ingredientsStr, allergiesStr);
-                    setAllergenStatus(result.status);
-                    setMatchingAllergens(result.matchingIngredients);
-                }
+                const result = checkProductAllergens(product, userAllergies);
+                setAllergenStatus(result.status);
+                setMatchingAllergens(result.matchingIngredients);
             } catch {
                 // Product not found or network error -- ignore silently
             }

@@ -20,6 +20,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAuth } from "@/src/context/AuthContext";
+import { checkProductAllergens } from "@/src/utils/allergens";
 
 const { width } = Dimensions.get("window");
 
@@ -80,6 +82,12 @@ function RecProductCard({
   onAddToCart: () => void;
   theme: any;
 }) {
+  const { client } = useAuth();
+  const { t } = useTranslation();
+  const userAllergies = client?.allergies || [];
+  const allergenResult = checkProductAllergens(product, userAllergies);
+  const hasAllergenWarning = allergenResult.status === "warning";
+
   const outOfStock = product.inStock === StockStatus.RUPTURE;
   const lowStock = product.inStock === StockStatus.STOCK_FAIBLE;
 
@@ -164,6 +172,59 @@ function RecProductCard({
             </View>
           )}
         </View>
+
+        {/* Placement Info */}
+        {product.location && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              marginTop: 4,
+            }}
+          >
+            <Feather name="map-pin" size={12} color={theme.muted} />
+            <Text
+              style={{
+                fontSize: 11,
+                color: theme.muted,
+                fontWeight: "700",
+              }}
+            >
+              {t("product.placement")}: {product.location}
+            </Text>
+          </View>
+        )}
+
+        {/* Allergen Alert */}
+        {hasAllergenWarning && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: theme.dangerSoft,
+              borderRadius: 6,
+              paddingHorizontal: 6,
+              paddingVertical: 3,
+              gap: 4,
+              marginTop: 6,
+              alignSelf: "flex-start",
+              maxWidth: "100%",
+            }}
+          >
+            <Feather name="alert-triangle" size={11} color={theme.danger} />
+            <Text
+              style={{
+                fontSize: 10,
+                color: theme.danger,
+                fontWeight: "800",
+              }}
+              numberOfLines={1}
+            >
+              {t("scanner.alert")}: {allergenResult.matchingIngredients.map(key => t(`ingredients.${key.toUpperCase()}`, { defaultValue: key })).join(", ")}
+            </Text>
+          </View>
+        )}
 
         <View
           style={{
