@@ -1,6 +1,5 @@
-import PreferencesPopup from "@/src/components/PreferencesPopup";
 import WeightScaleModal from "@/src/components/cart/WeightScaleModal";
-import { CartProvider, useCart } from "@/src/context/CartContext";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -195,10 +194,8 @@ function WalkoutNavigator() {
 
 export default function CartLayout() {
   return (
-    <CartProvider>
-      <View style={{ flex: 1 }}>
-        <PreferencesPopup />
-        <WalkoutNavigator />
+    <View style={{ flex: 1 }}>
+      <WalkoutNavigator />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="profile" options={{ presentation: "transparentModal" }} />
@@ -230,7 +227,6 @@ export default function CartLayout() {
           />
         </Stack>
         <CartWeightModalRenderer />
-      </View>
-    </CartProvider>
+    </View>
   );
 }

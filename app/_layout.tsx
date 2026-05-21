@@ -1,307 +1,147 @@
-import PreferencesPopup from "@/src/components/PreferencesPopup";
-import WeightScaleModal from "@/src/components/cart/WeightScaleModal";
-import { CartProvider, useCart } from "@/src/context/CartContext";
-import { useTheme } from "@/src/context/ThemeContext";
+import "@/globals.css";
+import { loadAuthToken, setAuthToken } from "@/src/api/client";
+import { Skeleton } from "@/src/components/SkeletonLoader";
+import { AuthProvider, useAuth } from "@/src/context/AuthContext";
+import { CartProvider } from "@/src/context/CartContext";
+import { LoyaltyProvider } from "@/src/context/LoyaltyContext";
+import { ThemeProvider, useTheme } from "@/src/context/ThemeContext";
+import { UserProvider } from "@/src/context/UserContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
-import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useOrientationLock } from "@/src/hooks/useOrientationLock";
+import "@/src/i18n";
+import * as NavigationBar from "expo-navigation-bar";
+import * as Notifications from "expo-notifications";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Modal, Text, TouchableOpacity, View } from "react-native";
-import { io } from "socket.io-client";
+import React, { useEffect } from "react";
+import { Platform, View } from "react-native";
 
-const WS_URL = "https://hanouty-api-docs-ahsv.onrender.com/walkout";
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
-function CartWeightModalRenderer() {
-  const { pendingWeightedProduct, setPendingWeightedProduct, confirmWeight, caddieSession } = useCart();
-  const { isTablet } = useDeviceType();
+if (Platform.OS === "android") {
+  NavigationBar.setPositionAsync("absolute").then(() => {
+    NavigationBar.setBackgroundColorAsync("#00000000");
+    NavigationBar.setBehaviorAsync("overlay-swipe");
+  });
+}
+
+// ── Skeleton shown while auth token is being restored ────────────────────────
+function AuthLoadingSkeleton() {
   const { theme } = useTheme();
-
-  // ── PHONE: replace the live scale modal with a simple redirect message ──
-  if (!isTablet && pendingWeightedProduct) {
-    return (
-      <Modal
-        transparent
-        visible
-        animationType="fade"
-        onRequestClose={() => setPendingWeightedProduct(null)}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: "rgba(0,0,0,0.6)",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 32,
-          }}
-        >
-          <View
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 28,
-              overflow: "hidden",
-              width: "100%",
-              maxWidth: 400,
-              shadowColor: "#000",
-              shadowOpacity: 0.25,
-              shadowRadius: 20,
-              elevation: 16,
-            }}
-          >
-            {/* Branded banner */}
-            <View
-              style={{
-                backgroundColor: theme.brand,
-                paddingVertical: 28,
-                alignItems: "center",
-                gap: 12,
-              }}
-            >
-              <View
-                style={{
-                  width: 72,
-                  height: 72,
-                  borderRadius: 22,
-                  backgroundColor: "rgba(255,255,255,0.2)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <MaterialCommunityIcons name="scale-bathroom" size={38} color="#FFF" />
-              </View>
-              <Text
-                style={{
-                  color: "#FFF",
-                  fontSize: 19,
-                  fontWeight: "900",
-                  letterSpacing: 0.3,
-                  textAlign: "center",
-                  paddingHorizontal: 20,
-                }}
-              >
-                Article vendu au poids
-              </Text>
-            </View>
-
-            {/* Body */}
-            <View style={{ padding: 28, gap: 20 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  gap: 14,
-                  alignItems: "flex-start",
-                  backgroundColor: theme.brandSoft,
-                  borderRadius: 18,
-                  padding: 16,
-                }}
-              >
-                <Feather name="info" size={20} color={theme.brand} style={{ marginTop: 2 }} />
-                <Text
-                  style={{
-                    flex: 1,
-                    color: theme.ink,
-                    fontSize: 15,
-                    fontWeight: "700",
-                    lineHeight: 22,
-                  }}
-                >
-                  Passez à la caisse — le caissier possède un capteur de poids pour peser{" "}
-                  <Text style={{ color: theme.brand }}>{pendingWeightedProduct.name}</Text>.
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => setPendingWeightedProduct(null)}
-                style={{
-                  backgroundColor: theme.brand,
-                  borderRadius: 16,
-                  paddingVertical: 16,
-                  alignItems: "center",
-                  flexDirection: "row",
-                  justifyContent: "center",
-                  gap: 10,
-                }}
-              >
-                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 16 }}>
-                  Compris
-                </Text>
-                <Feather name="check" size={18} color="#FFF" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-    );
-  }
-
-  // ── TABLET: full live weight scale modal ──
   return (
-    <WeightScaleModal
-      product={pendingWeightedProduct}
-      idCaddie={caddieSession?.idCaddie ?? ""}
-      onConfirm={confirmWeight}
-      onClose={() => setPendingWeightedProduct(null)}
-    />
+    <View style={{ flex: 1, backgroundColor: theme.screen, paddingTop: 60, paddingHorizontal: 20, gap: 20 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <Skeleton width={120} height={28} borderRadius={10} />
+        <Skeleton width={44} height={44} borderRadius={22} />
+      </View>
+      <Skeleton width="100%" height={140} borderRadius={24} />
+      <Skeleton width={160} height={18} borderRadius={8} />
+      <View style={{ flexDirection: "row", gap: 14 }}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ gap: 8 }}>
+            <Skeleton width={140} height={110} borderRadius={20} />
+            <Skeleton width={100} height={12} borderRadius={6} />
+            <Skeleton width={60} height={12} borderRadius={6} />
+          </View>
+        ))}
+      </View>
+      <Skeleton width={140} height={18} borderRadius={8} />
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: 16, backgroundColor: theme.card }}>
+          <Skeleton width={52} height={52} borderRadius={14} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <Skeleton width="70%" height={13} borderRadius={6} />
+            <Skeleton width="45%" height={11} borderRadius={5} />
+          </View>
+          <Skeleton width={64} height={18} borderRadius={8} />
+        </View>
+      ))}
+    </View>
   );
 }
 
-function WalkoutNavigator() {
+// ── Gate: blocks children until auth token is restored ───────────────────────
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { isLoading } = useAuth();
+  if (isLoading) return <AuthLoadingSkeleton />;
+  return <>{children}</>;
+}
+
+// ── Wires up providers that need auth state ───────────────────────────────────
+function AuthDependentProviders({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, userId, role } = useAuth();
+  const { isTablet } = useDeviceType();
   const router = useRouter();
-  const { panierId, caddieSession, manualMode } = useCart();
-  const [walkoutAlert, setWalkoutAlert] = useState(false);
 
   useEffect(() => {
-    if (!panierId && !caddieSession?.idCaddie) return;
-
-    const socket = io(WS_URL, {
-      transports: ["websocket", "polling"],
-    });
-
-    socket.on("connect", () => {
-      console.log("[WS LAYOUT] Connected:", socket.id);
-      if (caddieSession?.idCaddie) {
-        socket.emit("walkout.subscribe", { idCaddie: caddieSession.idCaddie });
-      }
-    });
-
-    socket.on("walkout.result", (data) => {
-      console.log("[WS] walkout.result:", data);
-
-      // Manual mode: client added items manually → block auto-checkout, show alert
-      if (manualMode) {
-        setWalkoutAlert(true);
-        return;
-      }
-
-      if (data.status !== "success") {
-        console.warn("[WS] Walkout failed:", data.message);
-        return;
-      }
-      router.replace({
-        pathname: "/(cart)/checkout-success" as any,
-        params: {
-          idRecu: data.data?.idRecu,
-          numRecu: data.data?.numRecu ?? "REC-" + Date.now(),
-          total: String(data.data?.total ?? 0),
-          savings: "0",
-          date: data.emittedAt,
-        },
-      });
-    });
-
-    socket.on("connect_error", (err) => {
-      console.warn("[WS LAYOUT] Connection error:", err.message);
-    });
-
-    return () => {
-      socket.disconnect();
+    const initAuth = async () => {
+      const token = await loadAuthToken();
+      if (token) setAuthToken(token);
     };
-  }, [panierId, caddieSession?.idCaddie, manualMode]);
+    initAuth();
+  }, []);
 
-  if (!walkoutAlert) return null;
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const offreId = response.notification.request.content.data?.offreId;
+        if (offreId) router.push("/(tabs)/offre" as any);
+        else router.push("/(tabs)/offre" as any);
+      }
+    );
+    return () => subscription.remove();
+  }, []);
 
   return (
-    <Modal transparent visible animationType="fade">
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.65)",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 32,
-        }}
-      >
-        <View
-          style={{
-            backgroundColor: "#fff",
-            borderRadius: 28,
-            overflow: "hidden",
-            width: "100%",
-            maxWidth: 420,
-            shadowColor: "#000",
-            shadowOpacity: 0.3,
-            shadowRadius: 24,
-            elevation: 20,
-          }}
-        >
-          {/* Red banner */}
-          <View
-            style={{
-              backgroundColor: "#DC2626",
-              paddingVertical: 28,
-              alignItems: "center",
-              gap: 10,
-            }}
-          >
-            <Text style={{ fontSize: 44 }}>🛒</Text>
-            <Text
-              style={{
-                color: "#fff",
-                fontSize: 20,
-                fontWeight: "900",
-                letterSpacing: 0.3,
-                textAlign: "center",
-                paddingHorizontal: 16,
-              }}
-            >
-              Veuillez passer à la caisse
-            </Text>
-          </View>
-
-          {/* Body */}
-          <View style={{ padding: 28, gap: 16 }}>
-            <Text
-              style={{
-                color: "#374151",
-                fontSize: 15,
-                fontWeight: "600",
-                textAlign: "center",
-                lineHeight: 22,
-              }}
-            >
-              Des articles ont été ajoutés manuellement à votre panier. Merci de vous rendre à la caisse pour finaliser votre achat.
-            </Text>
-
-            <TouchableOpacity
-              onPress={() => setWalkoutAlert(false)}
-              style={{
-                backgroundColor: "#DC2626",
-                borderRadius: 16,
-                paddingVertical: 16,
-                alignItems: "center",
-                marginTop: 4,
-              }}
-            >
-              <Text style={{ color: "#fff", fontWeight: "900", fontSize: 16 }}>
-                Compris
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <UserProvider isAuthenticated={isAuthenticated} userId={userId} role={role} isTablet={isTablet}>
+      <LoyaltyProvider isAuthenticated={isAuthenticated} clientPoints={0}>
+        <AuthGate>{children}</AuthGate>
+      </LoyaltyProvider>
+    </UserProvider>
   );
 }
 
-export default function CartLayout() {
+// ── Root layout ───────────────────────────────────────────────────────────────
+// Provider order matters: ThemeProvider and CartProvider must wrap the Stack
+// so that child layouts (cart), (cashier), (tabs) can safely call useTheme/useCart
+// before their parent layout's useEffect fires.
+export default function RootLayout() {
+  const { isTablet } = useDeviceType();
+  useOrientationLock(isTablet);
+
+  useEffect(() => {
+    if (Platform.OS === "android") {
+      const apply = async () => {
+        await NavigationBar.setPositionAsync("absolute");
+        await NavigationBar.setBackgroundColorAsync("#00000000");
+        await NavigationBar.setBehaviorAsync("overlay-swipe");
+        await NavigationBar.setVisibilityAsync("hidden");
+      };
+      apply();
+    }
+  }, []);
+
   return (
-    <CartProvider>
-      <View style={{ flex: 1 }}>
-        <PreferencesPopup />
-        <WalkoutNavigator />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="profile" options={{ presentation: "transparentModal" }} />
-          <Stack.Screen name="edit-profile" options={{ presentation: "transparentModal" }} />
-          <Stack.Screen name="coupons" options={{ presentation: "transparentModal" }} />
-          <Stack.Screen name="product/[id]" options={{ presentation: "transparentModal" }} />
-          <Stack.Screen name="scanner" options={{ presentation: "fullScreenModal" }} />
-          <Stack.Screen name="allergen-settings" options={{ presentation: "modal" }} />
-          <Stack.Screen name="checkout" options={{ presentation: "modal" }} />
-          <Stack.Screen name="checkout-success" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
-          <Stack.Screen name="receipt/[id]" options={{ presentation: "modal" }} />
-        </Stack>
-        <CartWeightModalRenderer />
-      </View>
-    </CartProvider>
+    <ThemeProvider>
+      <AuthProvider isTablet={isTablet}>
+        <CartProvider>
+          <AuthDependentProviders>
+            <Stack>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="(cart)" options={{ headerShown: false }} />
+              <Stack.Screen name="(cashier)" options={{ headerShown: false }} />
+              <Stack.Screen name="edit-profile" options={{ headerShown: false, presentation: "modal" }} />
+            </Stack>
+          </AuthDependentProviders>
+        </CartProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

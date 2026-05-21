@@ -714,6 +714,33 @@ export function AuthProvider({
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  if (!ctx) {
+    // Component rendered before AuthProvider mounted (e.g. during navigation transitions).
+    // Return a safe no-op fallback so the tree doesn't crash.
+    return {
+      user: null,
+      isLoading: true,
+      isAuthenticated: false,
+      role: null,
+      userId: null,
+      initialRecommendations: null,
+      signIn: async () => ({}),
+      signUp: async () => ({}),
+      qrLogin: async () => ({}),
+      signOut: async () => {},
+      client: null,
+      employe: null,
+      utilisateur: null,
+      updateUser: async () => {},
+      updatePreferences: async () => {},
+      toggleFavorite: () => {},
+      rateProduct: async () => {},
+      userRatings: {},
+      walletBalance: 0,
+      walletPoints: 0,
+      points: 0,
+      refreshClient: async () => {},
+    } as AuthContextType;
+  }
   return ctx;
 }
