@@ -1,253 +1,330 @@
+import { mapBackendProduct, productsApi } from "@/src/api/products";
+import { useTheme } from "@/src/context/ThemeContext";
 import { Feather } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-    Animated,
-    Image,
-    Modal,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
-interface CvScanPopupProps {
-  product: { name: string; image?: string; price: number } | null;
-  onDismiss: () => void;
-  theme: any;
+interface CashierSearchOverlayProps {
+  visible: boolean;
+  onClose: () => void;
+  multiplier: number;
+  onProductFound: (product: { id: string; name: string; price: number }) => void;
 }
 
-const AUTO_DISMISS_MS = 3500;
+// Module-level cache — survives re-renders and re-opens, cleared on app restart
+let cachedProducts: ReturnType<typeof mapBackendProduct>[] | null = null;
+let cachePromise: Promise<ReturnType<typeof mapBackendProduct>[]> | null = null;
 
-export default function CvScanPopup({ product, onDismiss, theme }: CvScanPopupProps) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.88)).current;
-  const scaleCheck = useRef(new Animated.Value(0)).current;
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+async function getCatalog() {
+  if (cachedProducts) return cachedProducts;
+  if (cachePromise) return cachePromise;
+  cachePromise = productsApi
+    .getAll()
+    .then((raw) => {
+      cachedProducts = raw.map(mapBackendProduct);
+      cachePromise = null;
+      return cachedProducts;
+    })
+    .catch((err) => {
+      cachePromise = null;
+      throw err;
+    });
+  return cachePromise;
+}
 
-  const dismiss = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    Animated.parallel([
-      Animated.timing(opacity, { toValue: 0, duration: 260, useNativeDriver: true }),
-      Animated.timing(scale, { toValue: 0.92, duration: 260, useNativeDriver: true }),
-    ]).start(onDismiss);
+export default function CashierSearchOverlay({
+  visible,
+  onClose,
+  multiplier,
+  onProductFound,
+}: CashierSearchOverlayProps) {
+  const { theme, isDark } = useTheme();
+  const [query, setQuery] = useState("");
+  const [allProducts, setAllProducts] = useState<ReturnType<typeof mapBackendProduct>[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
+  const inputRef = useRef<TextInput>(null);
+
+  const POS = {
+    bg: theme.screen,
+    surface: theme.card,
+    surfaceElevated: theme.surfaceElevated,
+    border: theme.border,
+    textMain: theme.ink,
+    textMuted: theme.muted,
+    brand: theme.brand,
+    brandSoft: theme.brandSoft,
+    danger: theme.danger,
+    success: "#059669",
   };
 
+  // Load catalog — uses module cache so the network call only happens once per app session
   useEffect(() => {
-    if (!product) return;
+    if (!visible) return;
+    if (cachedProducts) {
+      setAllProducts(cachedProducts);
+      return;
+    }
+    setLoading(true);
+    getCatalog()
+      .then((products) => setAllProducts(products))
+      .catch(() => setAllProducts([]))
+      .finally(() => setLoading(false));
+  }, [visible]);
 
-    opacity.setValue(0);
-    scale.setValue(0.88);
-    scaleCheck.setValue(0);
+  const filtered =
+    query.trim().length > 0
+      ? allProducts.filter((p) =>
+          p.name.toLowerCase().includes(query.toLowerCase())
+        )
+      : [];
 
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  const handleClose = () => {
+    setQuery("");
+    setLastAdded(null);
+    onClose();
+  };
 
-    Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, tension: 72, friction: 11, useNativeDriver: true }),
-    ]).start(() => {
-      Animated.spring(scaleCheck, {
-        toValue: 1,
-        tension: 100,
-        friction: 8,
-        useNativeDriver: true,
-      }).start();
-    });
-
-    timerRef.current = setTimeout(dismiss, AUTO_DISMISS_MS);
-    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
-  }, [product]);
-
-  if (!product) return null;
+  const handleAdd = (p: ReturnType<typeof mapBackendProduct>) => {
+    onProductFound({ id: p.id, name: p.name, price: p.price });
+    setLastAdded(p.name);
+    setTimeout(() => setLastAdded(null), 2000);
+  };
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={dismiss}>
-      <Animated.View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.82)",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 28,
-          opacity,
-        }}
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={handleClose}
+      onShow={() => setTimeout(() => inputRef.current?.focus(), 200)}
+    >
+      <Pressable
+        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}
+        onPress={handleClose}
       >
-        <Animated.View
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
           style={{
-            width: "100%",
-            maxWidth: 420,
-            transform: [{ scale }],
+            height: "85%",
+            backgroundColor: POS.surface,
+            borderTopLeftRadius: 32,
+            borderTopRightRadius: 32,
+            overflow: "hidden",
           }}
         >
-          {/* Green glow ring */}
+          {/* Header */}
           <View
             style={{
+              flexDirection: "row",
               alignItems: "center",
-              marginBottom: 32,
+              padding: 20,
+              gap: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: POS.border,
             }}
           >
-            <View
+            <TouchableOpacity
+              onPress={handleClose}
               style={{
-                width: 140,
-                height: 140,
-                borderRadius: 70,
-                backgroundColor: "#05966918",
-                borderWidth: 2,
-                borderColor: "#05966940",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <View
-                style={{
-                  width: 108,
-                  height: 108,
-                  borderRadius: 54,
-                  backgroundColor: "#05966928",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  overflow: "hidden",
-                }}
-              >
-                {product.image ? (
-                  <Image
-                    source={{ uri: product.image }}
-                    style={{ width: "100%", height: "100%" }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Feather name="package" size={48} color="#059669" />
-                )}
-              </View>
-            </View>
-
-            {/* Floating checkmark badge */}
-            <Animated.View
-              style={{
-                position: "absolute",
-                bottom: 0,
-                right: "28%",
                 width: 40,
                 height: 40,
-                borderRadius: 20,
-                backgroundColor: "#059669",
+                borderRadius: 12,
+                backgroundColor: POS.brandSoft,
                 alignItems: "center",
                 justifyContent: "center",
-                borderWidth: 3,
-                borderColor: "#000",
-                transform: [{ scale: scaleCheck }],
               }}
             >
-              <Feather name="check" size={20} color="#FFF" />
-            </Animated.View>
-          </View>
+              <Feather name="arrow-left" size={20} color={POS.textMain} />
+            </TouchableOpacity>
 
-          {/* Label */}
-          <View style={{ alignItems: "center", gap: 10, marginBottom: 32 }}>
             <View
               style={{
-                backgroundColor: "#05966920",
-                borderRadius: 10,
-                paddingHorizontal: 12,
-                paddingVertical: 5,
-                borderWidth: 1,
-                borderColor: "#05966940",
+                flex: 1,
+                height: 46,
+                backgroundColor: POS.surfaceElevated,
+                borderRadius: 14,
+                borderWidth: 1.5,
+                borderColor: POS.brand,
+                flexDirection: "row",
+                alignItems: "center",
+                paddingHorizontal: 14,
+                gap: 10,
               }}
             >
-              <Text style={{ color: "#059669", fontSize: 11, fontWeight: "900", letterSpacing: 1.2 }}>
-                SCANNÉ PAR CAMÉRA · CV
-              </Text>
+              <Feather name="search" size={18} color={POS.brand} />
+              <TextInput
+                ref={inputRef}
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Rechercher un produit..."
+                placeholderTextColor={POS.textMuted}
+                style={{ flex: 1, fontSize: 15, color: POS.textMain, fontWeight: "500" }}
+                autoFocus
+                returnKeyType="search"
+              />
+              {query.length > 0 && (
+                <TouchableOpacity onPress={() => setQuery("")}>
+                  <Feather name="x-circle" size={18} color={POS.textMuted} />
+                </TouchableOpacity>
+              )}
             </View>
-
-            <Text
-              style={{
-                color: "#FFFFFF",
-                fontSize: 26,
-                fontWeight: "900",
-                textAlign: "center",
-                lineHeight: 32,
-              }}
-            >
-              {product.name}
-            </Text>
-
-            <Text
-              style={{
-                color: "#059669",
-                fontSize: 22,
-                fontWeight: "900",
-              }}
-            >
-              {product.price.toLocaleString("fr-FR")} DA
-            </Text>
-
-            <Text
-              style={{
-                color: "rgba(255,255,255,0.5)",
-                fontSize: 13,
-                fontWeight: "600",
-                textAlign: "center",
-              }}
-            >
-              Ajouté automatiquement à votre panier
-            </Text>
           </View>
 
-          {/* Progress bar */}
-          <ProgressBar durationMs={AUTO_DISMISS_MS} />
+          {/* Multiplier badge */}
+          {multiplier > 1 && (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: 20,
+                paddingVertical: 10,
+                backgroundColor: POS.brand + "12",
+                borderBottomWidth: 1,
+                borderBottomColor: POS.border,
+              }}
+            >
+              <Feather name="layers" size={13} color={POS.brand} />
+              <Text style={{ color: POS.brand, fontSize: 12, fontWeight: "800" }}>
+                Ajoutera ×{multiplier} à chaque article sélectionné
+              </Text>
+            </View>
+          )}
 
-          {/* Dismiss button */}
-          <TouchableOpacity
-            onPress={dismiss}
-            activeOpacity={0.8}
-            style={{
-              marginTop: 20,
-              backgroundColor: "rgba(255,255,255,0.1)",
-              borderRadius: 16,
-              paddingVertical: 14,
-              alignItems: "center",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.15)",
-            }}
-          >
-            <Text style={{ color: "rgba(255,255,255,0.8)", fontWeight: "800", fontSize: 15 }}>
-              OK
-            </Text>
-          </TouchableOpacity>
-        </Animated.View>
-      </Animated.View>
+          {/* Success toast */}
+          {lastAdded && (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                margin: 12,
+                padding: 12,
+                backgroundColor: POS.success + "18",
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: POS.success + "40",
+              }}
+            >
+              <Feather name="check-circle" size={16} color={POS.success} />
+              <Text style={{ color: POS.success, fontWeight: "800", fontSize: 13, flex: 1 }} numberOfLines={1}>
+                {lastAdded} ajouté ×{multiplier}
+              </Text>
+            </View>
+          )}
+
+          {/* Results */}
+          {loading ? (
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+              <ActivityIndicator color={POS.brand} size="large" />
+              <Text style={{ color: POS.textMuted, marginTop: 12, fontWeight: "600" }}>
+                Chargement des produits...
+              </Text>
+            </View>
+          ) : (
+            <ScrollView
+              contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {query.trim().length === 0 ? (
+                <View style={{ alignItems: "center", paddingTop: 60 }}>
+                  <Feather name="search" size={40} color={POS.textMuted} />
+                  <Text style={{ color: POS.textMuted, fontSize: 14, fontWeight: "600", marginTop: 12 }}>
+                    Tapez un nom de produit pour rechercher
+                  </Text>
+                </View>
+              ) : filtered.length === 0 ? (
+                <View style={{ alignItems: "center", paddingTop: 60 }}>
+                  <Feather name="frown" size={40} color={POS.textMuted} />
+                  <Text style={{ color: POS.textMuted, fontSize: 14, fontWeight: "600", marginTop: 12 }}>
+                    Aucun résultat pour « {query} »
+                  </Text>
+                </View>
+              ) : (
+                filtered.map((product) => (
+                  <View
+                    key={product.id}
+                    style={{
+                      backgroundColor: POS.surfaceElevated,
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: POS.border,
+                      padding: 14,
+                      marginBottom: 10,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 14,
+                    }}
+                  >
+                    {/* Thumbnail */}
+                    <View
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 14,
+                        backgroundColor: product.image ? "transparent" : POS.brandSoft,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {product.image ? (
+                        <Image
+                          source={{ uri: product.image }}
+                          style={{ width: "100%", height: "100%" }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Feather name="package" size={22} color={POS.brand} />
+                      )}
+                    </View>
+
+                    {/* Name + price */}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: POS.textMain, fontSize: 14, fontWeight: "700" }}>
+                        {product.name}
+                      </Text>
+                      <Text style={{ color: POS.brand, fontSize: 14, fontWeight: "900", marginTop: 2 }}>
+                        {product.price.toLocaleString("fr-FR")} DA
+                      </Text>
+                    </View>
+
+                    {/* Add button */}
+                    <TouchableOpacity
+                      onPress={() => handleAdd(product)}
+                      activeOpacity={0.8}
+                      style={{
+                        backgroundColor: POS.brand,
+                        borderRadius: 10,
+                        paddingHorizontal: 14,
+                        paddingVertical: 9,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 5,
+                      }}
+                    >
+                      <Feather name="plus" size={14} color="#FFF" />
+                      <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "800" }}>Ajouter</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          )}
+        </Pressable>
+      </Pressable>
     </Modal>
-  );
-}
-
-function ProgressBar({ durationMs }: { durationMs: number }) {
-  const width = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    width.setValue(1);
-    Animated.timing(width, {
-      toValue: 0,
-      duration: durationMs,
-      useNativeDriver: false,
-    }).start();
-  }, []);
-
-  return (
-    <View
-      style={{
-        height: 3,
-        backgroundColor: "rgba(255,255,255,0.12)",
-        borderRadius: 2,
-        overflow: "hidden",
-      }}
-    >
-      <Animated.View
-        style={{
-          height: "100%",
-          backgroundColor: "#059669",
-          borderRadius: 2,
-          width: width.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }),
-        }}
-      />
-    </View>
   );
 }
