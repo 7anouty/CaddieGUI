@@ -164,7 +164,22 @@ export function UserProvider({ children, isAuthenticated, userId, role, isTablet
             } else {
               const cli = construireClient(
                 base,
-                freshUser as Partial<Client>,
+                {
+                  ...(freshUser as Partial<Client>),
+                  // Backend returns allergies in two possible locations:
+                  // freshUser.client.allergies (Composants[]) takes priority,
+                  // falling back to top-level freshUser.allergies (string[])
+                  allergies: (
+                    (freshUser as any).client?.allergies ??
+                    (freshUser as any).allergies ??
+                    []
+                  ) as any,
+                  preferences: (
+                    (freshUser as any).client?.preferencesAlimentaires ??
+                    (freshUser as any).preferencesAlimentaires ??
+                    []
+                  ) as any,
+                },
               );
               const freshSession: SessionStockee = {
                 type: "client",
