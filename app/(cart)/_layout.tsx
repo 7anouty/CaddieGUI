@@ -104,6 +104,7 @@ export default function CartLayout() {
             name="receipt/[id]"
             options={{ presentation: "modal" }}
           />
+          
         </Stack>
         <CartWeightModalRenderer />
       </View>
