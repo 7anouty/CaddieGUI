@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   Modal,
   Platform,
   ScrollView,
@@ -19,7 +18,7 @@ import {
   TextInput,
   TouchableOpacity,
   Vibration,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -37,21 +36,41 @@ export default function ScanClientScreen() {
   const screenBg = theme.screen;
 
   const claimPanier = async (token: string) => {
-    if (loading) return;
+    if (loading) {
+      console.log("[CLAIM] Already loading, ignoring scan");
+      return;
+    }
     setLoading(true);
+    console.log("[CLAIM] ── Starting claim ──────────────────────");
+    console.log("[CLAIM] Raw scanned value:", token);
+    console.log("[CLAIM] Token length:", token.length);
+    console.log("[CLAIM] Looks like JWT?", token.split(".").length === 3);
+
     try {
       Vibration.vibrate(100);
-      const res = await paniersApi.claim(token);
-      const panier = res.data ?? res;
+      console.log("[CLAIM] Calling POST /paniers/claim with token...");
+      const panier = await paniersApi.claim(token) as any;
+      console.log("[CLAIM] ✅ Success — raw response:", JSON.stringify(panier));
+      console.log("[CLAIM] panierId:", panier?.panierId);
+      console.log("[CLAIM] idClient:", panier?.idClient);
+      console.log("[CLAIM] items count:", panier?.items?.length ?? 0);
+
+      const serialized = JSON.stringify(panier);
+      console.log("[CLAIM] Navigating to /(cashier) with panier param length:", serialized.length);
 
       // Navigate to cashier dashboard with the claimed panier
       router.navigate({
         pathname: "/(cashier)" as any,
         params: {
-          panier: JSON.stringify(panier),
+          panier: serialized,
         },
       });
     } catch (err: any) {
+      console.log("[CLAIM] ❌ Error claiming panier:");
+      console.log("[CLAIM] err.message:", err?.message);
+      console.log("[CLAIM] err.status:", err?.response?.status);
+      console.log("[CLAIM] err.data:", JSON.stringify(err?.response?.data));
+      console.log("[CLAIM] err.code:", err?.code);
       Alert.alert(
         t("cashier.clientNotFound") || "Erreur",
         "QR panier invalide ou expiré"
@@ -59,6 +78,7 @@ export default function ScanClientScreen() {
     } finally {
       setLoading(false);
       setShowScanner(false);
+      console.log("[CLAIM] ── Done ────────────────────────────────");
     }
   };
 
@@ -178,7 +198,7 @@ export default function ScanClientScreen() {
                 marginBottom: 12,
               }}
             >
-              <Feather name="qr-code" size={isTablet ? 64 : 56} color={theme.brand} />
+              <Feather name="square" size={isTablet ? 64 : 56} color={theme.brand} />
             </View>
             <Text
               style={{
