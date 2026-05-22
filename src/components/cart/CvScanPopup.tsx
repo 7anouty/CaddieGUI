@@ -241,4 +241,4 @@ function ProgressBar({ durationMs, color }: { durationMs: number; color: string 
             />
         </View>
     );
-}   v  v
+} 

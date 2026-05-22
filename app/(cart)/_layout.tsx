@@ -1,3 +1,4 @@
+import { loadAuthToken } from "@/src/api/client";
 import WeightScaleModal from "@/src/components/cart/WeightScaleModal";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
@@ -11,7 +12,12 @@ import { io } from "socket.io-client";
 const WS_URL = "https://hanouty-api-docs-ahsv.onrender.com/walkout";
 
 function CartWeightModalRenderer() {
-  const { pendingWeightedProduct, setPendingWeightedProduct, confirmWeight, caddieSession } = useCart();
+  const {
+    pendingWeightedProduct,
+    setPendingWeightedProduct,
+    confirmWeight,
+    caddieSession,
+  } = useCart();
   const { isTablet } = useDeviceType();
   const { theme } = useTheme();
 
@@ -65,7 +71,11 @@ function CartWeightModalRenderer() {
                   justifyContent: "center",
                 }}
               >
-                <MaterialCommunityIcons name="scale-bathroom" size={38} color="#FFF" />
+                <MaterialCommunityIcons
+                  name="scale-bathroom"
+                  size={38}
+                  color="#FFF"
+                />
               </View>
               <Text
                 style={{
@@ -93,7 +103,12 @@ function CartWeightModalRenderer() {
                   padding: 16,
                 }}
               >
-                <Feather name="info" size={20} color={theme.brand} style={{ marginTop: 2 }} />
+                <Feather
+                  name="info"
+                  size={20}
+                  color={theme.brand}
+                  style={{ marginTop: 2 }}
+                />
                 <Text
                   style={{
                     flex: 1,
@@ -103,8 +118,12 @@ function CartWeightModalRenderer() {
                     lineHeight: 22,
                   }}
                 >
-                  Passez à la caisse — le caissier possède un capteur de poids pour peser{" "}
-                  <Text style={{ color: theme.brand }}>{pendingWeightedProduct.name}</Text>.
+                  Passez à la caisse — le caissier possède un capteur de poids
+                  pour peser{" "}
+                  <Text style={{ color: theme.brand }}>
+                    {pendingWeightedProduct.name}
+                  </Text>
+                  .
                 </Text>
               </View>
 
@@ -120,7 +139,9 @@ function CartWeightModalRenderer() {
                   gap: 10,
                 }}
               >
-                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 16 }}>
+                <Text
+                  style={{ color: "#FFF", fontWeight: "900", fontSize: 16 }}
+                >
                   Compris
                 </Text>
                 <Feather name="check" size={18} color="#FFF" />
@@ -151,42 +172,59 @@ function WalkoutNavigator() {
   useEffect(() => {
     if (!panierId && !caddieSession?.idCaddie) return;
 
-    const socket = io(WS_URL, {
-      transports: ["websocket", "polling"],
-    });
-
-    socket.on("connect", () => {
-      console.log("[WS LAYOUT] Connected:", socket.id);
-      if (caddieSession?.idCaddie) {
-        socket.emit("walkout.subscribe", { idCaddie: caddieSession.idCaddie });
-      }
-    });
-
-    socket.on("walkout.result", (data) => {
-      console.log("[WS] walkout.result:", data);
-      if (data.status !== "success") {
-        console.warn("[WS] Walkout failed:", data.message);
+    // ✅ Load token before creating socket
+    loadAuthToken().then((token) => {
+      if (!token) {
+        console.error("[WS LAYOUT] No auth token available");
         return;
       }
-      router.replace({
-        pathname: "/(cart)/checkout-success" as any,
-        params: {
-          idRecu: data.data?.idRecu,
-          numRecu: data.data?.numRecu ?? "REC-" + Date.now(),
-          total: String(data.data?.total ?? 0),
-          savings: "0",
-          date: data.emittedAt,
+
+      console.log("[WS LAYOUT] Creating socket with auth token");
+      const socket = io(WS_URL, {
+        transports: ["websocket", "polling"],
+        auth: {
+          token, // ✅ ADD THIS
         },
       });
-    });
 
-    socket.on("connect_error", (err) => {
-      console.warn("[WS LAYOUT] Connection error:", err.message);
-    });
+      socket.on("connect", () => {
+        console.log("[WS LAYOUT] Connected:", socket.id);
+        if (caddieSession?.idCaddie) {
+          socket.emit("walkout.subscribe", {
+            idCaddie: caddieSession.idCaddie,
+          });
+        }
+        if (panierId) {
+          socket.emit("checkout.subscribe", { idPanier: panierId });
+        }
+      });
 
-    return () => {
-      socket.disconnect();
-    };
+      socket.on("walkout.result", (data) => {
+        console.log("[WS] walkout.result:", data);
+        if (data.status !== "success") {
+          console.warn("[WS] Walkout failed:", data.message);
+          return;
+        }
+        router.replace({
+          pathname: "/(cart)/checkout-success" as any,
+          params: {
+            idRecu: data.data?.idRecu,
+            numRecu: data.data?.numRecu ?? "REC-" + Date.now(),
+            total: String(data.data?.total ?? 0),
+            savings: "0",
+            date: data.emittedAt,
+          },
+        });
+      });
+
+      socket.on("connect_error", (err) => {
+        console.warn("[WS LAYOUT] Connection error:", err.message);
+      });
+
+      return () => {
+        socket.disconnect();
+      };
+    });
   }, [panierId, caddieSession?.idCaddie]);
 
   return null;
@@ -196,37 +234,40 @@ export default function CartLayout() {
   return (
     <View style={{ flex: 1 }}>
       <WalkoutNavigator />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="profile" options={{ presentation: "transparentModal" }} />
-          <Stack.Screen
-            name="edit-profile"
-            options={{ presentation: "transparentModal" }}
-          />
-          <Stack.Screen name="coupons" options={{ presentation: "transparentModal" }} />
-          <Stack.Screen
-            name="product/[id]"
-            options={{ presentation: "transparentModal" }}
-          />
-          <Stack.Screen
-            name="scanner"
-            options={{ presentation: "fullScreenModal" }}
-          />
-          <Stack.Screen
-            name="allergen-settings"
-            options={{ presentation: "modal" }}
-          />
-          <Stack.Screen name="checkout" options={{ presentation: "modal" }} />
-          <Stack.Screen
-            name="checkout-success"
-            options={{ presentation: "fullScreenModal", gestureEnabled: false }}
-          />
-          <Stack.Screen
-            name="receipt/[id]"
-            options={{ presentation: "modal" }}
-          />
-        </Stack>
-        <CartWeightModalRenderer />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen
+          name="profile"
+          options={{ presentation: "transparentModal" }}
+        />
+        <Stack.Screen
+          name="edit-profile"
+          options={{ presentation: "transparentModal" }}
+        />
+        <Stack.Screen
+          name="coupons"
+          options={{ presentation: "transparentModal" }}
+        />
+        <Stack.Screen
+          name="product/[id]"
+          options={{ presentation: "transparentModal" }}
+        />
+        <Stack.Screen
+          name="scanner"
+          options={{ presentation: "fullScreenModal" }}
+        />
+        <Stack.Screen
+          name="allergen-settings"
+          options={{ presentation: "modal" }}
+        />
+        <Stack.Screen name="checkout" options={{ presentation: "modal" }} />
+        <Stack.Screen
+          name="checkout-success"
+          options={{ presentation: "fullScreenModal", gestureEnabled: false }}
+        />
+        <Stack.Screen name="receipt/[id]" options={{ presentation: "modal" }} />
+      </Stack>
+      <CartWeightModalRenderer />
     </View>
   );
 }
