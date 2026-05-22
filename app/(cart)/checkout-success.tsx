@@ -1,5 +1,6 @@
 import { recusApi } from "@/src/api/recus";
 import { useAuth } from "@/src/context/AuthContext";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
@@ -14,8 +15,8 @@ import {
   View,
 } from "react-native";
 
-import { SafeAreaView } from "react-native-safe-area-context";
 import { showToast } from '@/src/utils/toast';
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const PAYMENT_I18N_KEYS: Record<string, string> = {
   CARTE_DE_CREDIT: "checkout.creditCard",
@@ -26,6 +27,7 @@ export default function CheckoutSuccessScreen() {
   const { t } = useTranslation();
   const { theme, isDark } = useTheme();
   const { signOut } = useAuth();
+  const { resetCart } = useCart();
   const router = useRouter();
   const params = useLocalSearchParams<{
     idRecu: string;
@@ -66,6 +68,16 @@ export default function CheckoutSuccessScreen() {
       minute: "2-digit",
     })
     : "";
+
+
+  const goToIndex = async () => {
+    try {
+      await resetCart();
+      await signOut();
+    } catch (_) {}
+    router.dismissAll();
+    router.replace("/" as any);
+  };
 
   return (
     <SafeAreaView
@@ -289,12 +301,14 @@ export default function CheckoutSuccessScreen() {
       <View style={{ padding: 20, gap: 12 }}>
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={() => {
+          onPress={async () => {
             if (params.idRecu) {
               router.push({
                 pathname: "/(cart)/receipt/[id]" as any,
-                params: { id: params.idRecu },
+                params: { id: params.idRecu, fromCheckout: "1" },
               });
+            } else {
+              await goToIndex();
             }
           }}
           style={{
@@ -326,12 +340,13 @@ export default function CheckoutSuccessScreen() {
             try {
               setLoading(true);
               await recusApi.sendReceiptEmailByRecu(params.idRecu);
-              showToast(t("checkout.email.succ"), t("checkout.email.sent")); 
+              showToast(t("checkout.email.succ"), t("checkout.email.sent"));
             } catch {
               showToast(t("checkout.email.fail"), t("checkout.email.failed"));
             } finally {
               setLoading(false);
             }
+            await goToIndex();
           }}
           style={{
             backgroundColor: theme.brand,
@@ -356,19 +371,7 @@ export default function CheckoutSuccessScreen() {
 
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={async () => {
-            try {
-              await signOut();
-
-              router.dismissAll();
-
-              router.replace("/(auth)/login");
-            } catch (error) {
-              await signOut();
-              router.dismissAll();
-              router.replace("/(auth)/login");
-            }
-          }}
+          onPress={goToIndex}
           style={{
             backgroundColor: theme.card,
             borderRadius: 18,

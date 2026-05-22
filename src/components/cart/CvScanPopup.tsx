@@ -2,12 +2,12 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useRef } from "react";
 import {
-  Animated,
-  Image,
-  Modal,
-  Text,
-  TouchableOpacity,
-  View,
+    Animated,
+    Image,
+    Modal,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 
 interface CvScanPopupProps {

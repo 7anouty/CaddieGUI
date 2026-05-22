@@ -128,6 +128,7 @@ export function CartProvider({
   const { isTablet } = useDeviceType();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isInitializing, setIsInitializing] = useState(!initialSession);
+  const [reinitTrigger, setReinitTrigger] = useState(0);
   const [pendingWeightedProduct, setPendingWeightedProduct] =
     useState<Product | null>(null);
   const [manualMode, setManualMode] = useState(false);
@@ -376,14 +377,9 @@ export function CartProvider({
       socket.on("connect", () => {
         console.log("[WS] Connected:", socket.id);
 
-        // Subscribe to caddie room for weight + walkout events
-        if (caddieSession?.idCaddie) {
-          socket.emit("walkout.subscribe", {
-            idCaddie: caddieSession.idCaddie,
-          });
-        }
-
         // Subscribe to panier room for CV product:detected events
+        // Note: walkout.subscribe is handled by WalkoutNavigator in _layout.tsx
+        // Note: weight:update is handled by WeightScaleModal's own dedicated socket
         if (!manualMode) {
           socket.emit("cv.subscribe", { idPanier: panierId });
         }
@@ -402,17 +398,9 @@ export function CartProvider({
         addScannedProduct(data);
       });
 
-      // ── Walkout / checkout result (existing logic) ──────────────────────────
-      socket.on("walkout.result", (data: any) => {
-        console.log("[WS] walkout.result", data);
-        // walkout navigation is handled in _layout.tsx via its own socket
-        // keeping it there to avoid moving router logic into context
-      });
-
       // ── Weight update ────────────────────────────────────────────────────────
-      socket.on("weight:update", (data: any) => {
-        console.log("[WS] weight:update", data);
-      });
+      // Handled exclusively by WeightScaleModal which opens its own dedicated
+      // socket only while the modal is visible. No listener needed here.
 
       socket.on("connect_error", (err) => {
         console.warn("[WS] Connection error:", err.message);
@@ -428,7 +416,7 @@ export function CartProvider({
         socketRef.current = null;
       };
     });
-  }, [panierId, caddieSession?.idCaddie, addScannedProduct, manualMode]);
+  }, [panierId, addScannedProduct, manualMode]);
 
   // ─── Sync item to backend ────────────────────────────────────────────────────
 
@@ -513,8 +501,10 @@ export function CartProvider({
   const resolveOrCreatePanier = useCallback(async (): Promise<
     string | null
   > => {
-    // Fast path: an ACTIVE panier is known from SecureStore
-    const persisted = await loadPanierId();
+    // Fast path: an ACTIVE panier is known from SecureStore (tablet only).
+    // On phone, SecureStore is never written, so skip it entirely to avoid
+    // picking up a stale panier from a previous session.
+    const persisted = isTablet ? await loadPanierId() : null;
     if (persisted) {
       // Verify it still exists and is ACTIVE on the backend via GET /paniers
       try {
@@ -601,7 +591,7 @@ export function CartProvider({
     };
 
     initialize();
-  }, [initialSession, resolveOrCreatePanier, hydrateCart]);
+  }, [initialSession, resolveOrCreatePanier, hydrateCart, reinitTrigger]);
 
   // ─── Increment ───────────────────────────────────────────────────────────────
 
@@ -779,10 +769,16 @@ export function CartProvider({
 
   // implementation — just wipe local state and SecureStore, no backend calls
   const resetCart = useCallback(async () => {
+    // Reset isInitializing so consumers (e.g. RecommendationCarousel) wait
+    // for the new panier to be resolved before firing API calls with the
+    // old panierId from the previous session.
+    setIsInitializing(true);
     setCart([]);
     setPanierId(null);
     setCaddieSession(null);
     await clearPanierId();
+    // Bump trigger so the init useEffect re-runs and resolves a fresh panier
+    setReinitTrigger((n) => n + 1);
   }, []);
   // ─── Totals ──────────────────────────────────────────────────────────────────
 

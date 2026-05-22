@@ -310,78 +310,85 @@ export default function ProductDetailScreen() {
     (async () => {
       try {
         const isClient = role?.toLowerCase() === "client";
+        const idClient = client?.idClient;
         let resolvedProducts: Product[] = [];
 
-        if (isClient) {
+        if (isClient && idClient) {
+          // ── Real ML recommendations from the backend ─────────────────────
+          //
+          // POST /recommandations/trigger with basket_ids: [currentProductId]
+          // The backend uses the current product's embedding as the basket
+          // signal (30% weight), so every candidate product is scored partly
+          // by embedding-distance to THIS product — genuine "you might also
+          // like" that changes per page.
+          //
+          // Combined with the user's collaborative (40%) and content (20%)
+          // signals the result is fully personalised AND product-specific.
           try {
-            const recs: any = await recommandationsApi.getMine();
-            const recsArray = Array.isArray(recs) ? recs : (recs as any)?.data ?? [];
-            const allProducts: Product[] = [];
+            const result: any = await recommandationsApi.triggerForProduct(
+              idClient,
+              String(id),
+            );
+            if (cancelled) return;
 
-            for (const rec of recsArray.slice(0, 3)) {
-              const recId = rec.idRecommandation ?? rec.id;
-              if (!recId) continue;
-              try {
-                const products = await recommandationsApi.listProducts(recId);
-                const mapped = (Array.isArray(products) ? products : [])
-                  .map((p: any) => {
-                    const prod = p.produit ?? p;
-                    if (!prod) return null;
-                    return mapBackendProduct(prod);
-                  })
-                  .filter((p): p is Product => p !== null)
-                  .filter((p: Product) => String(p.id) !== String(id));
-                allProducts.push(...mapped);
-              } catch (e) {
-                console.debug("Failed to fetch products for rec ID:", recId, e);
-              }
+            const productIds: string[] =
+              result?.productIds ??
+              result?.data?.productIds ??
+              result?.data?.data?.productIds ??
+              [];
+
+            if (productIds.length > 0) {
+              // Resolve IDs → full Product objects in one catalog fetch.
+              const raw: any = await productsApi.getAll();
+              if (cancelled) return;
+
+              const catalog = (Array.isArray(raw) ? raw : []).map((p: any) =>
+                mapBackendProduct(p),
+              );
+
+              // Keep backend ranking order; exclude the current product.
+              resolvedProducts = productIds
+                .map((pid) => catalog.find((p: Product) => p.id === pid))
+                .filter((p): p is Product => p !== undefined)
+                .filter((p) => String(p.id) !== String(id))
+                .slice(0, 8);
             }
-
-            const seen = new Set<string>();
-            resolvedProducts = allProducts.filter((p) => {
-              if (seen.has(p.id)) return false;
-              seen.add(p.id);
-              return true;
-            });
           } catch (err) {
-            console.debug("Failed to fetch personalized recommendations:", err);
+            console.debug("[Product] Recommendation trigger failed:", err);
           }
         }
 
-        // Fallback: If not a client, or if personalized recommendations are empty,
-        // fetch similar products from the same category or general catalog.
+        // Fallback: not a client, no idClient, or backend returned nothing —
+        // show in-stock products from the same category.
         if (resolvedProducts.length === 0) {
           try {
             const categoryToFetch = product?.category;
             const raw = await productsApi.getAll(
-              categoryToFetch && categoryToFetch !== "all" ? { categorie: categoryToFetch } : undefined
+              categoryToFetch && categoryToFetch !== "all"
+                ? { categorie: categoryToFetch }
+                : undefined,
             );
-            const mapped = (Array.isArray(raw) ? raw : [])
+            resolvedProducts = (Array.isArray(raw) ? raw : [])
               .map((p: any) => mapBackendProduct(p))
-              .filter((p: Product) => String(p.id) !== String(id));
-
-            resolvedProducts = mapped;
+              .filter((p: Product) => String(p.id) !== String(id))
+              .slice(0, 8);
           } catch (err) {
-            console.warn("Failed to fetch fallback products:", err);
+            console.warn("[Product] Fallback category fetch failed:", err);
           }
         }
 
-        if (!cancelled) {
-          setRelatedProducts(resolvedProducts.slice(0, 8));
-        }
+        if (!cancelled) setRelatedProducts(resolvedProducts);
       } catch (err) {
-        console.error("Error in recommendations effect:", err);
+        console.error("[Product] Error in recommendations effect:", err);
       } finally {
-        if (!cancelled) {
-          setRelatedLoading(false);
-        }
+        if (!cancelled) setRelatedLoading(false);
       }
     })();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [id, role, product?.category]);
+    return () => { cancelled = true; };
+    // Re-run when the viewed product changes — each product gets its own recs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, client?.idClient, role]);
 
   function calculateUpdatedRating(
     currentAverage: number,

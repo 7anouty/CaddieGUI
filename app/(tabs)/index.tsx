@@ -1,5 +1,6 @@
 import { offresApi } from "@/src/api/offres";
 import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
+import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import HeroCard from "@/src/components/HeroCard";
 import BarcodeScanner from "@/src/components/scanner/BarcodeScanner";
@@ -276,135 +277,70 @@ export default function HomeScreen() {
 
   
 
-  // ── Smart mock recommendation strip ─────────────────────────────────────
+  // ── Backend recommendations ──────────────────────────────────────────────
   //
-  // Algorithm:
-  //   1. Fetch all products from DB.
-  //   2. Build a category-affinity map from the user's real purchase history
-  //      (how many units bought per category across all past orders).
-  //   3. Score every product:
-  //        +40  → top purchased category match
-  //        +20  → second purchased category match
-  //        +rating × 8  → quality signal (highly-rated floats up)
-  //        -999 → items bought in the user's *last* order (avoid repeats)
-  //        -999 → out-of-stock products (RUPTURE)
-  //        +tiny jitter → rotates strip slightly each session
-  //   4. Sort descending, take exactly 5.
-  //   5. Pick a contextual subtitle that names the dominant category.
+  // Uses the same POST /recommandations/trigger endpoint as the (cart)
+  // RecommendationCarousel. The backend scores every product with cosine
+  // similarity over ML embeddings (collaborative + content + basket +
+  // seasonal/event context) and returns an ordered list of product IDs.
+  // We resolve those IDs against the already-fetched allProducts catalog
+  // so no duplicate network call is needed.
   //
-  // For new users with no purchase history the engine falls back to the
-  // top-rated in-stock products from the full catalogue.
+  // Re-runs whenever the logged-in client changes (login / logout).
 
   const [recProducts, setRecProducts] = useState<Product[]>([]);
-  const [recReason, setRecReason] = useState<string>("Populaire cette semaine");
   const [recLoading, setRecLoading] = useState(true);
 
   useEffect(() => {
-    // Wait until purchase history has finished loading before running,
-    // so category-affinity scores are built from complete data.
-    if (historyLoading) return;
+    const idClient = client?.idClient;
+    if (!idClient) {
+      setRecLoading(false);
+      return;
+    }
 
     let cancelled = false;
     (async () => {
       try {
-        const all = await productsApi.getAll();
+        // 1. Ask backend for ranked product IDs — same call used by (cart).
+        const result: any = await recommandationsApi.triggerOnLogin(idClient);
         if (cancelled) return;
 
-        const mapped = (Array.isArray(all) ? all : []).map((p: any) =>
-          mapBackendProduct(p),
-        );
+        const productIds: string[] =
+          result?.productIds ??
+          result?.data?.productIds ??
+          result?.data?.data?.productIds ??
+          [];
 
-        // ── Step 1: Build category affinity from real purchase history ─────
-        const categoryScore: Record<string, number> = {};
+        if (productIds.length === 0) return;
 
-        for (const purchase of purchases) {
-          for (const item of purchase.items) {
-            const cat = item.categorie ?? "EPICERIE";
-            categoryScore[cat] = (categoryScore[cat] ?? 0) + item.qte;
-          }
+        // 2. Resolve IDs → Product objects.
+        //    Re-use allProducts if already loaded, otherwise fetch once.
+        let catalog = allProducts;
+        if (catalog.length === 0) {
+          const raw: any = await productsApi.getAll();
+          if (cancelled) return;
+          catalog = (Array.isArray(raw) ? raw : []).map((p: any) =>
+            mapBackendProduct(p),
+          );
         }
 
-        const sortedCategories = Object.entries(categoryScore)
-          .sort((a, b) => b[1] - a[1])
-          .map(([cat]) => cat);
+        // 3. Map IDs in the order the backend returned them (already ranked).
+        const resolved = productIds
+          .map((id) => catalog.find((p) => p.id === id))
+          .filter((p): p is Product => p !== undefined)
+          .slice(0, 5);
 
-        const topCat = sortedCategories[0] ?? null;
-        const secondCat = sortedCategories[1] ?? null;
-
-        // IDs bought in the most recent purchase — avoid showing those again
-        const lastPurchaseIds = new Set(
-          purchases[0]?.items.map((i) => i.idProduit) ?? [],
-        );
-
-        // ── Step 2: Score every product ────────────────────────────────────
-        // Tiny deterministic jitter so the strip rotates each session
-        const jitterSeed = Date.now() & 0xffff;
-        let jitterState = jitterSeed;
-        const nextJitter = () => {
-          jitterState = (jitterState * 1664525 + 1013904223) & 0xffffffff;
-          return (Math.abs(jitterState) % 100) / 1000; // 0.000–0.099
-        };
-
-        const scored = mapped.map((p) => {
-          let score = 0;
-
-          // Category affinity boost
-          if (topCat && p.category === topCat) score += 40;
-          else if (secondCat && p.category === secondCat) score += 20;
-
-          // Rating quality signal
-          score += (p.rating ?? 0) * 8;
-
-          // Penalise items from the last order (promote variety)
-          if (lastPurchaseIds.has(p.id)) score -= 999;
-
-          // Penalise out-of-stock
-          if (p.inStock === "RUPTURE") score -= 999;
-
-          // Session jitter — strip feels fresh every time
-          score += nextJitter();
-
-          return { product: p, score };
-        });
-
-        scored.sort((a, b) => b.score - a.score);
-
-        // Always exactly 5 products
-        const picked = scored.slice(0, 5).map((s) => s.product);
-
-        // ── Step 3: Dynamic contextual subtitle ───────────────────────────
-        const categoryLabels: Record<string, string> = {
-          FRUITS_LEGUMES: "Basé sur vos achats frais",
-          LAITIER: "Vos produits laitiers favoris",
-          EPICERIE: "Épicerie recommandée pour vous",
-          BOISSON: "Boissons que vous aimez",
-          BOULANGERIE: "Sélection boulangerie du moment",
-          VIANDE: "Viandes et charcuterie",
-          SURGELE: "Surgelés recommandés",
-          SNACK: "Snacks populaires près de chez vous",
-        };
-
-        let reason: string;
-        if (topCat && purchases.length > 0) {
-          reason = categoryLabels[topCat] ?? "Sélection personnalisée";
-        } else {
-          reason = "Découvrez nos meilleures ventes";
-        }
-
-        if (!cancelled) {
-          setRecProducts(picked);
-          setRecReason(reason);
-        }
+        if (!cancelled) setRecProducts(resolved);
       } catch {
-        // Recommendations are non-critical — fail silently
+        // Recommendations are non-critical — fail silently.
       } finally {
         if (!cancelled) setRecLoading(false);
       }
     })();
     return () => { cancelled = true; };
-    // Re-run only when purchase history finishes loading
+    // Re-run when the logged-in client changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoading]);
+  }, [client?.idClient]);
 
   // ── Recent purchases from real API ──────────────────────────────────────
   const recentPurchases = purchases.slice(0, 3);

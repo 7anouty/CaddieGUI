@@ -55,4 +55,19 @@ export const recommandationsApi = {
       ...context,
     });
   },
+
+  // Trigger product-page "you might also like" recommendations.
+  // Passes the viewed product as the basket so the 30% basket-similarity
+  // signal scores the entire catalog by embedding-distance to this product.
+  // Combined with the user's collaborative + content signals this gives
+  // genuine per-product recommendations that change on every page.
+  triggerForProduct: (clientId: string, productId: string) => {
+    const context = getCurrentSeasonAndEvent();
+    return api.post("/recommandations/trigger", {
+      client_id: clientId,
+      basket_ids: [productId],
+      k: 10,
+      ...context,
+    });
+  },
 };
