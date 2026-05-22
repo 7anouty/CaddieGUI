@@ -96,15 +96,6 @@ export default function RecommendationCarousel({
   const firstLoadDoneRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    console.debug("[RecommendationCarousel] Auth changed -> resetting");
-
-    firstLoadDoneRef.current = false;
-    requestIdRef.current += 1;
-
-    setProducts([]);
-    setCurrentIndex(0);
-  }, [user?.idUtilisateur, idPanier]);
-  useEffect(() => {
     if (isInitializing) return;
 
     if (!idPanier && !initialRecommendations) {
@@ -133,7 +124,11 @@ export default function RecommendationCarousel({
         // 1. FIRST LOAD -> use login recommendations instantly
         // =====================================================
 
-        if (!firstLoadDoneRef.current && initialRecommendations) {
+        if (
+          !firstLoadDoneRef.current &&
+          initialRecommendations &&
+          products.length === 0
+        ) {
           console.debug("[RecommendationCarousel] Using login recommendations");
 
           const recData: any = initialRecommendations;
@@ -141,7 +136,7 @@ export default function RecommendationCarousel({
           productIds = recData?.productIds ?? recData?.data?.productIds ?? [];
 
           // render immediately
-          if (productIds.length > 0) {
+          if (productIds.length > 0 && requestId === requestIdRef.current) {
             const allRaw: any[] = await productsApi.getAll();
 
             const allMapped = (Array.isArray(allRaw) ? allRaw : []).map(
@@ -174,7 +169,7 @@ export default function RecommendationCarousel({
 
             const result: any =
               await recommandationsApi.triggerForPanier(idPanier);
-            
+
             const panierIds =
               result?.productIds ?? result?.data?.productIds ?? [];
 
@@ -203,7 +198,7 @@ export default function RecommendationCarousel({
                   "[RecommendationCarousel] Empty recommendations -> clearing",
                 );
 
-                setProducts([]);
+                console.log("Keeping previous recommendations");
               }
             }
           } catch (err) {

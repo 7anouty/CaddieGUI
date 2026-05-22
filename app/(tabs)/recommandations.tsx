@@ -1,4 +1,9 @@
-import { productsApi, Product, StockStatus, mapBackendProduct } from "@/src/api/products";
+import {
+  productsApi,
+  Product,
+  StockStatus,
+  mapBackendProduct,
+} from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
 import Header from "@/src/components/Header";
 import { SkeletonRow } from "@/src/components/SkeletonLoader";
@@ -30,7 +35,12 @@ const { width } = Dimensions.get("window");
 // into named recommendation sets. Products are fetched live from the backend;
 // the grouping is simulated on the client.
 
-const MOCK_BUCKETS: { id: string; titre: string; icon: string; categories: string[] }[] = [
+const MOCK_BUCKETS: {
+  id: string;
+  titre: string;
+  icon: string;
+  categories: string[];
+}[] = [
   {
     id: "coup_de_coeur",
     titre: "Coups de cœur",
@@ -131,7 +141,11 @@ function RecProductCard({
           />
         ) : (
           <Feather
-            name={typeof product.icon === "string" ? (product.icon as any) : "package"}
+            name={
+              typeof product.icon === "string"
+                ? (product.icon as any)
+                : "package"
+            }
             size={36}
             color={theme.brand}
           />
@@ -147,7 +161,14 @@ function RecProductCard({
         </Text>
 
         {/* Category + stock badge */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            marginTop: 3,
+          }}
+        >
           <Text style={{ color: theme.muted, fontSize: 13 }}>
             {product.category || "Épicerie"}
           </Text>
@@ -221,7 +242,12 @@ function RecProductCard({
               }}
               numberOfLines={1}
             >
-              {t("scanner.alert")}: {allergenResult.matchingIngredients.map(key => t(`ingredients.${key.toUpperCase()}`, { defaultValue: key })).join(", ")}
+              {t("scanner.alert")}:{" "}
+              {allergenResult.matchingIngredients
+                .map((key) =>
+                  t(`ingredients.${key.toUpperCase()}`, { defaultValue: key }),
+                )
+                .join(", ")}
             </Text>
           </View>
         )}
@@ -273,7 +299,7 @@ interface BackendRec {
 export default function RecommendationsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, panierId } = useCart();
   const { theme } = useTheme();
 
   // ── Backend recommendations ───────────────────────────────────────────────
@@ -298,30 +324,44 @@ export default function RecommendationsScreen() {
       try {
         setLoading(true);
         // ── Try real backend recs ──────────────────────────────────────────
-        const res: any = await recommandationsApi.getMine();
-        const recs: BackendRec[] = Array.isArray(res) ? res : (res?.data ?? []);
+        if(!panierId)
+        return null;
+        const trigger: any =
+          await recommandationsApi.triggerOnLogin(panierId);
 
-        if (!cancelled && recs.length > 0) {
-          setBackendRecs(recs);
-          setSelectedBucketId(recs[0].idRec);
+        const detailIds =
+          trigger?.detailProductIds || trigger?.data?.detailProductIds || [];
+
+        if (!cancelled && detailIds.length > 0) {
           setUsingFallback(false);
 
-          // Mark first rec consulted (fire-and-forget)
-          recommandationsApi.markConsulted(recs[0].idRec).catch(() => { });
+          const allProductsRaw = await productsApi.getAll();
 
-          // Load products for all recs in parallel
-          const results = await Promise.allSettled(
-            recs.map(async (r) => {
-              const p: any = await recommandationsApi.listProducts(r.idRec);
-              const arr = Array.isArray(p) ? p : (p?.data ?? []);
-              return {
-                id: r.idRec,
-                products: arr.map((raw: any) => mapBackendProduct(raw.produit ?? raw)),
-              };
-            })
-          );
+          const allProductsMapped = (
+            Array.isArray(allProductsRaw) ? allProductsRaw : []
+          ).map((p: any) => mapBackendProduct(p));
+
+          const recommendedProducts = detailIds
+            .map((id: string) =>
+              allProductsMapped.find((p: Product) => p.id === id),
+            )
+            .filter(Boolean);
+
+          setRecProducts({
+            live: recommendedProducts as Product[],
+          });
+
+          setSelectedBucketId("live");
+
+          setBackendRecs([
+            {
+              idRec: "live",
+              titre: "Pour vous",
+            },
+          ]);
+
           const map: Record<string, Product[]> = {};
-          results.forEach((r) => {
+          recommendedProducts.forEach((r: any) => {
             if (r.status === "fulfilled") map[r.value.id] = r.value.products;
           });
           if (!cancelled) setRecProducts(map);
@@ -330,7 +370,9 @@ export default function RecommendationsScreen() {
           if (!cancelled) setUsingFallback(true);
           const raw = await productsApi.getAll();
           if (!cancelled) {
-            const mapped = (Array.isArray(raw) ? raw : []).map((p: any) => mapBackendProduct(p));
+            const mapped = (Array.isArray(raw) ? raw : []).map((p: any) =>
+              mapBackendProduct(p),
+            );
             setAllProducts(mapped);
             setSelectedBucketId(MOCK_BUCKETS[0].id);
           }
@@ -340,17 +382,26 @@ export default function RecommendationsScreen() {
           setUsingFallback(true);
           setSelectedBucketId(MOCK_BUCKETS[0].id);
           // Best-effort catalog load for fallback
-          productsApi.getAll().then((raw) => {
-            if (!cancelled) {
-              setAllProducts((Array.isArray(raw) ? raw : []).map((p: any) => mapBackendProduct(p)));
-            }
-          }).catch(() => { });
+          productsApi
+            .getAll()
+            .then((raw) => {
+              if (!cancelled) {
+                setAllProducts(
+                  (Array.isArray(raw) ? raw : []).map((p: any) =>
+                    mapBackendProduct(p),
+                  ),
+                );
+              }
+            })
+            .catch(() => {});
         }
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Fallback bucket products (same mock logic as before)
@@ -361,14 +412,21 @@ export default function RecommendationsScreen() {
     for (const bucket of MOCK_BUCKETS) {
       if (bucket.categories.length === 0) {
         const discounted = shuffled.filter((p) => (p.discount ?? 0) > 0);
-        result[bucket.id] = discounted.length >= 4 ? discounted.slice(0, 12) : shuffled.slice(0, 12);
+        result[bucket.id] =
+          discounted.length >= 4
+            ? discounted.slice(0, 12)
+            : shuffled.slice(0, 12);
         continue;
       }
       const catSet = new Set(bucket.categories);
       const matching = shuffled.filter((p) => catSet.has(p.category));
-      result[bucket.id] = matching.length >= 4
-        ? matching.slice(0, 12)
-        : [...matching, ...shuffled.filter((p) => !catSet.has(p.category))].slice(0, 12);
+      result[bucket.id] =
+        matching.length >= 4
+          ? matching.slice(0, 12)
+          : [
+              ...matching,
+              ...shuffled.filter((p) => !catSet.has(p.category)),
+            ].slice(0, 12);
     }
     return result;
   }, [usingFallback, allProducts, seed]);
@@ -376,14 +434,21 @@ export default function RecommendationsScreen() {
   // Active bucket tabs and products
   const tabs = usingFallback
     ? MOCK_BUCKETS.map((b) => ({ id: b.id, titre: b.titre, icon: b.icon }))
-    : backendRecs.map((r) => ({ id: r.idRec, titre: r.titre ?? "Recommandé", icon: "zap" as const }));
+    : backendRecs.map((r) => ({
+        id: r.idRec,
+        titre: r.titre ?? "Recommandé",
+        icon: "zap" as const,
+      }));
 
   const products = usingFallback
     ? (fallbackBucketProducts[selectedBucketId] ?? [])
     : (recProducts[selectedBucketId] ?? []);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.screen }} edges={["top"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: theme.screen }}
+      edges={["top"]}
+    >
       <StatusBar />
       <Header title={t("home.recommended").toUpperCase()} showBack={true} />
 
@@ -392,7 +457,6 @@ export default function RecommendationsScreen() {
         contentContainerStyle={{ paddingBottom: 100 }}
       >
         {/* Banner */}
-
 
         {/* Bucket tabs */}
         <View style={{ marginTop: 24 }}>
@@ -410,7 +474,7 @@ export default function RecommendationsScreen() {
                     setSelectedBucketId(item.id);
                     // Mark backend rec consulted when user switches to it
                     if (!usingFallback) {
-                      recommandationsApi.markConsulted(item.id).catch(() => { });
+                      recommandationsApi.markConsulted(item.id).catch(() => {});
                     }
                   }}
                   style={{
@@ -467,7 +531,9 @@ export default function RecommendationsScreen() {
               >
                 <Feather name="search" size={32} color={theme.brand} />
               </View>
-              <Text style={{ color: theme.muted, fontSize: 16, fontWeight: "700" }}>
+              <Text
+                style={{ color: theme.muted, fontSize: 16, fontWeight: "700" }}
+              >
                 Aucun produit disponible
               </Text>
             </View>
@@ -480,7 +546,6 @@ export default function RecommendationsScreen() {
                 onPress={() => router.push(`/(cart)/product/${p.id}` as any)}
                 onAddToCart={() => {
                   addToCart(p);
-
                 }}
               />
             ))

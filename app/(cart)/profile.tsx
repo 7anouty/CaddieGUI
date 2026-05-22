@@ -12,7 +12,18 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Svg, {
@@ -71,86 +82,79 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function CartProfileScreen() {
   const { t } = useTranslation();
-  const { client, utilisateur, signOut, walletBalance, refreshClient } = useAuth();
-const [isLoadingTopUp, setIsLoadingTopUp] = useState(false);
+  const { client, utilisateur, signOut, walletBalance, refreshClient } =
+    useAuth();
+  const [isLoadingTopUp, setIsLoadingTopUp] = useState(false);
 
   const topUpWallet = async (amount: number) => {
-  setIsLoadingTopUp(true);
-  try {
-    console.log(`💳 Starting wallet top-up: ${amount} DA`);
- 
-    // ============ STEP 1: Create Checkout ============
-    console.log('1️⃣ Creating Chargily checkout...');
-    const res: any = await paymentsApi.walletTopUp(amount);
-    
-    const checkoutUrl: string = res?.checkoutUrl ?? res?.data?.checkoutUrl;
-    if (!checkoutUrl) {
-      Alert.alert(
-        "Erreur",
-        "Impossible de créer le paiement. Réessayez."
+    setIsLoadingTopUp(true);
+    try {
+      console.log(`💳 Starting wallet top-up: ${amount} DA`);
+
+      // ============ STEP 1: Create Checkout ============
+      console.log("1️⃣ Creating Chargily checkout...");
+      const res: any = await paymentsApi.walletTopUp(amount);
+
+      const checkoutUrl: string = res?.checkoutUrl ?? res?.data?.checkoutUrl;
+      if (!checkoutUrl) {
+        Alert.alert("Erreur", "Impossible de créer le paiement. Réessayez.");
+        return;
+      }
+
+      console.log("✅ Checkout created:", checkoutUrl);
+
+      // ============ STEP 2: Open in WebBrowser ============
+      console.log("2️⃣ Opening payment page...");
+      const result = await WebBrowser.openAuthSessionAsync(
+        checkoutUrl,
+        "7anouty://payment-result",
       );
-      return;
-    }
- 
-    console.log('✅ Checkout created:', checkoutUrl);
- 
-    // ============ STEP 2: Open in WebBrowser ============
-    console.log('2️⃣ Opening payment page...');
-   const result = await WebBrowser.openAuthSessionAsync(
-  checkoutUrl,
-  "7anouty://payment-result"
-);
 
-console.log("📱 AuthSession result:", result);
+      console.log(result);
 
-if (result.type === "cancel") {
-  Alert.alert(
-    "Paiement annulé",
-    "Vous avez fermé la page de paiement."
-  );
-  return;
-}
- 
-    // ============ STEP 3: Wait for Webhook Processing ============
-    console.log('3️⃣ Waiting for webhook processing...');
-    // Chargily takes 1-3 seconds to send webhook
-    // We wait a bit longer to be safe
-    await new Promise(resolve => setTimeout(resolve, 3000));
- 
-    // ============ STEP 4: Refresh Wallet Balance ============
-    console.log('4️⃣ Refreshing wallet balance...');
-    await refreshClient(); // This fetches updated client.solde from backend
- 
-    // ============ STEP 5: Show Success Message ============
-    console.log('✅ Top-up completed successfully!');
-    
-    const updatedBalance = client?.solde ?? walletBalance ?? 0;
-    const formattedAmount = amount.toLocaleString('fr-FR');
-    const formattedBalance = updatedBalance.toLocaleString('fr-FR');
- 
-   Alert.alert(
-  "✅ Recharge Réussie!",
-  `${formattedAmount} DA a été ajouté...`,
-  [
-    {
-      text: "OK",
-      style: "cancel",
-    },
-  ]
-);
- 
-  } catch (err: any) {
-    console.error('❌ Top-up error:', err);
-    
-    const msg =
-      err?.response?.data?.message ??
-      err?.message ??
-      "Impossible de lancer le rechargement. Vérifiez votre connexion.";
-    
-    Alert.alert(
-      "Erreur de Paiement",
-      msg,
-      [
+      console.log("📱 AuthSession result:", result);
+
+      if (result.type === "cancel") {
+        Alert.alert("Paiement annulé", "Vous avez fermé la page de paiement.");
+        return;
+      }
+
+      // ============ STEP 3: Wait for Webhook Processing ============
+      console.log("3️⃣ Waiting for webhook processing...");
+      // Chargily takes 1-3 seconds to send webhook
+      // We wait a bit longer to be safe
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+
+      // ============ STEP 4: Refresh Wallet Balance ============
+      console.log("4️⃣ Refreshing wallet balance...");
+      await refreshClient(); // This fetches updated client.solde from backend
+
+      // ============ STEP 5: Show Success Message ============
+      console.log("✅ Top-up completed successfully!");
+
+      const updatedBalance = client?.solde ?? walletBalance ?? 0;
+      const formattedAmount = amount.toLocaleString("fr-FR");
+      const formattedBalance = updatedBalance.toLocaleString("fr-FR");
+
+      Alert.alert(
+        "✅ Recharge Réussie!",
+        `${formattedAmount} DA a été ajouté...`,
+        [
+          {
+            text: "OK",
+            style: "cancel",
+          },
+        ],
+      );
+    } catch (err: any) {
+      console.error("❌ Top-up error:", err);
+
+      const msg =
+        err?.response?.data?.message ??
+        err?.message ??
+        "Impossible de lancer le rechargement. Vérifiez votre connexion.";
+
+      Alert.alert("Erreur de Paiement", msg, [
         {
           text: "Réessayer",
           onPress: () => topUpWallet(amount),
@@ -159,13 +163,11 @@ if (result.type === "cancel") {
           text: "Fermer",
           style: "cancel",
         },
-      ]
-    );
-  } finally {
-    setIsLoadingTopUp(false);
-  }
-};
-
+      ]);
+    } finally {
+      setIsLoadingTopUp(false);
+    }
+  };
 
   const displayPoints = client?.points ?? 0;
   const [walletModalVisible, setWalletModalVisible] = React.useState(false);
@@ -895,13 +897,10 @@ if (result.type === "cancel") {
                 >
                   Recharger mon Wallet
                 </Text>
-                <TouchableOpacity
-                  onPress={() => setWalletModalVisible(false)}
-                >
+                <TouchableOpacity onPress={() => setWalletModalVisible(false)}>
                   <Feather name="x" size={24} color={theme.muted} />
                 </TouchableOpacity>
               </View>
-
               <Text
                 style={{
                   color: theme.muted,
@@ -912,7 +911,6 @@ if (result.type === "cancel") {
               >
                 SÉLECTIONNER UN MONTANT
               </Text>
-
               <View
                 style={{
                   flexDirection: "row",
@@ -950,7 +948,6 @@ if (result.type === "cancel") {
                   </TouchableOpacity>
                 ))}
               </View>
-
               <Text
                 style={{
                   color: theme.muted,
@@ -998,134 +995,141 @@ if (result.type === "cancel") {
                   onChangeText={setTopUpAmount}
                 />
               </View>
-
               <TouchableOpacity
-  activeOpacity={0.9}
-  onPress={async () => {
-    const amt = parseFloat(topUpAmount);
-    
-    // Validate amount
-    if (isNaN(amt) || amt <= 0) {
-      Alert.alert(
-        "Montant invalide",
-        "Veuillez entrer un montant valide (minimum 100 DA).",
-      );
-      return;
-    }
- 
-    // Maximum limit (optional)
-    if (amt > 1000000) {
-      Alert.alert(
-        "Montant trop élevé",
-        "Le montant maximum est de 1,000,000 DA.",
-      );
-      return;
-    }
- 
-    // Close modal first
-    setWalletModalVisible(false);
-    setTopUpAmount("");
- 
-    // Then open payment
-    await topUpWallet(amt);
-  }}
-  disabled={isLoadingTopUp}
-  style={{
-    backgroundColor: isLoadingTopUp ? theme.muted : theme.brand,
-    borderRadius: 20,
-    paddingVertical: 18,
-    alignItems: "center",
-    shadowColor: theme.brand,
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 5,
-    opacity: isLoadingTopUp ? 0.6 : 1,
-  }}
->
-  {isLoadingTopUp ? (
-    <ActivityIndicator color="white" />
-  ) : (
-    <Text
-      style={{ color: "white", fontSize: 16, fontWeight: "900" }}
-    >
-      CONFIRMER LA RECHARGE
-    </Text>
-  )}
-</TouchableOpacity>
- 
-// ============ ADD LOADING OVERLAY (in the return statement) ============
- 
-{isLoadingTopUp && (
-  <View
-    style={{
-      position: "absolute",
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      zIndex: 100,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      alignItems: "center",
-      justifyContent: "center",
-    }}
-  >
-    <View
-      style={{
-        backgroundColor: theme.card,
-        borderRadius: 24,
-        padding: 24,
-        alignItems: "center",
-        borderWidth: 1,
-        borderColor: theme.border,
-      }}
-    >
-      <ActivityIndicator size="large" color={theme.brand} />
-      <Text
-        style={{
-          color: theme.ink,
-          fontSize: 14,
-          fontWeight: "700",
-          marginTop: 16,
-        }}
-      >
-        Traitement du paiement...
-      </Text>
-      <Text
-        style={{
-          color: theme.muted,
-          fontSize: 12,
-          marginTop: 4,
-        }}
-      >
-        Veuillez patienter
-      </Text>
-    </View>
-  </View>
-)}
- 
-// ============ ALTERNATIVE: If you want to add a "Test" button for debugging ============
- 
-{__DEV__ && (
-  <TouchableOpacity
-    onPress={async () => {
-      console.log("🧪 Simulating webhook for testing...");
-      // Manually call refreshFidelite to test the flow
-      await refreshClient();
-      Alert.alert("Test", "Wallet balance refreshed (for debugging)");
-    }}
-    style={{
-      marginTop: 8,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      backgroundColor: theme.mutedSubtle,
-      borderRadius: 8,
-      alignItems: "center",
-    }}
-  >
-    <Text style={{ color: theme.muted, fontSize: 12, fontWeight: "600" }}>
-      [DEBUG] Refresh Balance
-    </Text>
-  </TouchableOpacity>)}
+                activeOpacity={0.9}
+                onPress={async () => {
+                  const amt = parseFloat(topUpAmount);
+
+                  // Validate amount
+                  if (isNaN(amt) || amt <= 0) {
+                    Alert.alert(
+                      "Montant invalide",
+                      "Veuillez entrer un montant valide (minimum 100 DA).",
+                    );
+                    return;
+                  }
+
+                  // Maximum limit (optional)
+                  if (amt > 1000000) {
+                    Alert.alert(
+                      "Montant trop élevé",
+                      "Le montant maximum est de 1,000,000 DA.",
+                    );
+                    return;
+                  }
+
+                  // Close modal first
+                  setWalletModalVisible(false);
+                  setTopUpAmount("");
+
+                  // Then open payment
+                  await topUpWallet(amt);
+                }}
+                disabled={isLoadingTopUp}
+                style={{
+                  backgroundColor: isLoadingTopUp ? theme.muted : theme.brand,
+                  borderRadius: 20,
+                  paddingVertical: 18,
+                  alignItems: "center",
+                  shadowColor: theme.brand,
+                  shadowOpacity: 0.3,
+                  shadowRadius: 10,
+                  elevation: 5,
+                  opacity: isLoadingTopUp ? 0.6 : 1,
+                }}
+              >
+                {isLoadingTopUp ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text
+                    style={{ color: "white", fontSize: 16, fontWeight: "900" }}
+                  >
+                    CONFIRMER LA RECHARGE
+                  </Text>
+                )}
+              </TouchableOpacity>
+              // ============ ADD LOADING OVERLAY (in the return statement)
+              ============
+              {isLoadingTopUp && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    zIndex: 100,
+                    backgroundColor: "rgba(0,0,0,0.5)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: theme.card,
+                      borderRadius: 24,
+                      padding: 24,
+                      alignItems: "center",
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                    }}
+                  >
+                    <ActivityIndicator size="large" color={theme.brand} />
+                    <Text
+                      style={{
+                        color: theme.ink,
+                        fontSize: 14,
+                        fontWeight: "700",
+                        marginTop: 16,
+                      }}
+                    >
+                      Traitement du paiement...
+                    </Text>
+                    <Text
+                      style={{
+                        color: theme.muted,
+                        fontSize: 12,
+                        marginTop: 4,
+                      }}
+                    >
+                      Veuillez patienter
+                    </Text>
+                  </View>
+                </View>
+              )}
+              // ============ ALTERNATIVE: If you want to add a "Test" button
+              for debugging ============
+              {__DEV__ && (
+                <TouchableOpacity
+                  onPress={async () => {
+                    console.log("🧪 Simulating webhook for testing...");
+                    // Manually call refreshFidelite to test the flow
+                    await refreshClient();
+                    Alert.alert(
+                      "Test",
+                      "Wallet balance refreshed (for debugging)",
+                    );
+                  }}
+                  style={{
+                    marginTop: 8,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
+                    backgroundColor: theme.mutedSubtle,
+                    borderRadius: 8,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: theme.muted,
+                      fontSize: 12,
+                      fontWeight: "600",
+                    }}
+                  >
+                    [DEBUG] Refresh Balance
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </KeyboardAvoidingView>
         </View>
