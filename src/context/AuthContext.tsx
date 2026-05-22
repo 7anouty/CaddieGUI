@@ -265,12 +265,12 @@ export function AuthProvider({
         await setCaddieSession({
           idCaddie: cartDeviceId,
           clientId: clientId,
-          idPanier:panierId,
+          idPanier: panierId,
           userId: "",
           customerName: "",
-          allergies:[],
-          token:token,
-          createdAt:0,
+          allergies: [],
+          token: token,
+          createdAt: 0,
           isMemoryOnly: true,
         });
         await savePanierId(panierId);
@@ -280,16 +280,16 @@ export function AuthProvider({
       }
       // ✅ STORE CADDIE SESSION
       await setCaddieSession({
-          idCaddie: cartDeviceId,
-          clientId: clientId,
-          idPanier:panierId,
-          userId: "",
-          customerName: "",
-          allergies:[],
-          token:token,
-          createdAt:0,
-          isMemoryOnly: true,
-        });
+        idCaddie: cartDeviceId,
+        clientId: clientId,
+        idPanier: panierId,
+        userId: "",
+        customerName: "",
+        allergies: [],
+        token: token,
+        createdAt: 0,
+        isMemoryOnly: true,
+      });
 
       // ✅ STORE PANIER ID
       await savePanierId(panierId);
@@ -407,6 +407,7 @@ export function AuthProvider({
       const user = payload.user;
       const token = payload.accessToken;
       const refresh = payload.refreshToken ?? null;
+      const panierId = payload.panierId; // ✅ NEW: Get panier ID from backend
 
       const resolvedRole: Role =
         user.role === "EMPLOYE" || user.role === "GERANT"
@@ -421,6 +422,7 @@ export function AuthProvider({
         setAuthToken(token);
         setRefreshToken(refresh);
       }
+
       const recommendations = payload.recommendations;
       if (recommendations?.productIds?.length) {
         console.debug(
@@ -431,6 +433,35 @@ export function AuthProvider({
         setInitialRecommendations(recommendations);
       } else {
         console.warn("[Auth] No recommendations in login response");
+      }
+
+      // ✅ NEW: Save panier ID from login response
+      if (panierId) {
+        try {
+          // ✅ Save panier ID
+          await savePanierId(panierId);
+          console.log("[Auth] Saved panier ID:", panierId);
+
+          // ✅ ALSO save caddie session (same as qrLogin does)
+          await setCaddieSession({
+            idCaddie: "cmoa8urxy000434wjtitwr3mj", // Hardcoded caddie
+            clientId: user.client?.idClient || "",
+            idPanier: panierId,
+            userId: user.idUtilisateur,
+            customerName: `${user.prenom || ""} ${user.nom || ""}`.trim(),
+            allergies: user.client?.allergies || [],
+            token: token,
+            createdAt: Date.now(),
+            isMemoryOnly: !isTablet,
+          });
+
+          console.log(
+            "[Auth] Saved caddie session for:",
+            "cmoa8urxy000434wjtitwr3mj",
+          );
+        } catch (e) {
+          console.warn("[Auth] Failed to save session:", e);
+        }
       }
 
       setIsAuthenticated(true);

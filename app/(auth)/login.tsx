@@ -199,14 +199,6 @@ export default function Login() {
       return;
     }
 
-    try {
-      await paniersApi.create({
-        idCaddie: "cmoa8urxy000434wjtitwr3mj",
-      });
-    } catch (e) {
-      console.log("Failed to attach panier to caddie", e);
-    }
-
     const role = (res as any).role as string | undefined;
 
     if (role === "employe") {
