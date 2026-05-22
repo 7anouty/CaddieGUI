@@ -14,7 +14,7 @@ let cachedIsTabletByServer: boolean | null = null;
 }*/
 
 export function useDeviceType() {
-  return { isTablet: false };
+  return { isTablet: true };
 }
 
 

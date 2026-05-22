@@ -1,4 +1,3 @@
-import { iotApi } from "@/src/api/iot";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Product } from "@/src/data/products";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -122,13 +121,13 @@ export default function WeightScaleModal({
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 800,
+          toValue: 1.05,
+          duration: 200,
           useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
           toValue: 1,
-          duration: 800,
+          duration: 200,
           useNativeDriver: true,
         }),
       ]),
@@ -166,81 +165,23 @@ export default function WeightScaleModal({
     });
 
     socket.on("weight:update", (data) => {
-      console.log(
-        "[WS weight:update] Raw data:",
-        JSON.stringify(data, null, 2),
-      );
+      if (!data) return;
 
-      if (!data) {
-        console.log("[WS weight:update] No data received");
-        return;
-      }
-
-      // Handle both array and object responses
       const reading = Array.isArray(data) ? data[0] : data;
+      if (!reading) return;
 
-      if (!reading) {
-        console.log("[WS weight:update] No reading in data");
-        return;
-      }
-
-      console.log(
-        "[WS weight:update] Reading object:",
-        JSON.stringify(reading, null, 2),
-      );
-
-      // Check if stable
       const stable = reading.isStable === true || reading.stable === true;
-      console.log("[WS weight:update] Stable:", stable);
+      if (!stable) return;
 
-      if (!stable) {
-        console.log("[WS weight:update] Weight is unstable, skipping");
-        return;
-      }
-
-      // Try multiple weight field names (be flexible with the API response)
-      const rawWeight =
-        reading.weightKg ??
-        reading.weight ??
-        reading.poids ??
-        reading.weightGrams;
-
-      console.log("[WS weight:update] Raw weight value:", rawWeight);
-
-      if (rawWeight == null) {
-        console.log(
-          "[WS weight:update] Missing weight field (tried: weightKg, weight, poids, weightGrams)",
-        );
-        return;
-      }
+      const rawWeight = reading.weightKg ?? reading.weight ?? reading.poids ?? reading.weightGrams;
+      if (rawWeight == null) return;
 
       let nextWeight = Number(rawWeight);
-
-      // If weightGrams, convert to kg
-      if (
-        reading.weightGrams &&
-        !reading.weightKg &&
-        !reading.weight &&
-        !reading.poids
-      ) {
+      if (reading.weightGrams && !reading.weightKg && !reading.weight && !reading.poids) {
         nextWeight = nextWeight / 1000;
-        console.log(
-          "[WS weight:update] Converted from grams to kg:",
-          nextWeight,
-        );
       }
 
-      console.log("[WS weight:update] Parsed weight:", nextWeight);
-
-      if (isNaN(nextWeight)) {
-        console.log("[WS weight:update] Invalid weight (NaN)");
-        return;
-      }
-
-      if (lastWeightRef.current === nextWeight) {
-        console.log("[WS weight:update] Same weight as last reading, skipping");
-        return;
-      }
+      if (isNaN(nextWeight)) return;
 
       lastWeightRef.current = nextWeight;
 
@@ -253,7 +194,7 @@ export default function WeightScaleModal({
       setIsMeasuring(false);
       setError(null);
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     });
 
     socket.on("error", (error) => {

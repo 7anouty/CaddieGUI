@@ -157,7 +157,7 @@ function CartWeightModalRenderer() {
   return (
     <WeightScaleModal
       product={pendingWeightedProduct}
-      idCaddie={caddieSession?.idCaddie ?? ""}
+      idCaddie="cmoa8urxy000434wjtitwr3mj"
       onConfirm={confirmWeight}
       onClose={() => setPendingWeightedProduct(null)}
     />
@@ -170,7 +170,7 @@ function WalkoutNavigator() {
   const { panierId, caddieSession } = useCart();
 
   useEffect(() => {
-    if (!panierId && !caddieSession?.idCaddie) return;
+    if (!panierId) return;
 
     // ✅ Load token before creating socket
     loadAuthToken().then((token) => {
@@ -189,11 +189,9 @@ function WalkoutNavigator() {
 
       socket.on("connect", () => {
         console.log("[WS LAYOUT] Connected:", socket.id);
-        if (caddieSession?.idCaddie) {
-          socket.emit("walkout.subscribe", {
-            idCaddie: caddieSession.idCaddie,
-          });
-        }
+        const effectiveIdCaddie = caddieSession?.idCaddie ?? "cmoa8urxy000434wjtitwr3mj";
+        socket.emit("walkout.subscribe", { idCaddie: effectiveIdCaddie });
+        console.log("[WS LAYOUT] Subscribed to walkout room for caddie:", effectiveIdCaddie);
         if (panierId) {
           socket.emit("checkout.subscribe", { idPanier: panierId });
         }
