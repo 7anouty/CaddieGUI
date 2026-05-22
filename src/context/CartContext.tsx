@@ -128,6 +128,7 @@ export function CartProvider({
   const { isTablet } = useDeviceType();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isInitializing, setIsInitializing] = useState(!initialSession);
+  const [reinitTrigger, setReinitTrigger] = useState(0);
   const [pendingWeightedProduct, setPendingWeightedProduct] =
     useState<Product | null>(null);
   const [manualMode, setManualMode] = useState(false);
@@ -590,7 +591,7 @@ export function CartProvider({
     };
 
     initialize();
-  }, [initialSession, resolveOrCreatePanier, hydrateCart]);
+  }, [initialSession, resolveOrCreatePanier, hydrateCart, reinitTrigger]);
 
   // ─── Increment ───────────────────────────────────────────────────────────────
 
@@ -768,10 +769,16 @@ export function CartProvider({
 
   // implementation — just wipe local state and SecureStore, no backend calls
   const resetCart = useCallback(async () => {
+    // Reset isInitializing so consumers (e.g. RecommendationCarousel) wait
+    // for the new panier to be resolved before firing API calls with the
+    // old panierId from the previous session.
+    setIsInitializing(true);
     setCart([]);
     setPanierId(null);
     setCaddieSession(null);
     await clearPanierId();
+    // Bump trigger so the init useEffect re-runs and resolves a fresh panier
+    setReinitTrigger((n) => n + 1);
   }, []);
   // ─── Totals ──────────────────────────────────────────────────────────────────
 
