@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
+import { Dimensions } from "react-native";
 
 let cachedIsTabletByServer: boolean | null = null;
 
-/*async function checkServer(): Promise<boolean> {
+async function checkServer(): Promise<boolean> {
   if (cachedIsTabletByServer !== null) return cachedIsTabletByServer;
   try {
     const res = await fetch("http://192.168.219.235/value");
@@ -11,14 +13,10 @@ let cachedIsTabletByServer: boolean | null = null;
     cachedIsTabletByServer = false;
   }
   return cachedIsTabletByServer;
-}*/
-
-export function useDeviceType() {
-  return { isTablet: true };
 }
 
-
-/**const { width, height } = Dimensions.get("window");
+export function useDeviceType() {
+  const { width, height } = Dimensions.get("window");
   const isTabletByDimensions = Math.min(width, height) >= 600;
 
   const [isTabletByServer, setIsTabletByServer] = useState<boolean | null>(
@@ -35,4 +33,5 @@ export function useDeviceType() {
     return { isTablet: isTabletByDimensions };
   }
 
-  return { isTablet: isTabletByServer || isTabletByDimensions }; */
+  return { isTablet: isTabletByServer || isTabletByDimensions };
+}

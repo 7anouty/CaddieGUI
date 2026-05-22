@@ -1,4 +1,8 @@
-import { Client, MethodeDePaiement, Utilisateur } from "@/interfaces/interfaces";
+import {
+  Client,
+  MethodeDePaiement,
+  Utilisateur,
+} from "@/interfaces/interfaces";
 import { paniersApi } from "@/src/api/paniers";
 import { productsApi } from "@/src/api/products";
 import { usersApi } from "@/src/api/users";
@@ -8,7 +12,11 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { buildPurchaseRecord } from "@/src/utils/cashier";
 import { Feather } from "@expo/vector-icons";
-import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
+import {
+  BarcodeScanningResult,
+  CameraView,
+  useCameraPermissions,
+} from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -33,17 +41,22 @@ const PAYMENT_METHODS: {
   label: string;
   icon: keyof typeof Feather.glyphMap;
 }[] = [
-    { id: "Espèces", label: "Espèces", icon: "dollar-sign" },
-    { id: "Carte de Crédit", label: "Carte Bancaire", icon: "credit-card" },
-  ];
+  { id: "Espèces", label: "Espèces", icon: "dollar-sign" },
+  { id: "Carte de Crédit", label: "Carte Bancaire", icon: "credit-card" },
+];
 
 export default function CashierScreen() {
   const { t, i18n } = useTranslation();
 
   const toggleLanguage = () => {
     const langs = ["fr", "en", "ar"];
-    const currentLangToken = (i18n.language || "fr").substring(0, 2).toLowerCase();
-    const currentIdx = langs.indexOf(currentLangToken) >= 0 ? langs.indexOf(currentLangToken) : 0;
+    const currentLangToken = (i18n.language || "fr")
+      .substring(0, 2)
+      .toLowerCase();
+    const currentIdx =
+      langs.indexOf(currentLangToken) >= 0
+        ? langs.indexOf(currentLangToken)
+        : 0;
     const nextLang = langs[(currentIdx + 1) % langs.length];
     i18n.changeLanguage(nextLang);
   };
@@ -73,7 +86,8 @@ export default function CashierScreen() {
     { productId: string; name: string; unitPrice: number; qty: number }[]
   >([]);
   const [client, setClient] = useState<Utilisateur | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<MethodeDePaiement>("Espèces");
+  const [paymentMethod, setPaymentMethod] =
+    useState<MethodeDePaiement>("Espèces");
   const [fromSmartCart, setFromSmartCart] = useState(false);
   const [panierId, setPanierId] = useState<string | null>(null);
   const [multiplier, setMultiplier] = useState(1);
@@ -85,13 +99,17 @@ export default function CashierScreen() {
     name: string;
     price: number;
   } | null>(null);
-  const [lastScannedClient, setLastScannedClient] = useState<Utilisateur | null>(null);
+  const [lastScannedClient, setLastScannedClient] =
+    useState<Utilisateur | null>(null);
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [manualIdInput, setManualIdInput] = useState("");
   const [discountApplied, setDiscountApplied] = useState(0);
   const [searchVisible, setSearchVisible] = useState(false);
 
-  const params = useLocalSearchParams<{ selectedClient?: string; panier?: string }>();
+  const params = useLocalSearchParams<{
+    selectedClient?: string;
+    panier?: string;
+  }>();
 
   useEffect(() => {
     const run = async () => {
@@ -107,7 +125,10 @@ export default function CashierScreen() {
 
       if (params.panier) {
         try {
-          const claimed = JSON.parse(params.panier) as { panierId: string; items: any[] };
+          const claimed = JSON.parse(params.panier) as {
+            panierId: string;
+            items: any[];
+          };
           const pId = claimed.panierId;
           setPanierId(pId);
           setFromSmartCart(true);
@@ -139,11 +160,14 @@ export default function CashierScreen() {
               previewItems.length > 0
                 ? previewItems
                 : claimed.items.map((i: any) => ({
-                  productId: String(i.idProduit),
-                  name: i.produit?.nomProduit ?? i.nomProduit ?? "Produit inconnu",
-                  unitPrice: i.prixUnitaire,
-                  qty: i.qte,
-                })),
+                    productId: String(i.idProduit),
+                    name:
+                      i.produit?.nomProduit ??
+                      i.nomProduit ??
+                      "Produit inconnu",
+                    unitPrice: i.prixUnitaire,
+                    qty: i.qte,
+                  })),
             );
 
             if (p?.discountApplied > 0) {
@@ -153,7 +177,8 @@ export default function CashierScreen() {
             setItems(
               claimed.items.map((i: any) => ({
                 productId: String(i.idProduit),
-                name: i.produit?.nomProduit ?? i.nomProduit ?? "Produit inconnu",
+                name:
+                  i.produit?.nomProduit ?? i.nomProduit ?? "Produit inconnu",
                 unitPrice: i.prixUnitaire,
                 qty: i.qte,
               })),
@@ -170,7 +195,10 @@ export default function CashierScreen() {
 
   const [permission, requestPermission] = useCameraPermissions();
   const isCameraAvailable = !!permission?.granted;
-  const lastScannedRef = useRef<{ code: string; time: number }>({ code: "", time: 0 });
+  const lastScannedRef = useRef<{ code: string; time: number }>({
+    code: "",
+    time: 0,
+  });
 
   const identifyClient = useCallback((user: Utilisateur) => {
     Vibration.vibrate([0, 100]);
@@ -179,15 +207,123 @@ export default function CashierScreen() {
     setTimeout(() => setLastScannedClient(null), 4000);
   }, []);
 
+  const handlePanierQrScanned = useCallback(async (token: string) => {
+    try {
+      console.log("[Cashier] 📱 Panier QR detected, claiming...");
+
+      // Step 1: Claim panier using JWT token
+      const response = (await paniersApi.claim(token)) as any;
+      const claimed = response?.data ?? response;
+
+      if (!claimed?.panierId || !Array.isArray(claimed?.items)) {
+        Alert.alert("Erreur", "Code QR invalide ou panier expiré");
+        return;
+      }
+
+      console.log("[Cashier] ✅ Panier claimed:", claimed.panierId);
+      Vibration.vibrate(50);
+      setFromSmartCart(true);
+      setPanierId(claimed.panierId);
+
+      // Step 2: Fetch validation preview for detailed info
+      try {
+        const preview = (await paniersApi.getValidationPreview(
+          claimed.panierId,
+        )) as any;
+        const p = preview?.data ?? preview;
+
+        console.log("[Cashier] 📋 Validation preview loaded");
+
+        // Step 3: Set client information
+        if (p?.client) {
+          setClient({
+            idUtilisateur: p.client.idClient,
+            nom: p.client.nom,
+            prenom: p.client.prenom,
+            email: p.client.email,
+            username: `${p.client.prenom} ${p.client.nom}`,
+            points: p.pointsUsed ?? 0,
+          } as any);
+        }
+
+        // Step 4: Extract and process products
+        const previewItems = (p?.items ?? [])
+          .filter((i: any) => i.type === "PRODUIT")
+          .map((i: any) => ({
+            productId: String(i.idProduit),
+            name: i.nomProduit ?? "Produit inconnu",
+            unitPrice: i.prixUnitaire,
+            qty: i.qte,
+          }));
+
+        if (previewItems.length > 0) {
+          setItems(previewItems);
+        } else {
+          // Fallback to items from claim response
+          setItems(
+            claimed.items.map((i: any) => ({
+              productId: String(i.idProduit),
+              name: i.produit?.nomProduit ?? i.nomProduit ?? "Produit inconnu",
+              unitPrice: i.prixUnitaire,
+              qty: i.qte,
+            })),
+          );
+        }
+
+        // Step 5: Apply any loyalty discount
+        if (p?.discountApplied > 0) {
+          setDiscountApplied(Math.round(p.discountApplied));
+        }
+
+        // Step 6: Show validation modal
+        console.log("[Cashier] 🎯 Showing validation modal");
+        setValidationModalVisible(true);
+      } catch (error) {
+        console.error("[Cashier] ⚠️ Error fetching validation preview:", error);
+        // Still load items from claim response
+        setItems(
+          claimed.items.map((i: any) => ({
+            productId: String(i.idProduit),
+            name: i.produit?.nomProduit ?? i.nomProduit ?? "Produit inconnu",
+            unitPrice: i.prixUnitaire,
+            qty: i.qte,
+          })),
+        );
+        // Show modal anyway
+        setValidationModalVisible(true);
+      }
+    } catch (error: any) {
+      console.error("[Cashier] ❌ Error claiming panier:", error);
+      Alert.alert(
+        "Erreur",
+        error?.response?.data?.message || "Code QR invalide ou expiré",
+      );
+    }
+  }, []);
+
   const handleBarCodeScanned = useCallback(
     async ({ data }: BarcodeScanningResult) => {
       const code = data.trim();
       if (!code) return;
 
       const now = Date.now();
-      if (lastScannedRef.current.code === code && now - lastScannedRef.current.time < 2500) return;
+      // Debounce: ignore duplicate scans within 2.5 seconds
+      if (
+        lastScannedRef.current.code === code &&
+        now - lastScannedRef.current.time < 2500
+      )
+        return;
       lastScannedRef.current = { code, time: now };
 
+      // 🆕 PANIER QR DETECTION: JWT tokens always start with 'eyJ'
+      // This is Base64 encoding of: { "alg": "HS256", ... }
+      if (code.startsWith("eyJ")) {
+        console.log("[Cashier]  JWT token detected → Panier QR");
+        await handlePanierQrScanned(code);
+        return;
+      }
+
+      // ✅ EXISTING FLOW: Product barcode scanning
       try {
         const res = await productsApi.getByBarcode(code);
         const productData = res.data ?? res;
@@ -198,22 +334,37 @@ export default function CashierScreen() {
         };
 
         Vibration.vibrate(50);
-        setLastScannedResult({ code, name: product.name, price: product.price });
+        setLastScannedResult({
+          code,
+          name: product.name,
+          price: product.price,
+        });
         setTimeout(() => setLastScannedResult(null), 3500);
 
         setItems((prev) => {
           const existing = prev.find((i) => i.productId === product.id);
-          if (existing) return prev.map((i) =>
-            i.productId === product.id ? { ...i, qty: i.qty + multiplier } : i
-          );
-          return [...prev, { productId: product.id, name: product.name, unitPrice: product.price, qty: multiplier }];
+          if (existing) {
+            return prev.map((i) =>
+              i.productId === product.id
+                ? { ...i, qty: i.qty + multiplier }
+                : i,
+            );
+          }
+          return [
+            ...prev,
+            {
+              productId: product.id,
+              name: product.name,
+              unitPrice: product.price,
+              qty: multiplier,
+            },
+          ];
         });
         setMultiplier(1);
-      } catch {
-        Vibration.vibrate([0, 50, 100, 50]);
-        setLastScannedResult({ code, name: "Inconnu", price: 0 });
-        setTimeout(() => setLastScannedResult(null), 3000);
-        Alert.alert(t("cashier.productNotFound"), t("cashier.productNotFoundDesc", { code }));
+      } catch (error: any) {
+        console.error("[Cashier] Barcode not found:", code);
+        Vibration.vibrate([100, 100]);
+        Alert.alert("Produit non trouvé", `Code: ${code}`);
       }
     },
     [multiplier],
@@ -268,27 +419,36 @@ export default function CashierScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert(t("cashier.systemSignOutTitle"), t("cashier.systemSignOutDesc"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("cashier.signOutConfirm"),
-        style: "destructive",
-        onPress: async () => {
-          Vibration.vibrate(100);
-          await signOut();
-          router.replace("/(auth)/login" as any);
+    Alert.alert(
+      t("cashier.systemSignOutTitle"),
+      t("cashier.systemSignOutDesc"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("cashier.signOutConfirm"),
+          style: "destructive",
+          onPress: async () => {
+            Vibration.vibrate(100);
+            await signOut();
+            router.replace("/(auth)/login" as any);
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const incrementItem = (id: string) =>
-    setItems((prev) => prev.map((i) => (i.productId === id ? { ...i, qty: i.qty + 1 } : i)));
+    setItems((prev) =>
+      prev.map((i) => (i.productId === id ? { ...i, qty: i.qty + 1 } : i)),
+    );
   const decrementItem = (id: string) =>
     setItems((prev) =>
-      prev.map((i) => (i.productId === id ? { ...i, qty: i.qty - 1 } : i)).filter((i) => i.qty > 0),
+      prev
+        .map((i) => (i.productId === id ? { ...i, qty: i.qty - 1 } : i))
+        .filter((i) => i.qty > 0),
     );
-  const removeItem = (id: string) => setItems((prev) => prev.filter((i) => i.productId !== id));
+  const removeItem = (id: string) =>
+    setItems((prev) => prev.filter((i) => i.productId !== id));
 
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0);
   const total = Math.max(0, Math.round(subtotal - discountApplied));
@@ -320,9 +480,14 @@ export default function CashierScreen() {
         const idRecu: string | undefined =
           checkoutResult?.idRecu ?? checkoutResult?.data?.idRecu;
 
-        const record = buildPurchaseRecord({ items, paymentMethod, fromSmartCart: true });
+        const record = buildPurchaseRecord({
+          items,
+          paymentMethod,
+          fromSmartCart: true,
+        });
         if (idRecu) (record as any).id = idRecu;
-        if (checkoutResult?.pointsEarned) (record as any).pointsGagnes = checkoutResult.pointsEarned;
+        if (checkoutResult?.pointsEarned)
+          (record as any).pointsGagnes = checkoutResult.pointsEarned;
         if (discountApplied > 0) {
           (record as any).reduction = discountApplied;
           (record as any).total = total;
@@ -331,7 +496,10 @@ export default function CashierScreen() {
 
         router.replace({
           pathname: "/(cashier)/receipt" as any,
-          params: { record: JSON.stringify(record), clientName: clientName ?? "Client anonyme" },
+          params: {
+            record: JSON.stringify(record),
+            clientName: clientName ?? "Client anonyme",
+          },
         });
         return;
       }
@@ -359,16 +527,21 @@ export default function CashierScreen() {
 
       // 3. Cashier checkout — persists the sale and returns a receipt
       const checkoutResult = await paniersApi.cashierCheckout(newPanierId, {
-  idClient: client?.idUtilisateur ?? "",
-  items: items.map((item) => ({
-    idProduit: item.productId,
-    qte: item.qty,
-    prixUnitaire: item.unitPrice,
-  })),
-});
-      const record = buildPurchaseRecord({ items, paymentMethod, fromSmartCart: false });
+        idClient: client?.idUtilisateur ?? "",
+        items: items.map((item) => ({
+          idProduit: item.productId,
+          qte: item.qty,
+          prixUnitaire: item.unitPrice,
+        })),
+      });
+      const record = buildPurchaseRecord({
+        items,
+        paymentMethod,
+        fromSmartCart: false,
+      });
       if (checkoutResult?.idRecu) (record as any).id = checkoutResult.idRecu;
-      if (checkoutResult?.pointsEarned) (record as any).pointsGagnes = checkoutResult.pointsEarned;
+      if (checkoutResult?.pointsEarned)
+        (record as any).pointsGagnes = checkoutResult.pointsEarned;
       if (checkoutResult?.discountApplied > 0) {
         (record as any).reduction = checkoutResult.discountApplied;
         (record as any).total = checkoutResult.finalPrice ?? total;
@@ -377,11 +550,16 @@ export default function CashierScreen() {
 
       router.replace({
         pathname: "/(cashier)/receipt" as any,
-        params: { record: JSON.stringify(record), clientName: clientName ?? "Client anonyme" },
+        params: {
+          record: JSON.stringify(record),
+          clientName: clientName ?? "Client anonyme",
+        },
       });
     } catch (err: any) {
       const msg =
-        err?.response?.data?.message ?? err?.message ?? "Échec du checkout. Vérifiez la connexion.";
+        err?.response?.data?.message ??
+        err?.message ??
+        "Échec du checkout. Vérifiez la connexion.";
       Alert.alert(t("common.error"), msg);
     } finally {
       setIsCheckingOut(false);
@@ -391,30 +569,76 @@ export default function CashierScreen() {
   // ── CLIENT PANEL: shown in left column, collapses once client is set ──
   const renderClientPanel = () => (
     <View style={{ gap: 12 }}>
-      <Text style={{ color: POS.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>
+      <Text
+        style={{
+          color: POS.textMuted,
+          fontSize: 11,
+          fontWeight: "800",
+          letterSpacing: 1,
+        }}
+      >
         CLIENT
       </Text>
 
       <TouchableOpacity
         onPress={() => router.push("/(cashier)/scan-client" as any)}
         style={{
-          flexDirection: "row", alignItems: "center", gap: 14,
-          padding: 18, borderRadius: 20, backgroundColor: POS.brand,
-          shadowColor: POS.brand, shadowOpacity: 0.25, shadowRadius: 8, elevation: 4,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+          padding: 18,
+          borderRadius: 20,
+          backgroundColor: POS.brand,
+          shadowColor: POS.brand,
+          shadowOpacity: 0.25,
+          shadowRadius: 8,
+          elevation: 4,
         }}
       >
-        <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" }}>
+        <View
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 11,
+            backgroundColor: "rgba(255,255,255,0.2)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
           <Feather name="maximize" size={20} color="#FFF" />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 15 }}>Scanner QR Client</Text>
-          <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: 12, fontWeight: "600" }}>Récupère le panier du client</Text>
+          <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 15 }}>
+            Scanner QR Client
+          </Text>
+          <Text
+            style={{
+              color: "rgba(255,255,255,0.75)",
+              fontSize: 12,
+              fontWeight: "600",
+            }}
+          >
+            Récupère le panier du client
+          </Text>
         </View>
       </TouchableOpacity>
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 16, backgroundColor: POS.surfaceElevated, borderWidth: 1, borderColor: POS.border }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          padding: 14,
+          borderRadius: 16,
+          backgroundColor: POS.surfaceElevated,
+          borderWidth: 1,
+          borderColor: POS.border,
+        }}
+      >
         <Feather name="user-x" size={14} color={POS.textMuted} />
-        <Text style={{ color: POS.textMuted, fontSize: 12, fontWeight: "700" }}>Vente anonyme — sans compte</Text>
+        <Text style={{ color: POS.textMuted, fontSize: 12, fontWeight: "700" }}>
+          Vente anonyme — sans compte
+        </Text>
       </View>
     </View>
   );
@@ -422,11 +646,22 @@ export default function CashierScreen() {
   // ── CLIENT BADGE: shown once a client is identified ──
   const renderClientBadge = () => (
     <View style={{ gap: 10 }}>
-      <Text style={{ color: POS.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>
+      <Text
+        style={{
+          color: POS.textMuted,
+          fontSize: 11,
+          fontWeight: "800",
+          letterSpacing: 1,
+        }}
+      >
         SESSION CLIENT
       </Text>
       <LinearGradient
-        colors={isDark ? [POS.brandSoft, "rgba(0,0,0,0)"] : [POS.brandSoft, POS.surface]}
+        colors={
+          isDark
+            ? [POS.brandSoft, "rgba(0,0,0,0)"]
+            : [POS.brandSoft, POS.surface]
+        }
         style={{
           padding: 16,
           borderRadius: 20,
@@ -447,11 +682,24 @@ export default function CashierScreen() {
             justifyContent: "center",
           }}
         >
-          <Text style={{ color: "#FFF", fontSize: 17, fontWeight: "900" }}>{initials}</Text>
+          <Text style={{ color: "#FFF", fontSize: 17, fontWeight: "900" }}>
+            {initials}
+          </Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: POS.textMain, fontSize: 16, fontWeight: "900" }}>{clientName}</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+          <Text
+            style={{ color: POS.textMain, fontSize: 16, fontWeight: "900" }}
+          >
+            {clientName}
+          </Text>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              marginTop: 2,
+            }}
+          >
             <Feather name="star" size={11} color={POS.gold} />
             <Text style={{ color: POS.brand, fontSize: 13, fontWeight: "800" }}>
               {client?.points?.toLocaleString()} pts
@@ -480,10 +728,12 @@ export default function CashierScreen() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: POS.bg }} edges={["top", "bottom"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: POS.bg }}
+      edges={["top", "bottom"]}
+    >
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
       <View style={{ flex: 1, flexDirection: isTablet ? "row" : "column" }}>
-
         {/* ── LEFT COLUMN: TOOLS, CLIENT & SCANNER ── */}
         <View
           style={{
@@ -494,9 +744,18 @@ export default function CashierScreen() {
             backgroundColor: POS.surface,
           }}
         >
-          <ScrollView contentContainerStyle={{ padding: 24, gap: 24 }} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={{ padding: 24, gap: 24 }}
+            showsVerticalScrollIndicator={false}
+          >
             {/* Header */}
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
               <View
                 style={{
                   width: 44,
@@ -521,7 +780,13 @@ export default function CashierScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  <Text style={{ color: POS.brand, fontSize: 13, fontWeight: "800" }}>
+                  <Text
+                    style={{
+                      color: POS.brand,
+                      fontSize: 13,
+                      fontWeight: "800",
+                    }}
+                  >
                     {(i18n.language || "FR").substring(0, 2).toUpperCase()}
                   </Text>
                 </TouchableOpacity>
@@ -559,7 +824,14 @@ export default function CashierScreen() {
 
             {/* Product scanner */}
             <View style={{ gap: 16 }}>
-              <Text style={{ color: POS.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>
+              <Text
+                style={{
+                  color: POS.textMuted,
+                  fontSize: 11,
+                  fontWeight: "800",
+                  letterSpacing: 1,
+                }}
+              >
                 {t("scanner.scanProduct").toUpperCase()}
               </Text>
               <View
@@ -578,18 +850,42 @@ export default function CashierScreen() {
                     enableTorch={torchEnabled}
                     barcodeScannerSettings={{
                       barcodeTypes: [
-                        "qr", "ean13", "ean8", "upc_a", "upc_e",
-                        "code128", "code39", "code93", "itf14",
-                        "pdf417", "aztec", "datamatrix", "codabar",
+                        "qr",
+                        "ean13",
+                        "ean8",
+                        "upc_a",
+                        "upc_e",
+                        "code128",
+                        "code39",
+                        "code93",
+                        "itf14",
+                        "pdf417",
+                        "aztec",
+                        "datamatrix",
+                        "codabar",
                       ],
                     }}
                     onBarcodeScanned={handleBarCodeScanned}
                   >
-                    <View style={{ position: "absolute", top: 10, right: 10, zIndex: 10 }}>
+                    <View
+                      style={{
+                        position: "absolute",
+                        top: 10,
+                        right: 10,
+                        zIndex: 10,
+                      }}
+                    >
                       <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={() => { Vibration.vibrate(50); setTorchEnabled(!torchEnabled); }}
-                        style={{ backgroundColor: "rgba(0,0,0,0.5)", padding: 8, borderRadius: 16 }}
+                        onPress={() => {
+                          Vibration.vibrate(50);
+                          setTorchEnabled(!torchEnabled);
+                        }}
+                        style={{
+                          backgroundColor: "rgba(0,0,0,0.5)",
+                          padding: 8,
+                          borderRadius: 16,
+                        }}
                       >
                         <Feather
                           name={torchEnabled ? "zap" : "zap-off"}
@@ -615,16 +911,34 @@ export default function CashierScreen() {
                       >
                         <Feather name="check-circle" size={18} color="#FFF" />
                         <View style={{ flex: 1 }}>
-                          <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "800" }}>
+                          <Text
+                            style={{
+                              color: "#FFF",
+                              fontSize: 12,
+                              fontWeight: "800",
+                            }}
+                          >
                             {lastScannedResult.name}
                           </Text>
-                          <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 10, fontWeight: "600" }}>
+                          <Text
+                            style={{
+                              color: "rgba(255,255,255,0.8)",
+                              fontSize: 10,
+                              fontWeight: "600",
+                            }}
+                          >
                             {lastScannedResult.price.toLocaleString()} DA
                           </Text>
                         </View>
                       </View>
                     )}
-                    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                    <View
+                      style={{
+                        flex: 1,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
                       <View
                         style={{
                           width: "80%",
@@ -640,10 +954,21 @@ export default function CashierScreen() {
                 ) : (
                   <TouchableOpacity
                     onPress={requestPermission}
-                    style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: POS.surfaceElevated }}
+                    style={{
+                      flex: 1,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: POS.surfaceElevated,
+                    }}
                   >
                     <Feather name="camera" size={28} color={POS.brand} />
-                    <Text style={{ color: POS.textMain, fontWeight: "800", marginTop: 8 }}>
+                    <Text
+                      style={{
+                        color: POS.textMain,
+                        fontWeight: "800",
+                        marginTop: 8,
+                      }}
+                    >
                       {t("landing.cameraUnauthorized").toUpperCase()}
                     </Text>
                   </TouchableOpacity>
@@ -705,10 +1030,22 @@ export default function CashierScreen() {
                 <Feather name="search" size={18} color={POS.brand} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: POS.textMain, fontWeight: "800", fontSize: 15 }}>
+                <Text
+                  style={{
+                    color: POS.textMain,
+                    fontWeight: "800",
+                    fontSize: 15,
+                  }}
+                >
                   Recherche par nom
                 </Text>
-                <Text style={{ color: POS.textMuted, fontSize: 12, fontWeight: "600" }}>
+                <Text
+                  style={{
+                    color: POS.textMuted,
+                    fontSize: 12,
+                    fontWeight: "600",
+                  }}
+                >
                   Trouver un produit sans code-barres
                 </Text>
               </View>
@@ -717,7 +1054,14 @@ export default function CashierScreen() {
 
             {/* Quantity multiplier */}
             <View style={{ gap: 12 }}>
-              <Text style={{ color: POS.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>
+              <Text
+                style={{
+                  color: POS.textMuted,
+                  fontSize: 11,
+                  fontWeight: "800",
+                  letterSpacing: 1,
+                }}
+              >
                 {t("cashier.multiplier")}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -729,7 +1073,8 @@ export default function CashierScreen() {
                       flex: 1,
                       minWidth: 56,
                       height: 56,
-                      backgroundColor: multiplier === m ? POS.brand : POS.surfaceElevated,
+                      backgroundColor:
+                        multiplier === m ? POS.brand : POS.surfaceElevated,
                       borderRadius: 14,
                       alignItems: "center",
                       justifyContent: "center",
@@ -765,21 +1110,36 @@ export default function CashierScreen() {
             }}
           >
             <View>
-              <Text style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}>
+              <Text
+                style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}
+              >
                 {t("cashier.cart").toUpperCase()}
               </Text>
-              <Text style={{ color: POS.textMuted, fontSize: 14, fontWeight: "700" }}>
+              <Text
+                style={{
+                  color: POS.textMuted,
+                  fontSize: 14,
+                  fontWeight: "700",
+                }}
+              >
                 {items.length} article(s) • Caissier Caddie
               </Text>
             </View>
             <TouchableOpacity
               onPress={() => setItems([])}
-              style={{ backgroundColor: POS.danger + "15", padding: 12, borderRadius: 14 }}
+              style={{
+                backgroundColor: POS.danger + "15",
+                padding: 12,
+                borderRadius: 14,
+              }}
             >
               <Feather name="trash-2" size={20} color={POS.danger} />
             </TouchableOpacity>
           </View>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 14 }}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: 24, gap: 14 }}
+          >
             {items.length === 0 ? (
               <View
                 style={{
@@ -800,12 +1160,29 @@ export default function CashierScreen() {
                     marginBottom: 24,
                   }}
                 >
-                  <Feather name="shopping-cart" size={40} color={POS.textMuted} opacity={0.4} />
+                  <Feather
+                    name="shopping-cart"
+                    size={40}
+                    color={POS.textMuted}
+                    opacity={0.4}
+                  />
                 </View>
-                <Text style={{ color: POS.textMuted, fontSize: 18, fontWeight: "800" }}>
+                <Text
+                  style={{
+                    color: POS.textMuted,
+                    fontSize: 18,
+                    fontWeight: "800",
+                  }}
+                >
                   {t("cashier.emptyCartTitle")}
                 </Text>
-                <Text style={{ color: POS.textMuted + "80", marginTop: 8, fontWeight: "600" }}>
+                <Text
+                  style={{
+                    color: POS.textMuted + "80",
+                    marginTop: 8,
+                    fontWeight: "600",
+                  }}
+                >
                   {t("cashier.emptyCartDesc")}
                 </Text>
               </View>
@@ -837,15 +1214,41 @@ export default function CashierScreen() {
                     <Feather name="package" size={28} color={POS.brand} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: POS.textMain, fontSize: 17, fontWeight: "800" }}>
+                    <Text
+                      style={{
+                        color: POS.textMain,
+                        fontSize: 17,
+                        fontWeight: "800",
+                      }}
+                    >
                       {item.name}
                     </Text>
-                    <Text style={{ color: POS.textMuted, fontSize: 13, fontWeight: "600", marginTop: 2 }}>
+                    <Text
+                      style={{
+                        color: POS.textMuted,
+                        fontSize: 13,
+                        fontWeight: "600",
+                        marginTop: 2,
+                      }}
+                    >
                       {item.unitPrice.toLocaleString()} DA × {item.qty}
                     </Text>
                   </View>
-                  <View style={{ alignItems: "flex-end", gap: 8, flexDirection: "row" }}>
-                    <Text style={{ color: POS.textMain, fontSize: 20, fontWeight: "900", marginRight: 12 }}>
+                  <View
+                    style={{
+                      alignItems: "flex-end",
+                      gap: 8,
+                      flexDirection: "row",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: POS.textMain,
+                        fontSize: 20,
+                        fontWeight: "900",
+                        marginRight: 12,
+                      }}
+                    >
                       {(item.unitPrice * item.qty).toLocaleString()} DA
                     </Text>
                     <View
@@ -856,17 +1259,27 @@ export default function CashierScreen() {
                         overflow: "hidden",
                       }}
                     >
-                      <TouchableOpacity onPress={() => decrementItem(item.productId)} style={{ padding: 10 }}>
+                      <TouchableOpacity
+                        onPress={() => decrementItem(item.productId)}
+                        style={{ padding: 10 }}
+                      >
                         <Feather name="minus" size={16} color={POS.textMain} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => incrementItem(item.productId)}
-                        style={{ padding: 10, borderLeftWidth: 1, borderColor: POS.border }}
+                        style={{
+                          padding: 10,
+                          borderLeftWidth: 1,
+                          borderColor: POS.border,
+                        }}
                       >
                         <Feather name="plus" size={16} color={POS.textMain} />
                       </TouchableOpacity>
                     </View>
-                    <TouchableOpacity onPress={() => removeItem(item.productId)} style={{ marginLeft: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => removeItem(item.productId)}
+                      style={{ marginLeft: 8 }}
+                    >
                       <Feather name="x-circle" size={22} color={POS.danger} />
                     </TouchableOpacity>
                   </View>
@@ -888,7 +1301,14 @@ export default function CashierScreen() {
           <ScrollView contentContainerStyle={{ padding: 24, gap: 28 }}>
             {/* Payment method */}
             <View style={{ gap: 12 }}>
-              <Text style={{ color: POS.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>
+              <Text
+                style={{
+                  color: POS.textMuted,
+                  fontSize: 11,
+                  fontWeight: "800",
+                  letterSpacing: 1,
+                }}
+              >
                 {t("checkout.paymentMethod").toUpperCase()}
               </Text>
               <View style={{ gap: 10 }}>
@@ -902,9 +1322,13 @@ export default function CashierScreen() {
                       gap: 14,
                       padding: 18,
                       borderRadius: 20,
-                      backgroundColor: paymentMethod === pm.id ? POS.brand : POS.surfaceElevated,
+                      backgroundColor:
+                        paymentMethod === pm.id
+                          ? POS.brand
+                          : POS.surfaceElevated,
                       borderWidth: 1,
-                      borderColor: paymentMethod === pm.id ? POS.brand : POS.border,
+                      borderColor:
+                        paymentMethod === pm.id ? POS.brand : POS.border,
                       shadowColor: paymentMethod === pm.id ? POS.brand : "#000",
                       shadowOpacity: paymentMethod === pm.id ? 0.2 : 0,
                       shadowRadius: 8,
@@ -916,7 +1340,9 @@ export default function CashierScreen() {
                         height: 36,
                         borderRadius: 10,
                         backgroundColor:
-                          paymentMethod === pm.id ? "rgba(255,255,255,0.2)" : POS.brandSoft,
+                          paymentMethod === pm.id
+                            ? "rgba(255,255,255,0.2)"
+                            : POS.brandSoft,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
@@ -930,30 +1356,39 @@ export default function CashierScreen() {
                     <View style={{ flex: 1 }}>
                       <Text
                         style={{
-                          color: paymentMethod === pm.id ? "#FFF" : POS.textMain,
+                          color:
+                            paymentMethod === pm.id ? "#FFF" : POS.textMain,
                           fontSize: 16,
                           fontWeight: "800",
                         }}
                       >
                         {pm.label}
                       </Text>
-                      {pm.id === "Carte de Crédit" && (client as Client)?.cartePaiement && (
-                        <Text
-                          style={{
-                            color:
-                              paymentMethod === pm.id ? "rgba(255,255,255,0.7)" : POS.textMuted,
-                            fontSize: 12,
-                            fontWeight: "600",
-                            marginTop: 2,
-                          }}
-                        >
-                          {(client as Client).cartePaiement?.brand} ••••{" "}
-                          {(client as Client).cartePaiement?.lastFour}
-                        </Text>
-                      )}
+                      {pm.id === "Carte de Crédit" &&
+                        (client as Client)?.cartePaiement && (
+                          <Text
+                            style={{
+                              color:
+                                paymentMethod === pm.id
+                                  ? "rgba(255,255,255,0.7)"
+                                  : POS.textMuted,
+                              fontSize: 12,
+                              fontWeight: "600",
+                              marginTop: 2,
+                            }}
+                          >
+                            {(client as Client).cartePaiement?.brand} ••••{" "}
+                            {(client as Client).cartePaiement?.lastFour}
+                          </Text>
+                        )}
                     </View>
                     {paymentMethod === pm.id && (
-                      <Feather name="check" size={20} color="#FFF" style={{ marginLeft: "auto" }} />
+                      <Feather
+                        name="check"
+                        size={20}
+                        color="#FFF"
+                        style={{ marginLeft: "auto" }}
+                      />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -972,31 +1407,89 @@ export default function CashierScreen() {
               }}
             >
               <View style={{ gap: 12 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ color: POS.textMuted, fontWeight: "700", fontSize: 15 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: POS.textMuted,
+                      fontWeight: "700",
+                      fontSize: 15,
+                    }}
+                  >
                     {t("cashier.receiptSubtotal")}
                   </Text>
-                  <Text style={{ color: POS.textMain, fontWeight: "800", fontSize: 15 }}>
+                  <Text
+                    style={{
+                      color: POS.textMain,
+                      fontWeight: "800",
+                      fontSize: 15,
+                    }}
+                  >
                     {subtotal.toLocaleString()} DA
                   </Text>
                 </View>
                 {discountApplied > 0 && (
-                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={{ color: POS.brand, fontWeight: "700", fontSize: 15 }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: POS.brand,
+                        fontWeight: "700",
+                        fontSize: 15,
+                      }}
+                    >
                       {t("cashier.loyaltyDiscount")}
                     </Text>
-                    <Text style={{ color: POS.brand, fontWeight: "800", fontSize: 15 }}>
+                    <Text
+                      style={{
+                        color: POS.brand,
+                        fontWeight: "800",
+                        fontSize: 15,
+                      }}
+                    >
                       -{discountApplied.toLocaleString()} DA
                     </Text>
                   </View>
                 )}
 
-                <View style={{ height: 1, backgroundColor: POS.border, marginVertical: 4 }} />
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ color: POS.textMain, fontWeight: "900", fontSize: 18 }}>
+                <View
+                  style={{
+                    height: 1,
+                    backgroundColor: POS.border,
+                    marginVertical: 4,
+                  }}
+                />
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: POS.textMain,
+                      fontWeight: "900",
+                      fontSize: 18,
+                    }}
+                  >
                     {t("cart.total").toUpperCase()}
                   </Text>
-                  <Text style={{ color: POS.brand, fontWeight: "900", fontSize: 32 }}>
+                  <Text
+                    style={{
+                      color: POS.brand,
+                      fontWeight: "900",
+                      fontSize: 32,
+                    }}
+                  >
                     {total.toLocaleString()} DA
                   </Text>
                 </View>
@@ -1030,7 +1523,14 @@ export default function CashierScreen() {
                   }}
                 >
                   <Feather name="check-circle" size={24} color="#FFF" />
-                  <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 20, letterSpacing: 0.5 }}>
+                  <Text
+                    style={{
+                      color: "#FFF",
+                      fontWeight: "900",
+                      fontSize: 20,
+                      letterSpacing: 0.5,
+                    }}
+                  >
                     {t("cashier.checkoutBtn").toUpperCase()}
                   </Text>
                 </LinearGradient>
@@ -1076,11 +1576,17 @@ export default function CashierScreen() {
               >
                 <Feather name="check" size={36} color={POS.brand} />
               </View>
-              <Text style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}>
+              <Text
+                style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}
+              >
                 {t("cashier.validationTitle")}
               </Text>
-              <Text style={{ color: POS.textMuted, textAlign: "center", fontSize: 15 }}>
-                {t("cashier.validationDesc")}
+              <Text
+                style={{ color: POS.textMain, fontSize: 28, fontWeight: "900" }}
+              >
+                {fromSmartCart
+                  ? "Validation du Panier Client"
+                  : "Validation de la Vente"}
               </Text>
             </View>
 
@@ -1094,14 +1600,28 @@ export default function CashierScreen() {
                 gap: 16,
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ color: POS.textMuted, fontWeight: "700" }}>Client</Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ color: POS.textMuted, fontWeight: "700" }}>
+                  Client
+                </Text>
                 <Text style={{ color: POS.textMain, fontWeight: "800" }}>
                   {clientName ?? "Client anonyme"}
                 </Text>
               </View>
               {discountApplied > 0 && (
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
                   <Text style={{ color: POS.brand, fontWeight: "700" }}>
                     {t("cashier.loyaltyDiscount")}
                   </Text>
@@ -1110,9 +1630,19 @@ export default function CashierScreen() {
                   </Text>
                 </View>
               )}
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ color: POS.textMuted, fontWeight: "700" }}>{t("cart.total")}</Text>
-                <Text style={{ color: POS.brand, fontWeight: "900", fontSize: 24 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ color: POS.textMuted, fontWeight: "700" }}>
+                  {t("cart.total")}
+                </Text>
+                <Text
+                  style={{ color: POS.brand, fontWeight: "900", fontSize: 24 }}
+                >
                   {total.toLocaleString()} DA
                 </Text>
               </View>
@@ -1127,7 +1657,9 @@ export default function CashierScreen() {
                   alignItems: "center",
                   gap: 16,
                   padding: 20,
-                  backgroundColor: paymentValidated ? POS.brand + "15" : POS.surfaceElevated,
+                  backgroundColor: paymentValidated
+                    ? POS.brand + "15"
+                    : POS.surfaceElevated,
                   borderRadius: 20,
                   borderWidth: 2,
                   borderColor: paymentValidated ? POS.brand : POS.border,
@@ -1145,9 +1677,18 @@ export default function CashierScreen() {
                     borderColor: paymentValidated ? POS.brand : POS.border,
                   }}
                 >
-                  {paymentValidated && <Feather name="check" size={20} color="#FFF" />}
+                  {paymentValidated && (
+                    <Feather name="check" size={20} color="#FFF" />
+                  )}
                 </View>
-                <Text style={{ flex: 1, color: POS.textMain, fontSize: 18, fontWeight: "800" }}>
+                <Text
+                  style={{
+                    flex: 1,
+                    color: POS.textMain,
+                    fontSize: 18,
+                    fontWeight: "800",
+                  }}
+                >
                   {t("cashier.paymentValidated")}
                 </Text>
                 <Feather
@@ -1165,7 +1706,9 @@ export default function CashierScreen() {
                   alignItems: "center",
                   gap: 16,
                   padding: 20,
-                  backgroundColor: purchaseValidated ? POS.brand + "15" : POS.surfaceElevated,
+                  backgroundColor: purchaseValidated
+                    ? POS.brand + "15"
+                    : POS.surfaceElevated,
                   borderRadius: 20,
                   borderWidth: 2,
                   borderColor: purchaseValidated ? POS.brand : POS.border,
@@ -1176,16 +1719,27 @@ export default function CashierScreen() {
                     width: 32,
                     height: 32,
                     borderRadius: 10,
-                    backgroundColor: purchaseValidated ? POS.brand : POS.surface,
+                    backgroundColor: purchaseValidated
+                      ? POS.brand
+                      : POS.surface,
                     alignItems: "center",
                     justifyContent: "center",
                     borderWidth: 1,
                     borderColor: purchaseValidated ? POS.brand : POS.border,
                   }}
                 >
-                  {purchaseValidated && <Feather name="check" size={20} color="#FFF" />}
+                  {purchaseValidated && (
+                    <Feather name="check" size={20} color="#FFF" />
+                  )}
                 </View>
-                <Text style={{ flex: 1, color: POS.textMain, fontSize: 18, fontWeight: "800" }}>
+                <Text
+                  style={{
+                    flex: 1,
+                    color: POS.textMain,
+                    fontSize: 18,
+                    fontWeight: "800",
+                  }}
+                >
                   {t("cashier.purchaseValidated")}
                 </Text>
                 <Feather
@@ -1210,14 +1764,22 @@ export default function CashierScreen() {
                   borderColor: POS.border,
                 }}
               >
-                <Text style={{ color: POS.textMain, fontWeight: "800", fontSize: 16 }}>
+                <Text
+                  style={{
+                    color: POS.textMain,
+                    fontWeight: "800",
+                    fontSize: 16,
+                  }}
+                >
                   {t("common.cancel")}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={confirmFinalize}
-                disabled={!paymentValidated || !purchaseValidated || isCheckingOut}
+                disabled={
+                  !paymentValidated || !purchaseValidated || isCheckingOut
+                }
                 style={{
                   flex: 2,
                   height: 64,
@@ -1235,9 +1797,15 @@ export default function CashierScreen() {
                   gap: 10,
                 }}
               >
-                {isCheckingOut ? <ActivityIndicator color="#FFF" size="small" /> : null}
-                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 16 }}>
-                  {isCheckingOut ? "Traitement..." : t("cashier.confirmAndFinish")}
+                {isCheckingOut ? (
+                  <ActivityIndicator color="#FFF" size="small" />
+                ) : null}
+                <Text
+                  style={{ color: "#FFF", fontWeight: "900", fontSize: 16 }}
+                >
+                  {isCheckingOut
+                    ? "Traitement..."
+                    : t("cashier.confirmAndFinish")}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1255,11 +1823,18 @@ export default function CashierScreen() {
             const existing = prev.find((i) => i.productId === product.id);
             if (existing)
               return prev.map((i) =>
-                i.productId === product.id ? { ...i, qty: i.qty + multiplier } : i,
+                i.productId === product.id
+                  ? { ...i, qty: i.qty + multiplier }
+                  : i,
               );
             return [
               ...prev,
-              { productId: product.id, name: product.name, unitPrice: product.price, qty: multiplier },
+              {
+                productId: product.id,
+                name: product.name,
+                unitPrice: product.price,
+                qty: multiplier,
+              },
             ];
           });
           setMultiplier(1);
