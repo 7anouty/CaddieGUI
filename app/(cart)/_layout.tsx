@@ -187,7 +187,7 @@ function WalkoutNavigator() {
         },
       });
 
-      socket.on("connect", () => {
+      const subscribeRooms = () => {
         console.log("[WS LAYOUT] Connected:", socket.id);
         const effectiveIdCaddie = caddieSession?.idCaddie ?? "cmoa8urxy000434wjtitwr3mj";
         socket.emit("walkout.subscribe", { idCaddie: effectiveIdCaddie });
@@ -195,7 +195,10 @@ function WalkoutNavigator() {
         if (panierId) {
           socket.emit("checkout.subscribe", { idPanier: panierId });
         }
-      });
+      };
+
+      // "connect" fires on initial connection AND every reconnection in Socket.IO v4
+      socket.on("connect", subscribeRooms);
 
       socket.on("walkout.result", (data) => {
         console.log("[WS] walkout.result:", data);
@@ -203,13 +206,19 @@ function WalkoutNavigator() {
           console.warn("[WS] Walkout failed:", data.message);
           return;
         }
+        const paidTotal = data.data?.total ?? 0;
+        const discountPercent = data.data?.discountApplied ?? 0;
+        const savings =
+          discountPercent > 0
+            ? (paidTotal * discountPercent) / (100 - discountPercent)
+            : 0;
         router.replace({
           pathname: "/(cart)/checkout-success" as any,
           params: {
             idRecu: data.data?.idRecu,
             numRecu: data.data?.numRecu ?? "REC-" + Date.now(),
-            total: String(data.data?.total ?? 0),
-            savings: "0",
+            total: String(paidTotal),
+            savings: String(Math.round(savings)),
             date: data.emittedAt,
           },
         });

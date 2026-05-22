@@ -305,7 +305,7 @@ export default function CheckoutSuccessScreen() {
             if (params.idRecu) {
               router.push({
                 pathname: "/(cart)/receipt/[id]" as any,
-                params: { id: params.idRecu },
+                params: { id: params.idRecu, fromCheckout: "1" },
               });
             } else {
               await goToIndex();

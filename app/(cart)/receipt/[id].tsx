@@ -1,4 +1,6 @@
 import { recusApi } from "@/src/api/recus";
+import { useAuth } from "@/src/context/AuthContext";
+import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { C } from "@/src/theme";
 import { Feather } from "@expo/vector-icons";
@@ -37,11 +39,33 @@ export default function ReceiptDetailScreen() {
   const { theme, isDark } = useTheme();
   const isTablet = Dimensions.get("window").width >= 768;
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { signOut } = useAuth();
+  const { resetCart } = useCart();
+  const { id, fromCheckout } = useLocalSearchParams<{ id: string; fromCheckout?: string }>();
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // When opened from checkout-success, closing this screen must clear the
+  // session — the cart stack will be dismissed and router.back() would go
+  // nowhere once checkout-success is gone.
+  const goToIndex = async () => {
+    try {
+      await resetCart();
+      await signOut();
+    } catch (_) {}
+    router.dismissAll();
+    router.replace("/" as any);
+  };
+
+  const handleClose = () => {
+    if (fromCheckout === "1") {
+      goToIndex();
+    } else {
+      router.back();
+    }
+  };
 
   const fetchReceipt = useCallback(async () => {
     if (!id) return;
@@ -112,7 +136,7 @@ export default function ReceiptDetailScreen() {
         }}
       >
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={handleClose}
           style={{
             width: 40,
             height: 40,
@@ -300,7 +324,7 @@ export default function ReceiptDetailScreen() {
           </ScrollView>
 
           {/* PDF download button — phone only */}
-          {!isTablet && <View style={{ padding: 20 }}>
+          {!isTablet && <View style={{ padding: 20, gap: 12 }}>
             <TouchableOpacity
               activeOpacity={0.9}
               onPress={handleDownloadPdf}
@@ -324,6 +348,29 @@ export default function ReceiptDetailScreen() {
                 Telecharger PDF
               </Text>
             </TouchableOpacity>
+
+            {fromCheckout === "1" && (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={goToIndex}
+                style={{
+                  backgroundColor: theme.card,
+                  borderRadius: 18,
+                  padding: 18,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 10,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                }}
+              >
+                <Feather name="home" size={20} color={theme.ink} />
+                <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>
+                  {t("common.backToHome")}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>}
         </>
       )}
