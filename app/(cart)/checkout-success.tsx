@@ -76,7 +76,7 @@ export default function CheckoutSuccessScreen() {
       await signOut();
     } catch (_) {}
     router.dismissAll();
-    router.replace("/(auth)/login.tsx" as any);
+    router.replace("/(auth)/login");
   };
 
   return (
