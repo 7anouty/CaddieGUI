@@ -41,7 +41,11 @@ export default function ReceiptDetailScreen() {
   const router = useRouter();
   const { signOut } = useAuth();
   const { resetCart } = useCart();
-  const { id, fromCheckout } = useLocalSearchParams<{ id: string; fromCheckout?: string }>();
+  const { id, fromCheckout, origin } = useLocalSearchParams<{
+    id: string;
+    fromCheckout?: string;
+    origin?: string;
+  }>();
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -51,6 +55,12 @@ export default function ReceiptDetailScreen() {
   // session — the cart stack will be dismissed and router.back() would go
   // nowhere once checkout-success is gone.
   const goToIndex = async () => {
+    if (origin === "tabs") {
+      router.dismissAll();
+      router.replace("/(tabs)" as any);
+      return;
+    }
+
     try {
       await resetCart();
       await signOut();

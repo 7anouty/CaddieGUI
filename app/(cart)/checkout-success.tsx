@@ -76,7 +76,7 @@ export default function CheckoutSuccessScreen() {
       await signOut();
     } catch (_) {}
     router.dismissAll();
-    router.replace("/" as any);
+    router.replace("/(auth)/login.tsx" as any);
   };
 
   return (
@@ -305,7 +305,7 @@ export default function CheckoutSuccessScreen() {
             if (params.idRecu) {
               router.push({
                 pathname: "/(cart)/receipt/[id]" as any,
-                params: { id: params.idRecu, fromCheckout: "1" },
+                params: { id: params.idRecu, fromCheckout: "1", origin: "cart" },
               });
             } else {
               await goToIndex();

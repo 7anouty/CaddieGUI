@@ -84,6 +84,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="offre" options={{ href: null }} />
         <Tabs.Screen name="historique" options={{ href: null }} />
         <Tabs.Screen name="listes" options={{ href: null }} />
+        <Tabs.Screen name="checkout-success" options={{ href: null }} />
       </Tabs>
     </View>
   );

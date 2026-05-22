@@ -1,6 +1,6 @@
 import { fideliteApi } from "@/src/api/fidelite";
 import { paniersApi } from "@/src/api/paniers";
-import { paymentsApi } from "@/src/api/payments";
+import { recusApi } from "@/src/api/recus";
 import Header from "@/src/components/Header";
 import { useAuth } from "@/src/context/AuthContext";
 import { CartItem, useCart } from "@/src/context/CartContext";
@@ -15,7 +15,7 @@ import {
     ActivityIndicator,
     Alert,
     FlatList,
-    Image, Linking, Modal,
+    Image, Modal,
     StyleSheet,
     Text,
     TouchableOpacity,
@@ -30,6 +30,15 @@ const DISCOUNT_TIERS = [
     { label: "20%", percent: 20, points: 40000 },
     { label: "30%", percent: 30, points: 60000 },
 ];
+
+type ReceiptSummary = {
+    idRecu: string;
+    numRecu: string;
+    prix_total: number;
+    methodeDePaiement?: string;
+    dateR?: string;
+    reduction_totale?: number;
+};
 
 export default function PanierScreen() {
     const { t } = useTranslation();
@@ -58,6 +67,30 @@ export default function PanierScreen() {
     const displayTotal = appliedDiscount > 0
         ? totalPrice * (1 - appliedDiscount / 100)
         : totalPrice;
+
+    const getReceiptSummary = React.useCallback(async (pid: string): Promise<ReceiptSummary> => {
+        const shallow: any = await paniersApi.getRecu(pid);
+        const idRecu: string | undefined = shallow?.idRecu ?? shallow?.data?.idRecu;
+
+        if (!idRecu) {
+            throw new Error("Aucun recu n'a ete genere pour ce panier.");
+        }
+
+        const full: any = await recusApi.getById(idRecu);
+
+        return {
+            idRecu,
+            numRecu: full?.numRecu ?? shallow?.numRecu ?? `REC-${Date.now()}`,
+            prix_total: Number(full?.prix_total ?? shallow?.prix_total ?? displayTotal ?? 0),
+            methodeDePaiement: full?.methodeDePaiement ?? shallow?.methodeDePaiement,
+            dateR: full?.dateR ?? shallow?.dateR ?? new Date().toISOString(),
+            reduction_totale: Number(
+                full?.reduction_totale ??
+                shallow?.reduction_totale ??
+                Math.max(0, totalPrice - displayTotal)
+            ),
+        };
+    }, [displayTotal, totalPrice]);
 
     // Cleanup polling on unmount
     React.useEffect(() => {
@@ -97,17 +130,22 @@ export default function PanierScreen() {
                     setQrToken(null);
                     setChargilyLoading(true);
                     try {
-                        const payRes: any = await paymentsApi.checkout(pid);
-                        const checkoutUrl: string | undefined =
-                            payRes?.checkoutUrl ?? payRes?.data?.checkoutUrl;
-                        if (checkoutUrl) {
-                            await Linking.openURL(checkoutUrl);
-                            clearCart();
-                        } else {
-                            Alert.alert("Erreur", "Aucune URL de paiement reçue.");
-                        }
+                        const receipt = await getReceiptSummary(pid);
+                        await clearCart();
+
+                        router.replace({
+                            pathname: "/(tabs)/checkout-success" as any,
+                            params: {
+                                idRecu: receipt.idRecu,
+                                numRecu: receipt.numRecu,
+                                total: String(receipt.prix_total),
+                                savings: String(Math.max(0, receipt.reduction_totale ?? 0)),
+                                method: receipt.methodeDePaiement ?? "WALLET",
+                                date: receipt.dateR ?? new Date().toISOString(),
+                            },
+                        });
                     } catch (err: any) {
-                        Alert.alert("Erreur", err?.response?.data?.message ?? "Impossible de créer la session de paiement.");
+                        Alert.alert("Erreur", err?.response?.data?.message ?? "Impossible de finaliser le checkout.");
                     } finally {
                         setChargilyLoading(false);
                     }
@@ -348,7 +386,7 @@ export default function PanierScreen() {
                             Montrez ce QR au caissier
                         </Text>
                         <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center", lineHeight: 20 }}>
-                            Une fois validé par le caissier, vous serez redirigé vers le paiement Chargily.
+                            Une fois valide par le caissier, le montant sera debite de votre portefeuille local.
                         </Text>
                         <View style={{ padding: 14, backgroundColor: "#fff", borderRadius: 16 }}>
                             {qrLoading ? (
@@ -420,3 +458,5 @@ const styles = StyleSheet.create({
     checkoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 15, borderRadius: 16, gap: 10 },
     checkoutBtnText: { color: "#FFF", fontSize: 17, fontWeight: "900" },
 });
+
+
