@@ -24,8 +24,23 @@ class WalkoutSocket {
 
   joinCaddie(idCaddie: string) {
     if (!this.socket) return;
-
+    console.log("[WS] Joining caddie room:", idCaddie);
     this.socket.emit("walkout.subscribe", { idCaddie });
+  }
+
+  joinCheckout(idPanier: string) {
+    if (!this.socket) return;
+    console.log("[WS] Joining checkout room:", idPanier);
+    this.socket.emit("checkout.subscribe", { idPanier });
+  }
+
+  // ✅ ADD THIS - Listen to walkout/checkout results
+  onWalkoutResult(callback: (data: any) => void) {
+    if (!this.socket) return;
+    this.socket.on("walkout.result", (data) => {
+      console.log("[WS] walkout.result received:", data);
+      callback(data);
+    });
   }
 
   onWeightUpdate(callback: (data: any) => void) {

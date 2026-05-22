@@ -40,7 +40,7 @@ export default function CheckoutScreen() {
     setIsLoading(true);
     try {
       // Checkout the existing panier
-      const receipt = (await paniersApi.checkoutPanier(panierId)) as any;
+      const receipt = await paniersApi.checkoutPanier(panierId);
 
       // Clear cart and refresh loyalty
       clearCart();

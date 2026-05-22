@@ -59,11 +59,7 @@ export type PanierItem =
 
 /** Returns true if a panier from GET /paniers is the current active shopping cart */
 export function isActivePanier(p: Panier): boolean {
-  return (
-    p.status === "ACTIVE" &&
-    !p.idOrder &&
-    !p.orderId
-  );
+  return p.status === "ACTIVE" && !p.idOrder && !p.orderId;
 }
 
 /** Unwrap the raw API response — handles both unwrapped array and { data: [] } shapes */
@@ -109,26 +105,19 @@ export const paniersApi = {
 
   getItems: (panierId: string) => api.get(`/paniers/${panierId}/items`),
 
-  addItem: (
-    panierId: string,
-    data: { idProduit: string; qte: number },
-  ) => api.post(`/paniers/${panierId}/items`, data),
+  addItem: (panierId: string, data: { idProduit: string; qte: number }) =>
+    api.post(`/paniers/${panierId}/items`, data),
 
-  updateItem: (
-    panierId: string,
-    idProduit: string,
-    data: { qte: number },
-  ) => api.patch(`/paniers/${panierId}/items/${idProduit}`, data),
+  updateItem: (panierId: string, idProduit: string, data: { qte: number }) =>
+    api.patch(`/paniers/${panierId}/items/${idProduit}`, data),
 
   removeItem: (panierId: string, idProduit: string) =>
     api.delete(`/paniers/${panierId}/items/${idProduit}`),
 
   // ── Offres ───────────────────────────────────
 
-  addOffer: (
-    panierId: string,
-    data: { idOffre: string; qteOffre: number },
-  ) => api.post(`/paniers/${panierId}/offres`, data),
+  addOffer: (panierId: string, data: { idOffre: string; qteOffre: number }) =>
+    api.post(`/paniers/${panierId}/offres`, data),
 
   updateOffer: (
     panierId: string,
@@ -153,7 +142,7 @@ export const paniersApi = {
     data?: { idTransaction?: string },
   ) => {
     const response = await api.post(`/paniers/${panierId}/checkout`, data);
-    return (response as any)?.data ?? response;
+    return (response as any)?.data?.data ?? response;
   },
 
   cashierCheckout: async (

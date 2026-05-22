@@ -1,7 +1,7 @@
 import { authApi } from "@/src/api/auth";
 import { iotApi } from "@/src/api/iot";
-import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
+import * as Device from "expo-device";
+import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import {
   createContext,
@@ -14,7 +14,9 @@ import {
 } from "react";
 import {
   loadAuthToken,
+  savePanierId,
   setAuthToken,
+  setCaddieSession,
   setRefreshToken,
   setTokensMemoryOnly,
 } from "../api/client";
@@ -150,7 +152,7 @@ export function AuthProvider({
             LAIT: "Lactose",
             SUCRE: "Sucre",
             NOIX: "Noix",
-        
+
             POISSON: "Poisson",
             BIO: "Bio",
             VEGETARIEN: "Végétarien",
@@ -224,11 +226,11 @@ export function AuthProvider({
       if (!Device.isDevice) return; // simulator — skip
       const { status: existing } = await Notifications.getPermissionsAsync();
       let finalStatus = existing;
-      if (existing !== 'granted') {
+      if (existing !== "granted") {
         const { status } = await Notifications.requestPermissionsAsync();
         finalStatus = status;
       }
-      if (finalStatus !== 'granted') return; // user denied
+      if (finalStatus !== "granted") return; // user denied
       const tokenData = await Notifications.getExpoPushTokenAsync({
         // projectId is read from app.json extra.eas.projectId automatically
         // If you haven't set it yet in app.json, pass it explicitly:
@@ -236,7 +238,7 @@ export function AuthProvider({
       });
       await authApi.savePushToken(tokenData.data);
     } catch (err) {
-      console.warn('[Push] Failed to register push token:', err);
+      console.warn("[Push] Failed to register push token:", err);
       // Never fail the login flow because of this
     }
   };
@@ -248,18 +250,49 @@ export function AuthProvider({
   const qrLogin = async (qrCode: string, cartDeviceId: string) => {
     try {
       const res = await iotApi.scanQrLogin(qrCode, cartDeviceId);
-
-      // Some APIs return axios response, others already unwrap data
       const payload = (res as any)?.data ?? res;
 
       const token = payload.token;
+      const panierId = payload.panierId; // ✅ ADD THIS
+      const clientId = payload.clientId; // ✅ ADD THIS
 
       if (!token) {
         throw new Error("No token returned from QR login");
       }
 
-      // QR login uses memory-only auth
       setTokensMemoryOnly(token, null);
+      if (cartDeviceId && panierId) {
+        await setCaddieSession({
+          idCaddie: cartDeviceId,
+          clientId: clientId,
+          idPanier: panierId,
+          userId: "",
+          customerName: "",
+          allergies: [],
+          token: token,
+          createdAt: 0,
+          isMemoryOnly: true,
+        });
+        await savePanierId(panierId);
+
+        console.log("[QR Login] Saved caddie:", cartDeviceId);
+        console.log("[QR Login] Saved panier:", panierId);
+      }
+      // ✅ STORE CADDIE SESSION
+      await setCaddieSession({
+        idCaddie: cartDeviceId,
+        clientId: clientId,
+        idPanier: panierId,
+        userId: "",
+        customerName: "",
+        allergies: [],
+        token: token,
+        createdAt: 0,
+        isMemoryOnly: true,
+      });
+
+      // ✅ STORE PANIER ID
+      await savePanierId(panierId);
 
       // Fetch authenticated user
       const me = await authApi.getMe();
@@ -278,7 +311,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-     
+
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",
@@ -346,7 +379,7 @@ export function AuthProvider({
 
       walkoutSocket.connect(token);
 
-      if (resolvedRole === 'client') {
+      if (resolvedRole === "client") {
         registerForPushNotifications().catch(() => {});
       }
 
@@ -362,7 +395,11 @@ export function AuthProvider({
     }
   };
 
-  const signIn = async (username: string, password: string, rememberMe: boolean = false) => {
+  const signIn = async (
+    username: string,
+    password: string,
+    rememberMe: boolean = false,
+  ) => {
     try {
       const res = await authApi.login(username, password, rememberMe);
       const payload = res.data?.data ?? res.data ?? res;
@@ -370,8 +407,7 @@ export function AuthProvider({
       const user = payload.user;
       const token = payload.accessToken;
       const refresh = payload.refreshToken ?? null;
-
-      
+      const panierId = payload.panierId; // ✅ NEW: Get panier ID from backend
 
       const resolvedRole: Role =
         user.role === "EMPLOYE" || user.role === "GERANT"
@@ -386,6 +422,7 @@ export function AuthProvider({
         setAuthToken(token);
         setRefreshToken(refresh);
       }
+
       const recommendations = payload.recommendations;
       if (recommendations?.productIds?.length) {
         console.debug(
@@ -398,6 +435,35 @@ export function AuthProvider({
         console.warn("[Auth] No recommendations in login response");
       }
 
+      // ✅ NEW: Save panier ID from login response
+      if (panierId) {
+        try {
+          // ✅ Save panier ID
+          await savePanierId(panierId);
+          console.log("[Auth] Saved panier ID:", panierId);
+
+          // ✅ ALSO save caddie session (same as qrLogin does)
+          await setCaddieSession({
+            idCaddie: "cmoa8urxy000434wjtitwr3mj", // Hardcoded caddie
+            clientId: user.client?.idClient || "",
+            idPanier: panierId,
+            userId: user.idUtilisateur,
+            customerName: `${user.prenom || ""} ${user.nom || ""}`.trim(),
+            allergies: user.client?.allergies || [],
+            token: token,
+            createdAt: Date.now(),
+            isMemoryOnly: !isTablet,
+          });
+
+          console.log(
+            "[Auth] Saved caddie session for:",
+            "cmoa8urxy000434wjtitwr3mj",
+          );
+        } catch (e) {
+          console.warn("[Auth] Failed to save session:", e);
+        }
+      }
+
       setIsAuthenticated(true);
 
       setUtilisateur(user);
@@ -407,7 +473,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-    
+
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",
@@ -434,7 +500,7 @@ export function AuthProvider({
       setEmploye(user.employe ?? null);
       walkoutSocket.connect(token);
 
-       if (resolvedRole === 'client') {
+      if (resolvedRole === "client") {
         registerForPushNotifications().catch(() => {});
       }
 
@@ -509,7 +575,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-      
+
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",
@@ -551,7 +617,7 @@ export function AuthProvider({
         Lactose: "LAIT",
         Sucre: "SUCRE",
         Noix: "NOIX",
-      
+
         Poisson: "POISSON",
         Bio: "BIO",
         Végétarien: "VEGETARIEN",
@@ -582,7 +648,7 @@ export function AuthProvider({
         LAIT: "Lactose",
         SUCRE: "Sucre",
         NOIX: "Noix",
-    
+
         POISSON: "Poisson",
         BIO: "Bio",
         VEGETARIEN: "Végétarien",
@@ -621,7 +687,9 @@ export function AuthProvider({
       const refreshed = await usersApi.getMe();
       const user = refreshed.data ?? refreshed;
       if (user) setClient(user);
-    } catch { /* non-fatal */ }
+    } catch {
+      /* non-fatal */
+    }
   }, []);
 
   const toggleFavorite = (product: { id: any }) => {

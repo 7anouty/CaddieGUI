@@ -14,6 +14,7 @@ import { io, Socket } from "socket.io-client";
 import {
   CaddieSession,
   clearPanierId,
+  loadAuthToken,
   loadPanierId,
   savePanierId,
 } from "../api/client";
@@ -131,7 +132,11 @@ export function CartProvider({
     useState<Product | null>(null);
   const [manualMode, setManualMode] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
-  const [lastCvProduct, setLastCvProduct] = useState<{ name: string; image?: string; price: number } | null>(null);
+  const [lastCvProduct, setLastCvProduct] = useState<{
+    name: string;
+    image?: string;
+    price: number;
+  } | null>(null);
   const clearLastCvProduct = useCallback(() => setLastCvProduct(null), []);
   const [caddieSession, setCaddieSession] = useState<CaddieSession | null>(
     initialSession ?? null,
@@ -182,10 +187,10 @@ export function CartProvider({
 
     setCartOpen(true);
     setLastCvProduct({
-    name: mappedProduct.name,
-    image: mappedProduct.image ?? undefined,
-    price: mappedProduct.price,
-  });
+      name: mappedProduct.name,
+      image: mappedProduct.image ?? undefined,
+      price: mappedProduct.price,
+    });
     console.log(`✅ ${mappedProduct.name} added`, "success");
 
     if (allergenAlert?.hasAllergen && allergenAlert.allergens?.length) {
@@ -297,7 +302,10 @@ export function CartProvider({
       // Check if backend already has another ACTIVE one (e.g. new QR scan)
       const newActive = paniers.find(isActivePanier);
       if (newActive?.idPanier) {
-        console.debug("[Cart] Switching to new ACTIVE panier:", newActive.idPanier);
+        console.debug(
+          "[Cart] Switching to new ACTIVE panier:",
+          newActive.idPanier,
+        );
         await savePanierId(newActive.idPanier);
         setPanierId(newActive.idPanier);
         await hydrateCart(newActive.idPanier);
@@ -311,7 +319,10 @@ export function CartProvider({
       const newId =
         created?.idPanier ?? created?.data?.idPanier ?? created?.panierId;
       if (newId) {
-        console.debug("[Cart] Created fresh panier after stale detection:", newId);
+        console.debug(
+          "[Cart] Created fresh panier after stale detection:",
+          newId,
+        );
         await savePanierId(newId);
         setPanierId(newId);
       }
@@ -338,67 +349,85 @@ export function CartProvider({
   useEffect(() => {
     if (!panierId) return;
     console.log("[WS] Initializing socket with panierId:", panierId);
-    // Avoid duplicate connections
+
     if (socketRef.current?.connected) {
       socketRef.current.disconnect();
     }
 
     console.log("[WS] Connecting for panier:", panierId);
 
-    const socket = io(WS_URL, {
-      transports: ["websocket", "polling"],
-    });
-
-    socketRef.current = socket;
-
-    socket.on("connect", () => {
-      console.log("[WS] Connected:", socket.id);
-
-      // Subscribe to caddie room for weight + walkout events
-      if (caddieSession?.idCaddie) {
-        socket.emit("walkout.subscribe", {
-          idCaddie: caddieSession.idCaddie,
-        });
+    // ✅ Load token before creating socket
+    loadAuthToken().then((token) => {
+      if (!token) {
+        console.error("[WS] No auth token available");
+        return;
       }
 
-      // Subscribe to panier room for CV product:detected events
-      if (!manualMode) {
-        socket.emit("cv.subscribe", { idPanier: panierId });
-      }
-    });
+      console.log("[WS] Creating socket with auth token");
+      const socket = io(WS_URL, {
+        transports: ["websocket", "polling"],
+        auth: {
+          token, // ✅ ADD THIS
+        },
+      });
 
-    // ── CV product detected by camera ──────────────────────────────────────
-    socket.on("product:detected", (data: CvScanResult) => {
-      console.log("[WS] product:detected", data);
-      if (manualMode) return;
-      addScannedProduct(data);
-    });
+      socketRef.current = socket;
 
-    // ── Walkout / checkout result (existing logic) ──────────────────────────
-    socket.on("walkout.result", (data: any) => {
-      console.log("[WS] walkout.result", data);
-      // walkout navigation is handled in _layout.tsx via its own socket
-      // keeping it there to avoid moving router logic into context
-    });
+      socket.on("connect", () => {
+        console.log("[WS] Connected:", socket.id);
 
-    // ── Weight update ────────────────────────────────────────────────────────
-    socket.on("weight:update", (data: any) => {
-      console.log("[WS] weight:update", data);
-    });
+        // Subscribe to caddie room for weight + walkout events
+        if (caddieSession?.idCaddie) {
+          socket.emit("walkout.subscribe", {
+            idCaddie: caddieSession.idCaddie,
+          });
+        }
 
-    socket.on("connect_error", (err) => {
-      console.warn("[WS] Connection error:", err.message);
-    });
+        // Subscribe to panier room for CV product:detected events
+        if (!manualMode) {
+          socket.emit("cv.subscribe", { idPanier: panierId });
+        }
 
-    socket.on("disconnect", (reason) => {
-      console.log("[WS] Disconnected:", reason);
-    });
+        // Subscribe to checkout room
+        if (panierId) {
+          socket.emit("checkout.subscribe", { idPanier: panierId });
+          console.log("[WS] Subscribed to checkout notifications");
+        }
+      });
 
-    return () => {
-      console.log("[WS] Cleaning up socket");
-      socket.disconnect();
-      socketRef.current = null;
-    };
+      // ── CV product detected by camera ──────────────────────────────────────
+      socket.on("product:detected", (data: CvScanResult) => {
+        console.log("[WS] product:detected", data);
+        if (manualMode) return;
+        addScannedProduct(data);
+      });
+
+      // ── Walkout / checkout result (existing logic) ──────────────────────────
+      socket.on("walkout.result", (data: any) => {
+        console.log("[WS] walkout.result", data);
+        // walkout navigation is handled in _layout.tsx via its own socket
+        // keeping it there to avoid moving router logic into context
+      });
+
+      // ── Weight update ────────────────────────────────────────────────────────
+      socket.on("weight:update", (data: any) => {
+        console.log("[WS] weight:update", data);
+      });
+
+      socket.on("connect_error", (err) => {
+        console.warn("[WS] Connection error:", err.message);
+      });
+
+      socket.on("disconnect", (reason) => {
+        console.log("[WS] Disconnected:", reason);
+      });
+
+      return () => {
+        console.log("[WS] Cleaning up socket");
+        socket.disconnect();
+        socketRef.current = null;
+      };
+    });
   }, [panierId, caddieSession?.idCaddie, addScannedProduct, manualMode]);
 
   // ─── Sync item to backend ────────────────────────────────────────────────────
@@ -421,10 +450,7 @@ export function CartProvider({
 
   const addToCart = useCallback(
     async (product: Product, weight?: number, qty: number = 1) => {
-      if (
-        product.category === "FRUITS_LEGUMES" &&
-        weight === undefined
-      ) {
+      if (product.category === "FRUITS_LEGUMES" && weight === undefined) {
         setPendingWeightedProduct(product);
         return;
       }
@@ -438,10 +464,10 @@ export function CartProvider({
           return prev.map((i) =>
             i.product?.id === product.id
               ? {
-                ...i,
-                qty: weight ? i.qty : i.qty + qty,
-                weight: weight ? (i.weight ?? 0) + weight : i.weight,
-              }
+                  ...i,
+                  qty: weight ? i.qty : i.qty + qty,
+                  weight: weight ? (i.weight ?? 0) + weight : i.weight,
+                }
               : i,
           );
         }
@@ -498,11 +524,16 @@ export function CartProvider({
           (p) => p.idPanier === persisted && isActivePanier(p),
         );
         if (match) {
-          console.debug("[Cart] SecureStore panier confirmed ACTIVE:", persisted);
+          console.debug(
+            "[Cart] SecureStore panier confirmed ACTIVE:",
+            persisted,
+          );
           return persisted;
         }
         // Stale or checked-out — fall through
-        console.debug("[Cart] Persisted panier is no longer ACTIVE, re-resolving");
+        console.debug(
+          "[Cart] Persisted panier is no longer ACTIVE, re-resolving",
+        );
         await clearPanierId();
       } catch {
         await clearPanierId();
@@ -515,7 +546,10 @@ export function CartProvider({
       const paniers = extractPaniers(raw);
       const active = paniers.find(isActivePanier);
       if (active?.idPanier) {
-        console.debug("[Cart] Found ACTIVE panier from backend:", active.idPanier);
+        console.debug(
+          "[Cart] Found ACTIVE panier from backend:",
+          active.idPanier,
+        );
         await savePanierId(active.idPanier);
         return active.idPanier;
       }
