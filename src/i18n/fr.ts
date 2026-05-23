@@ -57,6 +57,7 @@ export default {
   "loyalty.title": "FIDÉLITÉ",
   "loyalty.points": "points",
   "loyalty.rewards": "Mes Récompenses",
+  "loyalty.onTheWay": "En route vers ta récompense !",
   "loyalty.rewardReady": "Récompense prête !",
   "loyalty.keepGoing":
     "Continue à accumuler des points, encore {{count}} pour ta prochaine récompense.",
@@ -439,32 +440,4 @@ export default {
   "shopping_list.remaining_plural": "{{count}} restants",
   "shopping_list.complete": "✓ Complet",
   "shopping_list.done": "Tous les articles ajoutés !",
-
-  // Keys present in EN/AR but missing from FR
-  "cart.checkout": "PAYER",
-  "cashier.valid": "VALIDE ✓",
-  "checkout.confirm": "Confirmer le paiement",
-  "checkout.review": "Récapitulatif",
-  "checkout.title": "Paiement",
-  "common.retry": "Réessayer",
-  "product.nutrition_carbs": "Glucides",
-
-  // Keys used in source but missing from all locales
-  "cart.scale_connection_failed": "Connexion à la balance échouée.",
-  "cart.scale_error": "Erreur de balance. Veuillez réessayer.",
-  "common.or": "ou",
-  "product.nutrition_table": "Tableau nutritionnel",
-  "product.tap_to_rate": "Appuyez pour noter",
-  "product.your_rating_saved": "Votre note a été enregistrée",
-
-  // Parity keys present in EN/AR
-  "cashier.confirmAndFinish": "CONFIRMER ET TERMINER",
-  "cashier.loyaltyDiscount": "Réduction fidélité",
-  "cashier.openScanner": "Ouvrir le scanner",
-  "cashier.paymentValidated": "Paiement Validé",
-  "cashier.purchaseValidated": "Achat Validé",
-  "cashier.scanClientQr": "Scanner le QR du client",
-  "cashier.validationTitle": "Validation de la vente",
-  "home.noRecentPurchases": "Aucun achat récent.",
-  "home.noRecentPurchasesDesc": "Scannez des produits pour commencer !",
 };

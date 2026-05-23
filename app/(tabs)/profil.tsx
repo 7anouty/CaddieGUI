@@ -1,6 +1,7 @@
 import { fideliteApi } from "@/src/api/fidelite";
 import { paymentsApi } from "@/src/api/payments";
 import { productsApi } from "@/src/api/products";
+import { usersApi } from "@/src/api/users";
 import {
   FAV_CARD_WIDTH,
   FavoriteProductCard,
@@ -17,39 +18,42 @@ import { formatDate } from "@/src/utils/format";
 import { Feather, FontAwesome, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
   Dimensions,
   KeyboardAvoidingView,
-  Linking,
   Modal,
   Platform,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import * as WebBrowser from "expo-web-browser";
 import {
   Circle,
   Defs,
   Stop,
   Svg,
   LinearGradient as SvgGradient,
+  Line as SvgLine,
+  Text as SvgText,
 } from "react-native-svg";
 
 type Tab = "infos" | "points" | "wallet" | "favoris";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-const RING_SIZE = 180;
+const RING_SIZE = 200;
+const SVG_SIZE = RING_SIZE + 20;   // extra room for outer tick labels
 const STROKE = 14;
 const RADIUS = (RING_SIZE - STROKE) / 2;
-const MAX_RING_PTS = 5000;
+const MAX_RING_PTS = 70000;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function ProfilScreen() {
   const { t } = useTranslation();
@@ -58,7 +62,6 @@ export default function ProfilScreen() {
     signOut,
     points: authPoints,
     walletBalance: authWalletBalance,
-    toggleFavorite,
     refreshClient,
   } = useAuth();
   const { updateCartePaiement } = useUserContext();
@@ -72,8 +75,7 @@ export default function ProfilScreen() {
     await Promise.allSettled([
       (async () => {
         try {
-          const res: any = await fideliteApi.getMySummary();
-          const summary = res.data;
+          const summary: any = await fideliteApi.getMySummary();
 
           if (typeof summary?.totalPoints === "number") {
             setLivePoints(summary.totalPoints);
@@ -233,15 +235,21 @@ export default function ProfilScreen() {
 
   // ── Favoris Logic ──
   const [allProducts, setAllProducts] = React.useState<Product[]>([]);
+  const [liveFavoris, setLiveFavoris] = React.useState<any[] | null>(null);
   const [favLoading, setFavLoading] = React.useState(true);
 
-  const fetchProducts = React.useCallback(async () => {
+  const fetchFavoris = React.useCallback(async () => {
     try {
-      const data = await productsApi.getAll();
-      const mapped = (Array.isArray(data) ? data : []).map((p: any) =>
-        mapBackendProduct(p),
+      setFavLoading(true);
+      const [productsData, favorisData] = await Promise.all([
+        productsApi.getAll(),
+        usersApi.getFavoris(),
+      ]);
+      const mapped = (Array.isArray(productsData) ? productsData : []).map(
+        (p: any) => mapBackendProduct(p),
       );
       setAllProducts(mapped);
+      setLiveFavoris(Array.isArray(favorisData) ? favorisData : []);
     } catch {
     } finally {
       setFavLoading(false);
@@ -250,19 +258,19 @@ export default function ProfilScreen() {
 
   useEffect(() => {
     if (tab === "favoris") {
-      fetchProducts();
+      fetchFavoris();
     }
-  }, [tab, fetchProducts]);
+  }, [tab, fetchFavoris]);
 
   const favoriteIds = React.useMemo(() => {
     const ids = new Set<string>();
-    const favs = client?.favorites ?? client?.favoris ?? [];
+    const favs = liveFavoris ?? client?.favorites ?? client?.favoris ?? [];
     for (const f of favs as any[]) {
-      const id = f.id ?? f.idProduit;
+      const id = f.idProduit ?? f.id;
       if (id != null) ids.add(String(id));
     }
     return ids;
-  }, [client?.favorites, client?.favoris]);
+  }, [liveFavoris, client?.favorites, client?.favoris]);
 
   const favoriteProducts = React.useMemo(
     () => allProducts.filter((p) => favoriteIds.has(String(p.id))),
@@ -270,24 +278,75 @@ export default function ProfilScreen() {
   );
 
   const handleToggleFavorite = React.useCallback(
-    (product: Product) => {
-      const isFav = favoriteIds.has(String(product.id));
-      toggleFavorite({ id: product.id });
-      console.log(
-        isFav ? "Retiré des favoris" : "Ajouté aux favoris",
-        product.name,
-      );
+    async (product: Product) => {
+      const productId = String(product.id);
+      const isFav = favoriteIds.has(productId);
+
+      // Optimistic update on liveFavoris
+      setLiveFavoris((prev) => {
+        const current = prev ?? [];
+        return isFav
+          ? current.filter((f: any) => String(f.idProduit ?? f.id) !== productId)
+          : [...current, { idProduit: productId }];
+      });
+
+      try {
+        if (isFav) {
+          await usersApi.removeFavori(productId);
+        } else {
+          await usersApi.addFavori(productId);
+        }
+      } catch {
+        // Rollback on failure
+        setLiveFavoris((prev) => {
+          const current = prev ?? [];
+          return isFav
+            ? [...current, { idProduit: productId }]
+            : current.filter((f: any) => String(f.idProduit ?? f.id) !== productId);
+        });
+      }
     },
-    [toggleFavorite, favoriteIds],
+    [favoriteIds],
   );
   const initiales =
     `${client?.prenom?.[0] ?? ""}${client?.nom?.[0] ?? ""}`.toUpperCase();
   const screenBg = theme.screen;
-  const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+  const CENTER = SVG_SIZE / 2;   // center of the SVG canvas, not RING_SIZE
   const progressRatio = Math.min(displayPoints / MAX_RING_PTS, 1);
   const strokeDashoffset = CIRCUMFERENCE * (1 - progressRatio);
 
-  const CENTER = RING_SIZE / 2;
+  const checkpoints = [
+    { pts: 10000, reward: "5%" },
+    { pts: 20000, reward: "10%" },
+    { pts: 40000, reward: "20%" },
+    { pts: 60000, reward: "30%" },
+  ];
+
+  const nextTierPts = checkpoints.find((c) => displayPoints < c.pts)?.pts ?? 70000;
+  const manquants = Math.max(nextTierPts - displayPoints, 0);
+
+  const getLabelCoords = (pts: number, offset = 22) => {
+    const angle = (pts / MAX_RING_PTS) * 360 - 90;
+    const rad = (angle * Math.PI) / 180;
+    return {
+      x: CENTER + (RADIUS + offset) * Math.cos(rad),
+      y: CENTER + (RADIUS + offset) * Math.sin(rad),
+      rotation: angle + 90,
+    };
+  };
+
+  const getMarkerCoords = (pts: number) => {
+    const angle = (pts / MAX_RING_PTS) * 360 - 90;
+    const rad = (angle * Math.PI) / 180;
+    const R_IN = RADIUS - 7;
+    const R_OUT = RADIUS + 7;
+    return {
+      x1: CENTER + R_IN * Math.cos(rad),
+      y1: CENTER + R_IN * Math.sin(rad),
+      x2: CENTER + R_OUT * Math.cos(rad),
+      y2: CENTER + R_OUT * Math.sin(rad),
+    };
+  };
 
   // ── Payment Form State ──
   const [payModalVisible, setPayModalVisible] = useState(false);
@@ -778,18 +837,19 @@ export default function ProfilScreen() {
                       position: "relative",
                     }}
                   >
-                    {/* Background Glow/Shadow effect */}
                     <View
                       style={{
                         position: "absolute",
                         width: RING_SIZE - 20,
                         height: RING_SIZE - 20,
                         borderRadius: (RING_SIZE - 20) / 2,
-                        backgroundColor: theme.brandSoft,
+                        backgroundColor: isDark
+                          ? "rgba(34,197,94,0.05)"
+                          : "rgba(34,197,94,0.03)",
                       }}
                     />
 
-                    <Svg width={RING_SIZE} height={RING_SIZE}>
+                    <Svg width={SVG_SIZE} height={SVG_SIZE}>
                       <Defs>
                         <SvgGradient
                           id="ringGradient"
@@ -801,19 +861,9 @@ export default function ProfilScreen() {
                           <Stop offset="0%" stopColor={theme.brand} />
                           <Stop offset="100%" stopColor="#8BFFAB" />
                         </SvgGradient>
-                        <SvgGradient
-                          id="goldGradient"
-                          x1="0%"
-                          y1="0%"
-                          x2="100%"
-                          y2="100%"
-                        >
-                          <Stop offset="0%" stopColor="#F59E0B" />
-                          <Stop offset="100%" stopColor="#FDE68A" />
-                        </SvgGradient>
                       </Defs>
 
-                      {/* Background Track */}
+                      {/* Track */}
                       <Circle
                         cx={CENTER}
                         cy={CENTER}
@@ -838,9 +888,37 @@ export default function ProfilScreen() {
                         fill="none"
                         transform={`rotate(-90 ${CENTER} ${CENTER})`}
                       />
+
+                      {/* Checkpoint ticks + reward labels */}
+                      {checkpoints.map((c) => {
+                        const pos = getLabelCoords(c.pts);
+                        const isUnlocked = displayPoints >= c.pts;
+                        return (
+                          <React.Fragment key={c.pts}>
+                            <SvgLine
+                              {...getMarkerCoords(c.pts)}
+                              stroke={isUnlocked ? theme.brand : theme.accent}
+                              strokeWidth={3}
+                              strokeLinecap="round"
+                            />
+                            <SvgText
+                              x={pos.x}
+                              y={pos.y}
+                              fill={isUnlocked ? theme.brand : theme.muted}
+                              fontSize={10}
+                              fontWeight="700"
+                              textAnchor="middle"
+                              alignmentBaseline="middle"
+                              transform={`rotate(${pos.rotation}, ${pos.x}, ${pos.y})`}
+                            >
+                              {c.reward}
+                            </SvgText>
+                          </React.Fragment>
+                        );
+                      })}
                     </Svg>
 
-                    {/* Inner Content */}
+                    {/* Center label */}
                     <View
                       style={{ position: "absolute", alignItems: "center" }}
                     >
@@ -848,7 +926,7 @@ export default function ProfilScreen() {
                         style={{
                           color: theme.ink,
                           fontWeight: "900",
-                          fontSize: 38,
+                          fontSize: 44,
                         }}
                       >
                         {displayPoints}
@@ -856,13 +934,43 @@ export default function ProfilScreen() {
                       <Text
                         style={{
                           color: theme.muted,
-                          fontSize: 13,
-                          fontWeight: "600",
+                          fontSize: 14,
+                          fontWeight: "700",
                         }}
                       >
                         {t("loyalty.points")}
                       </Text>
                     </View>
+                  </View>
+
+                  {/* Progress message */}
+                  <View style={{ paddingTop: 20, gap: 6, width: "100%" }}>
+                    <Text
+                      style={{
+                        color: theme.ink,
+                        fontSize: 18,
+                        fontWeight: "900",
+                        textAlign: "center",
+                      }}
+                    >
+                      {manquants > 0
+                        ? t("loyalty.onTheWay")
+                        : t("loyalty.rewardReady")}
+                    </Text>
+                    <Text
+                      style={{
+                        color: theme.muted,
+                        fontSize: 13,
+                        lineHeight: 20,
+                        textAlign: "center",
+                      }}
+                    >
+                      {manquants > 0
+                        ? t("loyalty.keepGoing", {
+                            count: manquants.toLocaleString("fr-FR"),
+                          })
+                        : t("loyalty.congrats")}
+                    </Text>
                   </View>
 
                   <Text

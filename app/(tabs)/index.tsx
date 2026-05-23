@@ -1,3 +1,4 @@
+import { fideliteApi } from "@/src/api/fidelite";
 import { offresApi } from "@/src/api/offres";
 import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
@@ -242,6 +243,15 @@ function HomeSkeletonScreen() {
 export default function HomeScreen() {
   const router = useRouter();
   const { client, isAuthenticated, isLoading: authLoading, points: displayPoints } = useAuth();
+
+  const [livePoints, setLivePoints] = React.useState<number | null>(null);
+  useEffect(() => {
+    fideliteApi.getMySummary().then((summary: any) => {
+      if (typeof summary?.totalPoints === "number") {
+        setLivePoints(summary.totalPoints);
+      }
+    }).catch(() => {});
+  }, []);
   const { addToCart, isInitializing: cartLoading } = useCart();
   const { theme, isDark } = useTheme();
   const { purchases, isLoading: historyLoading } = usePurchaseHistory();
@@ -374,7 +384,7 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: 140 }}
       >
         <Header title="ACCUEIL" />
-        <HeroCard points={displayPoints} />
+        <HeroCard points={livePoints ?? displayPoints} />
 
 
         {/* ── Offres du moment ── */}
