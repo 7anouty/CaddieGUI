@@ -382,7 +382,7 @@ export default function CartSummaryPanel({
                       >
                         {item.offre
                           ? formatDA(item.offre.prixTotal)
-                          : `${formatDA(item.product?.price ?? 0)} / ${item.product?.unit ?? ""}`}
+                          : `${formatDA(item.product?.price ?? 0)}`}
                       </Text>
                     </View>
                     <TouchableOpacity

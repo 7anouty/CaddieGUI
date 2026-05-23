@@ -176,6 +176,19 @@ export function CartProvider({
       instock: "EN_STOCK",
     });
 
+    // ── Fruits & Vegetables: reroute through WeightScaleModal ────────────────
+    // Instead of adding directly to the cart, open the weight widget so the
+    // user can confirm the measured weight and recalculate the price before
+    // the item is committed to the cart.
+    if (mappedProduct.category === "FRUITS_LEGUMES") {
+      console.log(`⚖️ [CV] ${mappedProduct.name} is sold by weight — opening WeightScaleModal`);
+      setCartOpen(true);
+      setPendingWeightedProduct(mappedProduct);
+      // CvScanPopup will be shown after the user confirms weight in confirmWeight()
+      return;
+    }
+
+    // ── All other products: add directly ────────────────────────────────────
     setCart((prev) => {
       const existing = prev.find((i) => i.product?.id === mappedProduct.id);
       if (existing) {
@@ -200,7 +213,7 @@ export function CartProvider({
         console.log(`⚠️ Allergen alert: ${allergenList}`, "error");
       }, 800);
     }
-  }, []);
+  }, [setPendingWeightedProduct]);
 
   // ─── WebSocket setup ─────────────────────────────────────────────────────────
   //
@@ -480,6 +493,13 @@ export function CartProvider({
     async (weight: number) => {
       if (!pendingWeightedProduct) return;
       await addToCart(pendingWeightedProduct, weight);
+      // Show the CV scan confirmation popup so the user sees the item was added,
+      // with the recalculated price (weight × pricePerKg).
+      setLastCvProduct({
+        name: pendingWeightedProduct.name,
+        image: pendingWeightedProduct.image ?? undefined,
+        price: parseFloat((weight * pendingWeightedProduct.price).toFixed(2)),
+      });
       setPendingWeightedProduct(null);
     },
     [pendingWeightedProduct, addToCart],

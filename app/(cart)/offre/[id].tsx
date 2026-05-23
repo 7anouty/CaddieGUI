@@ -198,7 +198,7 @@ export default function SingleOfferScreen() {
                   prixTotal: Number(offer.prixPromo ?? totalOriginalPrice),
                 });
 
-                showToast("L'offre a été ajoutée au panier");
+               
               }}
               style={{
                 backgroundColor: theme.brand,

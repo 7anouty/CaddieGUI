@@ -1,4 +1,3 @@
-import { paniersApi } from "@/src/api/paniers";
 import DarkModeSwitch from "@/src/components/DarkModeSwitch";
 import LanguageSwitcher from "@/src/components/LanguageSwitcher";
 import PremiumButton from "@/src/components/PremiumButton";
@@ -389,16 +388,6 @@ export default function Login() {
           returnKeyType="done"
           error={error}
         />
-
-        <View style={{ alignItems: "flex-end", marginBottom: 20 }}>
-          <TouchableOpacity activeOpacity={0.7}>
-            <Text
-              style={{ color: theme.brand, fontSize: 14, fontWeight: "700" }}
-            >
-              {t("auth.forgotPassword")}
-            </Text>
-          </TouchableOpacity>
-        </View>
 
         <PremiumButton
           theme={theme}
