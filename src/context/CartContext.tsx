@@ -156,8 +156,16 @@ export function CartProvider({
   // added to the panier on the backend side — we just update local cart state
   // and notify the user.
 
-  const addScannedProduct = useCallback(async (scannedData: CvScanResult) => {
-    if (!scannedData.success || !scannedData.data?.product) {
+ const addScannedProduct = useCallback(async (scannedData: CvScanResult) => {
+  if ((scannedData as any).event === 'remove') {
+    const removedId = scannedData.data?.product?.idProduit;
+    if (removedId) {
+      setCart((prev) => prev.filter((i) => i.product?.id !== removedId));
+    }
+    return;
+  }
+
+  if (!scannedData.success || !scannedData.data?.product) {
       const reason = scannedData.message ?? scannedData.status ?? "Scan failed";
       console.log(`⚠️ ${reason}`, "error");
       return;
