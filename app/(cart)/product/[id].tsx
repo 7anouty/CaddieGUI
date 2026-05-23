@@ -2,8 +2,7 @@ import { Product, mapBackendProduct, productsApi } from "@/src/api/products";
 import { recommandationsApi } from "@/src/api/recommandations";
 import { RatingStars } from "@/src/components/RatingStars";
 import {
-  SkeletonCarousel,
-  SkeletonProductDetail,
+  SkeletonProductDetail
 } from "@/src/components/SkeletonLoader";
 import { useAuth } from "@/src/context/AuthContext";
 import { useCart } from "@/src/context/CartContext";
@@ -18,12 +17,11 @@ import { useTranslation } from "react-i18next";
 import {
   Animated,
   Dimensions,
-  FlatList,
   Image,
   ScrollView,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -169,74 +167,7 @@ function RelatedProductCard({
   );
 }
 
-// ── Frequently bought together section ───────────────────────────────────────
-
-function FrequentlyBoughtTogether({
-  products,
-  loading,
-  theme,
-  router,
-  addToCart,
-  compact,
-}: {
-  products: Product[];
-  loading: boolean;
-  theme: any;
-  router: any;
-  addToCart: (p: Product) => void;
-  compact?: boolean;
-}) {
-  const { t } = useTranslation();
-
-  if (!loading && products.length === 0) return null;
-
-  const titleSize = compact ? 16 : 20;
-  const marginTop = compact ? 24 : 32;
-  return (
-    <View style={{ marginTop }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          marginBottom: 12,
-        }}
-      >
-        <Feather name="users" size={compact ? 14 : 16} color={theme.brand} />
-        <Text
-          style={{
-            color: theme.ink,
-            fontSize: titleSize,
-            fontWeight: "900",
-          }}
-        >
-          {t("product.frequently_bought")}
-        </Text>
-      </View>
-
-      {loading ? (
-        <SkeletonCarousel count={3} cardWidth={130} />
-      ) : (
-        <FlatList
-          data={products}
-          keyExtractor={(item) => item.id}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <RelatedProductCard
-              product={item}
-              theme={theme}
-              onPress={() => router.push(`/(cart)/product/${item.id}` as any)}
-              onAddToCart={() => {
-                addToCart(item);
-              }}
-            />
-          )}
-        />
-      )}
-    </View>
-  );
-}
+// ── Frequently bought together section ──────────────────────────────────────
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -1173,13 +1104,7 @@ export default function ProductDetailScreen() {
             </View>
 
             {/* Frequently bought together */}
-            <FrequentlyBoughtTogether
-              products={relatedProducts}
-              loading={relatedLoading}
-              theme={theme}
-              router={router}
-              addToCart={addToCart}
-            />
+           
           </Animated.View>
         </ScrollView>
       </View>
@@ -1476,15 +1401,7 @@ export default function ProductDetailScreen() {
               </View>
             )}
 
-            {/* Frequently bought together */}
-            <FrequentlyBoughtTogether
-              products={relatedProducts}
-              loading={relatedLoading}
-              theme={theme}
-              router={router}
-              addToCart={addToCart}
-              compact
-            />
+           
 
             <View style={{ height: 100 }} />
           </Animated.View>

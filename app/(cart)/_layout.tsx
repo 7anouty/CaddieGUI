@@ -3,7 +3,7 @@ import WeightScaleModal from "@/src/components/cart/WeightScaleModal";
 import { useCart } from "@/src/context/CartContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { useDeviceType } from "@/src/hooks/useDeviceType";
-import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Modal, Text, TouchableOpacity, View } from "react-native";
@@ -71,11 +71,7 @@ function CartWeightModalRenderer() {
                   justifyContent: "center",
                 }}
               >
-                <MaterialCommunityIcons
-                  name="scale-bathroom"
-                  size={38}
-                  color="#FFF"
-                />
+                <Feather name="shopping-bag" size={32} color="#FFF" />
               </View>
               <Text
                 style={{

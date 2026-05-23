@@ -261,7 +261,7 @@ export default function PanierScreen() {
                     <Text style={[styles.emptyTitle, { color: theme.ink }]}>Votre panier est vide</Text>
                     <Text style={[styles.emptySubtitle, { color: theme.muted }]}>Découvrez nos produits et ajoutez-les ici !</Text>
                     <TouchableOpacity
-                        onPress={() => router.push("/(tabs)/" as any)}
+                        onPress={() => router.push("/(tabs)/search" as any)}
                         style={[styles.shopBtn, { backgroundColor: theme.brand }]}
                     >
                         <Text style={styles.shopBtnText}>Continuer mes achats</Text>
